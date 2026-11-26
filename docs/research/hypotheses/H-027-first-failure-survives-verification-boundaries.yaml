@@ -1,0 +1,31 @@
+schema_version: 3
+id: H-027
+title: A recorded fresh failure remains usable at the next verification boundary
+date: 2026-11-26
+status: under_test
+outcome: rejected
+provenance: {type: direct, confidence: high}
+statement: |
+  On the specified baselines, an observed failure determines the next same-input retry after
+  process loss, and the next review receives the first diagnostic for each unbound runtime finding.
+motivation: |
+  The next agent needs to decide whether to rerun a check and which failure to diagnose.
+sources: []
+external_sources: []
+counter_evidence:
+  - The completed-batch control invalidated the old pass correctly.
+expected_effect: |
+  A retry with the failure trigger active executes and fails. Each new unbound finding
+  carries the diagnostic from its own invocation through both handoff projections.
+success_criteria:
+  primary_metric: boundary_conditions_met
+  supported_when: Both interrupted reuse and exact diagnostic delivery meet the stated conditions.
+  rejected_when: Either controlled counterexample violates the conjunction.
+  data_recorded: true
+  data_source: docs/evaluation/verify-continuity-2026-11-26/results.json
+experiments: [EXP-022]
+limitations:
+  - Local deterministic runtime paths on Windows. Live provider decisions and incident rates are outside this observation.
+related_decisions: []
+disposition: {implementation_status: not_applicable, validation_status: observed}
+questions: [RQ-07a]

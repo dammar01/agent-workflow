@@ -1,0 +1,64 @@
+schema_version: 3
+id: EXP-022
+title: Replay interrupted cache invalidation and first-diagnostic handoff
+date: 2026-11-26
+status: completed
+hypothesis: H-027
+version_under_test: Exoma v1.2.3 release and post-v1.2.3 finding follow-up build identified separately in the result artifact
+objective: |
+  Determine which boundary loses an already observed failure and whether a maintenance patch is justified.
+setup: |
+  Windows and CPython 3.13.11. Each arm uses an isolated Git fixture, a test request and an installed
+  wheel built from a pinned Git archive. The JSON result identifies both wheels, source revisions and
+  the harness digest. The source archive supplies the matching test fixture. Provider review text is fixed.
+method: |
+  Run tools/maintain/verify_continuity_probe.py --exoma PATH --output RESULTS.json.
+  Prime exact passes for B and an unrelated command. Activate an ignored failure input and run
+  an uncached command before B. Compare completion against termination of the disposable verify process
+  at the progress event before the third launch. Retry B with the trigger still active. Count launches
+  with the fixture counter. Check unrelated reuse and a later standalone recovery pass.
+  For handoff, run the same failing command twice without an obligation. Compare each finding with
+  its own first diagnostic in verify preparation and the saved reviewer sidecar.
+arms:
+  - {name: complete, description: Batch returns normally on the release baseline.}
+  - {name: interrupt, description: Disposable process exits after B has logged its failure.}
+  - {name: handoff, description: Two failed invocations share one command string on the follow-up build.}
+  - {name: candidate-reuse, description: Normal and interrupted retries on the patched release wheel.}
+  - {name: candidate-handoff, description: The two-invocation fixture on the patched follow-up wheel.}
+metrics:
+  - {name: retry_launches, definition: Increment of the B execution counter on retry., unit: command launches}
+  - {name: exact_matches, definition: Findings linked to their own log in the named projection., unit: findings}
+  - {name: boundary_conditions_met, definition: Count of the interrupted-retry and two-projection handoff criteria satisfied., unit: conditions out of two}
+results:
+  summary: |
+    With stable fingerprints and the failure trigger still active, the normal retry executed B and failed.
+    After interruption the retry reported a reused pass with zero launches. In both arms the failing
+    diagnostic was present, unrelated reuse worked and a new authoritative pass restored reuse.
+    The handoff arm had two accessible logs and two open findings. Neither finding carried its
+    own diagnostic into either projection.
+    On replay with the same harness digest, both backport retries executed B once and failed.
+    Unrelated reuse and standalone recovery also held. On the patched follow-up build, both
+    findings carried the correct log into both projections.
+  data_source: docs/evaluation/verify-continuity-2026-11-26/results.json and docs/evaluation/verify-continuity-2026-11-26/candidate.json
+  figures:
+    - {metric: retry_launches, arm: complete, value: "1, failed"}
+    - {metric: retry_launches, arm: interrupt, value: "0, reused passed"}
+    - {metric: exact_matches, arm: handoff, value: "prepare 0/2; reviewer 0/2"}
+    - {metric: boundary_conditions_met, value: "0/2"}
+    - {metric: retry_launches, arm: candidate-reuse, value: "1 on normal retry and 1 after interruption; both failed with reused=false"}
+    - {metric: exact_matches, arm: candidate-handoff, value: "prepare 2/2; reviewer 2/2"}
+interpretation: |
+  The release baseline warrants a cache-invalidation fix. The follow-up build already stores the
+  first diagnostics, so the first engineering change can forward the known check occurrence.
+  The candidate wheels met both acceptance conditions in this replay. The rejection of H-027
+  describes the original baselines. Candidate evidence is pinned by source tree and wheel digest.
+threats_to_validity:
+  - One controlled observation per arm. External inputs deliberately fall outside the configured fingerprint.
+  - Interruption occurred in a real runtime subprocess at a chosen boundary. Host transport, job recovery and a live reviewer were not exercised.
+  - Raw temporary logs are removed after the run. The reuse result retains the failed diagnostic digest and counter observations.
+  - The interruption precedes the third command. Loss between diagnostic output and settlement was not independently injected on the candidate.
+  - Final-commit release CI and live companion staging remain open.
+outcome: rejected
+related: []
+disposition: {implementation_status: not_applicable, validation_status: observed}
+questions: [RQ-07a]

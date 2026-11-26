@@ -325,11 +325,13 @@ the check fails when it is stale. Research questions per record: [questions.md](
 | [EXP-013](experiments/EXP-013-calibrate-fact-retrieval-on-recorded-tasks.yaml) | Calibrate fact retrieval on recorded tasks | completed | not_applicable | validated | — |
 | [EXP-014](experiments/EXP-014-count-execute-gate-blocks-in-real-use.yaml) | Count execute-gate blocks and their legitimacy in real use | completed | not_applicable | not_validated | — |
 | [EXP-016](experiments/EXP-016-replay-weighted-retrieval-at-limit-three.yaml) | Replay EXP-013 with the weighted arm capped at three facts for every role | completed | not_applicable | validated | — |
+| [EXP-022](experiments/EXP-022-first-failure-at-verification-boundaries.yaml) | Replay interrupted cache invalidation and first-diagnostic handoff | completed | not_applicable | observed | — |
 | [H-014](hypotheses/H-014-work-accepted-on-main-is-mostly-correct.yaml) | Work that entered main in real use is mostly correct and of acceptable quality | closed | not_applicable | partially_validated | — |
 | [H-019](hypotheses/H-019-bash-launcher-no-slower-than-powershell-hooks.yaml) | On Windows, the bash launcher of a hook (Git Bash + Python) costs no more wall time than its PowerShell 5.1 flavour | closed | not_applicable | rejected | — |
 | [H-021](hypotheses/H-021-weighted-fact-retrieval-serves-what-the-task-needs.yaml) | Weighted, stopword-aware fact retrieval serves the facts a task needs and drops the rest | closed | not_applicable | rejected | — |
 | [H-022](hypotheses/H-022-runtime-gates-cut-execute-violations-without-false-blocks.yaml) | Runtime execute gates cut violations without false blocks that interrupt legitimate work | closed | not_applicable | not_validated | — |
 | [H-023](hypotheses/H-023-per-role-limit-explains-weighted-over-injection.yaml) | DEC-066's per-role limit, not its scoring, is why the weighted rule serves more facts than the one-token rule | closed | not_applicable | validated | — |
+| [H-027](hypotheses/H-027-first-failure-survives-verification-boundaries.yaml) | A recorded fresh failure remains usable at the next verification boundary | under_test | not_applicable | observed | — |
 | [LIT-001](literature/LIT-001-raven-harness-of-harnesses.yaml) | Raven: The Harness of Harnesses for Composable Agentic Intelligence | — | not_applicable | not_validated | — |
 | [LIT-002](literature/LIT-002-the-extended-mind.yaml) | The Extended Mind | — | not_applicable | not_validated | — |
 <!-- research-inventory:end -->

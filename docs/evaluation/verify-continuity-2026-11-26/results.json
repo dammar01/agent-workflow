@@ -1,0 +1,44 @@
+{
+  "platform": "Windows",
+  "python": "3.13.11",
+  "harness_sha256": "f634e607cb2007b33a231067709f34fb2e02c800d60da37017547f539e07d872",
+  "reuse": {
+    "commit": "1c9d08609fc474dc1ee41f915f2d58a8057cfc90",
+    "wheel_sha256": "fbbe6a5efdde665686029ce79e90fa17ebe9b032e7e4c9dfb9d1e4fa593e7c77",
+    "observations": {
+      "normal": {
+        "interruption_exit": null,
+        "fingerprint_unchanged": true,
+        "first_failure_log_sha256": "03934bcec95b5a0f0a498c8434c15ddaa0d423d2dfee174441e68eab524157d0",
+        "retry_status": "failed",
+        "retry_reused": false,
+        "retry_command_launches": 1,
+        "unrelated_reused": true,
+        "new_standalone_pass_reusable": true
+      },
+      "loss": {
+        "interruption_exit": 73,
+        "fingerprint_unchanged": true,
+        "first_failure_log_sha256": "03934bcec95b5a0f0a498c8434c15ddaa0d423d2dfee174441e68eab524157d0",
+        "retry_status": "passed",
+        "retry_reused": true,
+        "retry_command_launches": 0,
+        "unrelated_reused": true,
+        "new_standalone_pass_reusable": true
+      }
+    }
+  },
+  "handoff": {
+    "commit": "6bd48a3a24e069bd19916c914aebcdc8a5da8e93",
+    "wheel_sha256": "60d80c4d0d61e9478b3a87b53f66473b2f5734773b9e738b434452733c620929",
+    "observations": {
+      "handoff": {
+        "failed_invocations": 2,
+        "accessible_logs": 2,
+        "open_findings": 2,
+        "prepare_exact_matches": 0,
+        "reviewer_exact_matches": 0
+      }
+    }
+  }
+}

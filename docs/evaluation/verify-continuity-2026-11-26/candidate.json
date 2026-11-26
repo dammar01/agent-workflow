@@ -1,0 +1,52 @@
+{
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.13.11",
+  "harness_sha256": "f634e607cb2007b33a231067709f34fb2e02c800d60da37017547f539e07d872",
+  "arms": {
+    "backport": {
+      "tree": "84f34e89b40ae86a7d0b6b9d0934f51ab5a43ea9",
+      "wheel_sha256": "653b957531fbe378a6a68867be7c4541f007fc1f5015c2b3961ccd4b27c9ca87",
+      "observations": {
+        "normal": {
+          "interruption_exit": null,
+          "fingerprint_unchanged": true,
+          "first_failure_log_sha256": "03934bcec95b5a0f0a498c8434c15ddaa0d423d2dfee174441e68eab524157d0",
+          "retry_status": "failed",
+          "retry_reused": false,
+          "retry_command_launches": 1,
+          "unrelated_reused": true,
+          "new_standalone_pass_reusable": true
+        },
+        "loss": {
+          "interruption_exit": 73,
+          "fingerprint_unchanged": true,
+          "first_failure_log_sha256": "03934bcec95b5a0f0a498c8434c15ddaa0d423d2dfee174441e68eab524157d0",
+          "retry_status": "failed",
+          "retry_reused": false,
+          "retry_command_launches": 1,
+          "unrelated_reused": true,
+          "new_standalone_pass_reusable": true
+        }
+      },
+      "base_object": "9bb52c467b1fec84c0c241cdeb5a5fca3731c156",
+      "base_commit": "1c9d08609fc474dc1ee41f915f2d58a8057cfc90",
+      "base_ref_at_run": "v1.2.3"
+    },
+    "main": {
+      "tree": "012df415361e44a1d930208157cca1d6afb7bd2e",
+      "wheel_sha256": "2c8721f78671d42ecda9f397d5e6cd453e408c8c536f60450620389814536178",
+      "observations": {
+        "handoff": {
+          "failed_invocations": 2,
+          "accessible_logs": 2,
+          "open_findings": 2,
+          "prepare_exact_matches": 2,
+          "reviewer_exact_matches": 2
+        }
+      },
+      "base_object": "6bd48a3a24e069bd19916c914aebcdc8a5da8e93",
+      "base_commit": "6bd48a3a24e069bd19916c914aebcdc8a5da8e93",
+      "base_ref_at_run": "HEAD"
+    }
+  }
+}
