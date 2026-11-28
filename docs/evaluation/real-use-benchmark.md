@@ -137,6 +137,37 @@ rebuttal-pattern follow-ups were 14 of 350 (4.0%, lower-bound heuristic), and `v
 `verify-browser` verdicts were 3 `pass`, 5 `fail`, 42 `incomplete`, and 21 `null` with 0
 failed runtime test commands.
 
+### Benchmark method and supplementary metrics
+
+Both cohorts follow the calculation contract in [metrics.md](metrics.md) and stamp inputs
+plus rule parameters into `--export` provenance (`outcome.solved@1` remains unchanged):
+
+- **Transcript selection and ownership:** `read_transcript` matches raw UTF-8 workflow
+  banners (`Workflow Main Agent — v<x.y.z>`) and keeps sessions with at least one qualifying
+  human prompt (`prompt_text`). Each `.workflow/data/usage.jsonl` row belongs once to the
+  earliest-starting transcript that binds its `MAIN_SESSION_ID`.
+- **Outcome grading (`outcome.solved@1`, `outcome.solved_fixed@1`):** Extracts non-empty
+  `>=8`-char lines added and not removed again by successful Edit/Write/MultiEdit calls, then
+  checks the first `main` first-parent commit window up to `session_end + 30d` (`>=80%` solved,
+  `30–80%` partial, `<30%` not in `main`) and a `24 h` same-author post-landing edit check.
+- **Code-change size weighting and `S`/`M`/`L` tiers:** `code_diff_stats` sums successful
+  non-`.workflow/` Edit/Write/MultiEdit `files`, `added`, `removed`, and `changed = added + removed`.
+  Size-weighted solved/clean rates divide landed diff totals by all tasks' diff totals; ex-post
+  tiers classify `S` (`files <= 4` and `changed <= 150`), `L` (`files >= 15` or `changed >= 800`),
+  and `M` otherwise. Note that component medians are non-additive (`median(added) + median(removed) != median(changed)` —
+  for example on `1.2.3` solved tasks, separate medians are `+980` added and `-70` removed while
+  the median of per-task `changed` is `1,036`).
+- **Turn counts and per-turn wait times:** `human_turns_total` matches qualifying `prompt_text`
+  human prompts; `assistant_messages_total` deduplicates unique non-sidechain assistant
+  `message.id` values (streaming writes multiple JSONL lines per API response). `turn_wait_stats`
+  measures each completed turn from the human prompt timestamp to the last non-sidechain
+  assistant timestamp before the next qualifying human prompt: `wait_per_turn_active_sec` sums
+  adjacent gaps `<=900 s` (`--idle-minutes 15`) while `wait_per_turn_raw_sec` preserves total
+  elapsed seconds (`long_pause_turns` counts turns containing a `>900 s` gap). Incomplete
+  prompts lacking a following assistant timestamp stay in `human_turns_total` and are excluded
+  from timed `measured_turns` statistics (`p25`, `median`, `p75`, `p90`, `mean` via
+  nearest-rank index).
+
 ## Historical baseline (2026-09-15 .. 2026-10-03, agent-workflow 3.6.0 / 3.7.3)
 
 ## Scope

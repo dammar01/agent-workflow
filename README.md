@@ -68,14 +68,22 @@ Measured on the maintainer's real use across two observational cohorts:
   246 coding tasks from 328 Claude Code sessions on 16 private projects (`149` / `60.6%`
   entered `main`, `86` / `35.0%` clean within 24 h; `1.0.0`–`1.1.2` ranged from `73.4%` to
   `92.3%` solved while `1.2.1`–`1.2.3` reflect 0–5 day unmerged branches at `17.1%` and
-  `12.0%`), median 14 prompts, 64.9 min session activity, 5 delegated calls, 282k final
-  context, and 944k token-difference proxy (453.1M total). On `1.2.3` specifically (32
-  sessions), `prompts_to_first_edit` was median 1, `ok_rate` 0.993, and `verify_tests`
-  reuse share 73.0% (84/115).
+  `12.0%`). Weighting by non-`.workflow/` Edit/Write/MultiEdit diff size shows landed work
+  was larger (`76.4%` solved by changed lines, `78.0%` by added lines; `S` `20.5%`, `M`
+  `51.6%`, `L` `83.8%` unweighted — settled `1.0.0`–`1.1.2` `33.3%` / `75.0%` / `93.2%`).
+  Across all 246 tasks: `4,331` human turns (median `14`), `31,480` deduplicated assistant
+  API replies (median `110`), `71.0 s` median / `468.9 s` p90 active turn wait (`72.8 s` /
+  `499.0 s` raw wait; `35.8 min` median active wait per task), `64.9 min` session activity,
+  `5` delegated calls, `282k` final context, and `944k` token-difference proxy (`453.1M`
+  total). On `1.2.3` specifically (32 sessions), `prompts_to_first_edit` was median `1`,
+  `ok_rate` `0.993`, `verify_tests` reuse share `73.0%` (`84/115`), and active turn wait
+  median `62.3 s` (`441.9 s` p90).
 - **Historical `agent-workflow` 3.6.0 / 3.7.3 (2026-09-15 .. 2026-10-03, [CASE-011](docs/research/real-cases/CASE-011-real-use-baseline-of-3-7-3.yaml) / [CASE-012](docs/research/real-cases/CASE-012-real-use-task-outcomes-on-nine-projects.yaml)):**
   97 coding tasks from 167 Claude Code sessions on nine private projects (Laravel, Next.js
   and Python codebases). A task is solved when the code its session left behind entered
-  `main`, and clean when the developer did not change that code again within 24 hours.
+  `main`, and clean when the developer did not change that code again within 24 hours. Below is
+  that historical `3.6.0 / 3.7.3` delegation breakdown (`Exoma 0.3.0`–`1.2.3` tables by
+  version, tier, and turn/wait live in [real-use benchmark](docs/evaluation/real-use-benchmark.md)):
 
 | Delegated calls per task | Tasks | Solved | Clean | Prompts (median) | Session activity (median) | Main-agent final context | Token-difference proxy (median) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -85,9 +93,12 @@ Measured on the maintainer's real use across two observational cohorts:
 | 6+ | 34 | 23 (68%) | 12 | 16.5 | 101 min | 354k | 1.4M |
 | **All** | **97** | **68 (70%)** | **47 (48%)** | **9** | **53 min** | **210k** | **574k** |
 
-Session activity sums transcript timestamp gaps under the stated inactivity cutoff. The
-token-difference proxy is delegate fresh input minus returned answers. These figures do
-not measure active human work time, time saved, or counterfactual main-agent context avoided.
+Session activity sums transcript timestamp gaps under the 15-min inactivity cutoff; per-turn
+active wait excludes gaps `>15` min between each human prompt and the last non-sidechain
+assistant reply before the next human prompt. The token-difference proxy is delegate fresh
+input minus returned answers. These figures do not measure active human work time, time
+saved, or counterfactual main-agent context avoided. Method and registry:
+[metrics](docs/evaluation/metrics.md).
 
 Features were solved in 46 of 68 tasks and bugs in 19 of 26. Larger tasks drew more calls,
 so the table shows where delegation was used, not what it caused; it is one developer, with

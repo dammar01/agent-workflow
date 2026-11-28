@@ -11,6 +11,7 @@ research records, the measurement harnesses, and their fit to the pinned Exoma.
 
 import argparse
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -18,7 +19,10 @@ from pathlib import Path
 # The calling Exoma runtime may prepend its global package to PYTHONPATH. All suites
 # must exercise this interpreter's installed dependency, not the caller's installation.
 if __name__ == "__main__" and not sys.flags.isolated:
-    os.execv(sys.executable, [sys.executable, "-I", str(Path(__file__).resolve()), *sys.argv[1:]])
+    argv = [sys.executable, "-I", str(Path(__file__).resolve()), *sys.argv[1:]]
+    if sys.platform == "win32":
+        raise SystemExit(subprocess.run(argv, check=False).returncode)
+    os.execv(sys.executable, argv)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))

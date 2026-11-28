@@ -176,7 +176,7 @@ def _test_task_outcomes_size_weighting() -> None:
         tdir.mkdir(parents=True)
         # Task 1 (M tier, solved_clean): 160 lines in feat.py + .workflow edit (must be excluded)
         t1_records = [
-            json.dumps({"type": "system", "content": "Workflow Main Agent — v1.2.3 MAIN_SESSION_ID=main_a_1"}),
+            json.dumps({"type": "system", "content": "Workflow Main Agent — v1.2.3 MAIN_SESSION_ID=main_a_1"}, ensure_ascii=False),
             json.dumps({"type": "user", "timestamp": "2026-11-02T01:00:00Z", "message": {"role": "user", "content": "build feat"}}),
             *_edit_pair("t1_feat", str(project / "feat.py"), big_lines, "2026-11-02T01:05:00Z"),
             *_edit_pair("t1_wf", str(project / ".workflow" / "state.json"), ['{"ignored_workflow_edit": true}'], "2026-11-02T01:06:00Z"),
@@ -186,7 +186,7 @@ def _test_task_outcomes_size_weighting() -> None:
         # Task 2 (S tier, not_in_main): 10 unlanded lines in helper.py
         small_lines = [f"unlanded_line_{i} = {i}" for i in range(10)]
         t2_records = [
-            json.dumps({"type": "system", "content": "Workflow Main Agent — v1.2.3 MAIN_SESSION_ID=main_a_2"}),
+            json.dumps({"type": "system", "content": "Workflow Main Agent — v1.2.3 MAIN_SESSION_ID=main_a_2"}, ensure_ascii=False),
             json.dumps({"type": "user", "timestamp": "2026-11-02T03:00:00Z", "message": {"role": "user", "content": "small tweak"}}),
             *_edit_pair("t2_small", str(project / "helper.py"), small_lines, "2026-11-02T03:05:00Z"),
         ]
@@ -212,8 +212,8 @@ def _test_task_outcomes_size_weighting() -> None:
         all_block = printed["all"]
         assert_true(all_block["tasks"] == 2 and all_block["solved"] == 1 and all_block["solved_rate"] == 0.5,
                     f"unweighted solved rate is 0.5: {all_block}")
-        assert_true(all_block["code_change_totals"] == {"files": 2, "added": 170, "removed": 0, "changed": 170, "substantive": 170},
-                    f".workflow edit excluded and totals sum to 170: {all_block['code_change_totals']}")
+        assert_true(all_block["code_change_totals"] == {"files": 2, "added": 170, "removed": 0, "changed": 170, "substantive": 171},
+                    f".workflow edit excluded from diff totals and sums 170 changed / 171 substantive: {all_block['code_change_totals']}")
         assert_true(all_block["weighted_solved_rate"]["by_added_lines"] == round(160 / 170, 3),
                     f"size-weighted solved rate reflects 160/170 lines: {all_block['weighted_solved_rate']}")
         assert_true(printed["by_tier"]["M"]["tasks"] == 1 and printed["by_tier"]["M"]["solved"] == 1
@@ -247,7 +247,7 @@ def _test_task_outcomes_turns_wait() -> None:
         tdir = transcripts / project_slug(os.path.abspath(project))
         tdir.mkdir(parents=True)
         records = [
-            json.dumps({"type": "system", "content": "Workflow Main Agent — v1.2.3 MAIN_SESSION_ID=main_b_1"}),
+            json.dumps({"type": "system", "content": "Workflow Main Agent — v1.2.3 MAIN_SESSION_ID=main_b_1"}, ensure_ascii=False),
             # Turn 1: prompt 00:00 -> streamed msg_1 at 00:10 & 00:20 -> sidechain (ignored) -> msg_1 counts once, active=20s
             json.dumps({"type": "user", "timestamp": "2026-11-02T00:00:00Z", "message": {"role": "user", "content": "step 1"}}),
             json.dumps({"type": "assistant", "timestamp": "2026-11-02T00:00:10Z", "message": {"role": "assistant", "id": "msg_stream_1", "content": [{"type": "thinking", "thinking": "t"}]}}),
