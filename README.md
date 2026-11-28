@@ -62,10 +62,20 @@ Agent delegation is studied as resource allocation: when one more delegated exec
 still worth its tokens, latency, human intervention, and coordination. The boundary is in
 [docs/research/CHARTER.md](docs/research/CHARTER.md).
 
-Measured on the maintainer's real use: 97 coding tasks from 167 Claude Code sessions on nine
-private projects (Laravel, Next.js and Python codebases), on historical agent-workflow releases 3.6.0 and
-3.7.3. A task is solved when the code its session left behind entered `main`, and clean when the
-developer did not change that code again within 24 hours.
+Measured on the maintainer's real use across two observational cohorts:
+
+- **Exoma `0.3.0`–`1.2.3` (2026-10-28 .. 2026-11-28, [CASE-036](docs/research/real-cases/CASE-036-real-use-exoma.yaml)):**
+  246 coding tasks from 328 Claude Code sessions on 16 private projects (`149` / `60.6%`
+  entered `main`, `86` / `35.0%` clean within 24 h; `1.0.0`–`1.1.2` ranged from `73.4%` to
+  `92.3%` solved while `1.2.1`–`1.2.3` reflect 0–5 day unmerged branches at `17.1%` and
+  `12.0%`), median 14 prompts, 64.9 min session activity, 5 delegated calls, 282k final
+  context, and 944k token-difference proxy (453.1M total). On `1.2.3` specifically (32
+  sessions), `prompts_to_first_edit` was median 1, `ok_rate` 0.993, and `verify_tests`
+  reuse share 73.0% (84/115).
+- **Historical `agent-workflow` 3.6.0 / 3.7.3 (2026-09-15 .. 2026-10-03, [CASE-011](docs/research/real-cases/CASE-011-real-use-baseline-of-3-7-3.yaml) / [CASE-012](docs/research/real-cases/CASE-012-real-use-task-outcomes-on-nine-projects.yaml)):**
+  97 coding tasks from 167 Claude Code sessions on nine private projects (Laravel, Next.js
+  and Python codebases). A task is solved when the code its session left behind entered
+  `main`, and clean when the developer did not change that code again within 24 hours.
 
 | Delegated calls per task | Tasks | Solved | Clean | Prompts (median) | Session activity (median) | Main-agent final context | Token-difference proxy (median) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -109,13 +119,16 @@ against the pinned commit, spending no provider quota;
 agent. Full staging requires matching manifest/lock/installed Git metadata and completed
 required stages; skips, timeouts and failed processes cannot establish acceptance. Reports
 cover delegated exploration and local sweep, with host approval and deployment explicitly
-separate. This repository pins Exoma `1.0.2` at `b39cc7a`. The Windows Codex CLI retry
-passed all 11 checks after the initial attempt timed out. The receipt left the candidate's
-presence on Exoma `main` unverified. [13 November staging receipt](docs/evaluation/exoma-staging-2026-11-13/README.md).
+separate. This repository pins Exoma `1.2.3` at `1c9d086` ([downstream staging bundle](docs/evaluation/staging-1c9d086.zip)):
+all 26 Exoma CI jobs, 7 downstream suites, 137 research records, 11/11 Codex `gpt-6.1-sol`
+E2E checks, 6 Windows updater handoffs, and Chromium smoke passed on 2026-11-25, while
+interactive host approval and deployment remained outside CLI E2E coverage.
 
-The installed-host READY checks, observed Codex preflight hook and delegated documentation
-review belong to the previous pin, `38fb1df`. The complete formal approval and execution
-lifecycle remains unverified. [12 November staging receipt](docs/evaluation/exoma-staging-2026-11-12/README.md).
+Earlier pins: `b39cc7a` (`1.0.2`, Windows Codex CLI retry passed 11/11 checks after an
+initial sandbox timeout; [13 November staging receipt](docs/evaluation/exoma-staging-2026-11-13/README.md))
+and `38fb1df` (installed-host READY checks, observed Codex preflight hook and delegated
+documentation review; [12 November staging receipt](docs/evaluation/exoma-staging-2026-11-12/README.md)).
+The complete formal approval and execution lifecycle remains unverified.
 
 The earlier
 [engineering checkpoint](docs/evaluation/README.md#engineering-readiness-checkpoint-2026-11-11)

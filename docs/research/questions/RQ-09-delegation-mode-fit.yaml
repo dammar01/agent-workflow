@@ -4,9 +4,10 @@ question: "Which delegation mode fits a task: direct, assisted, or autonomous?"
 date: 2026-09-29
 status: unanswered
 what_exists: |
-  Direct and assisted exist; `/.execute` always requires explicit approval, so autonomous does
-  not.
-records: [DEC-028, CASE-016, DEC-034, CASE-021, DEC-053, DEC-057, DEC-058]
+  Direct and assisted modes exist. An external ticket runner can submit explicit execution
+  approval and publish a candidate to a ticket branch. CASE-035 records two such publications
+  and their held-out evaluations. Which tasks benefit from this mode remains unmeasured.
+records: [DEC-028, CASE-016, DEC-034, CASE-021, DEC-053, DEC-057, DEC-058, CASE-035]
 notes: |
   Converted from the questions.md table on 2026-09-29 (DEC-017); the question was first
   recorded before 3.7.3.

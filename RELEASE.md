@@ -12,11 +12,15 @@ skipping one visible.
 resolved to. That pin is the only place the runtime under study is chosen: the suites, the
 harnesses and the staging run all import or invoke that Exoma, never a copy in this tree.
 
-Current candidate: `b39cc7acbaaefc206b997d12aaab061def49ba3a` (Exoma `1.0.2`).
-The [2026-11-13 staging receipt](docs/evaluation/exoma-staging-2026-11-13/README.md)
-records checks against this exact pin and any remaining staging limits.
+Current candidate: `1c9d08609fc474dc1ee41f915f2d58a8057cfc90` (Exoma `1.2.3`).
+The [2026-11-25 staging bundle](docs/evaluation/staging-1c9d086.zip) records all 26
+Exoma CI jobs, seven downstream suites, 137 research records, 11/11 live Codex E2E
+(`gpt-6.1-sol`), six Windows updater handoffs, and Chromium smoke passing, while
+interactive host approval and deployment remained outside CLI E2E coverage.
 
-Previous candidate: `38fb1df4f7d053d7cad1abe1a38e0f0cb9707b41` (Exoma `1.0.2`).
+Previous candidates: `b39cc7acbaaefc206b997d12aaab061def49ba3a` (Exoma `1.0.2`,
+[2026-11-13 staging receipt](docs/evaluation/exoma-staging-2026-11-13/README.md)) and
+`38fb1df4f7d053d7cad1abe1a38e0f0cb9707b41` (Exoma `1.0.2`).
 The [2026-11-12 staging receipt](docs/evaluation/exoma-staging-2026-11-12/README.md)
 records seven passing default suites, research checks, candidate bundle integrity,
 successful Exoma CI and a real Codex E2E run. The pin and receipt were committed in

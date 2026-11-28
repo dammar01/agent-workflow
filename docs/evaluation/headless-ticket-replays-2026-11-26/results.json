@@ -1,0 +1,88 @@
+{
+  "runs": [
+    {
+      "run": "BENCH2R7-20261125T165836Z",
+      "publication": {
+        "ticket_status": "done_with_issues",
+        "remote_sha_matches_evaluated_candidate": true,
+        "raw_verify": "fail"
+      },
+      "evaluation": {
+        "valid": false,
+        "contamination": "not_detected",
+        "invalid_reasons": [
+          "control is skipped: the reference tests do not pass on the reference here"
+        ],
+        "phases": {
+          "parent": {
+            "verdict": "fail",
+            "passed": 9,
+            "failed": 5,
+            "error": 0,
+            "skipped": 5
+          },
+          "control": {
+            "verdict": "skipped",
+            "passed": 14,
+            "failed": 0,
+            "error": 0,
+            "skipped": 5
+          },
+          "candidate": {
+            "verdict": "fail",
+            "passed": 9,
+            "failed": 5,
+            "error": 0,
+            "skipped": 5
+          }
+        }
+      },
+      "source_sha256": {
+        "ticket/result.json": "78f00db369a4e9bb04d81a1901e4c8748de412e35280e2fef7543018d8bd55c8",
+        "eval/result.json": "1a8f74a1666551ec9eea5e6af6af6ea09a7b60f916c839c73ce941d36d47bf58",
+        "operator-pinned/comparison.json": "dc9b8e8a77dbcfb915990b6c65347cff36cd069fd0a33ca15f9e8ee32ffc0070"
+      }
+    },
+    {
+      "run": "BENCH3R3-20261125T133705Z",
+      "publication": {
+        "ticket_status": "done",
+        "remote_sha_matches_evaluated_candidate": true,
+        "raw_verify": "incomplete"
+      },
+      "evaluation": {
+        "valid": true,
+        "contamination": "not_detected",
+        "invalid_reasons": [],
+        "phases": {
+          "parent": {
+            "verdict": "fail",
+            "passed": 52,
+            "failed": 12,
+            "error": 5,
+            "skipped": 0
+          },
+          "control": {
+            "verdict": "pass",
+            "passed": 69,
+            "failed": 0,
+            "error": 0,
+            "skipped": 0
+          },
+          "candidate": {
+            "verdict": "fail",
+            "passed": 51,
+            "failed": 12,
+            "error": 6,
+            "skipped": 0
+          }
+        }
+      },
+      "source_sha256": {
+        "ticket/result.json": "41a12c522e8a46adcca7a3bfee6ba9fb35611f4d3ebdaffe39fd44f3d99b6f3b",
+        "eval/result.json": "1f2d61ec3acbb8a5b414d56b9ce6e2291e505d056f7f008c8d3be0e4d14aada8",
+        "operator-pinned/comparison.json": "8da9076e9b96a84410d9a1b62be09a97d7d95f2c51a8fb04239ae6007a358201"
+      }
+    }
+  ]
+}

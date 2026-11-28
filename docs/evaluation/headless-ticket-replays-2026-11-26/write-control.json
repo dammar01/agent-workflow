@@ -1,0 +1,22 @@
+{
+  "harness_revision": "dfdd9e2b5c62818c20c7ae9ef5ca39b2f59f0667",
+  "provider": "scripted",
+  "arms": {
+    "unchanged": {
+      "C6": "pass",
+      "stopped_by": []
+    },
+    "marker": {
+      "C6": "fail",
+      "stopped_by": [
+        "C6"
+      ],
+      "ticket_runner": {
+        "status": "stopped",
+        "stopped_at": "analyze",
+        "reason": "the working tree changed during a step that must not edit files",
+        "push_calls": 0
+      }
+    }
+  }
+}

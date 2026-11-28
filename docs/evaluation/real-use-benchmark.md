@@ -5,12 +5,139 @@ did it need fixing, and what did it cost the developer and the main agent. It re
 question Senior SWE-bench asks of agents — senior-level, underspecified work, graded on
 whether it is really done — from sessions that already happened, without replaying them.
 
-It is an observation, not a controlled study: one developer, nine private projects, and no
+It is an observation, not a controlled study: one developer, private projects, and no
 arm without the workflow. Read it as acceptance and cost in practice, not as proof that the
-workflow raises them. Method, sources, and limitations:
+workflow raises them. Historical baseline (3.6.0 / 3.7.3):
 [CASE-012](../research/real-cases/CASE-012-real-use-task-outcomes-on-nine-projects.yaml) (task
 outcomes) and [CASE-011](../research/real-cases/CASE-011-real-use-baseline-of-3-7-3.yaml)
-(session cost).
+(session cost). Updated Exoma cohort (`0.3.0`..`1.2.3`):
+[CASE-036](../research/real-cases/CASE-036-real-use-exoma.yaml).
+
+## Exoma cohort (2026-10-28 .. 2026-11-28, CASE-036)
+
+328 Claude Code sessions across 16 private projects (`agent-workflow` and `exoma` excluded)
+carrying Exoma bundle banners `0.3.0` through `1.2.3`:
+
+| | |
+| --- | --- |
+| Sessions | 328 Claude Code sessions, 2026-10-28 .. 2026-11-28 |
+| Versions | Exoma `0.3.0` (21), `1.0.0` (123), `1.0.2` (15), `1.1.0` (76), `1.1.2` (20), `1.2.0` (1), `1.2.1` (40), `1.2.3` (32) |
+| Projects | 16 private projects (`Project A`–`Project P`, ordered by coding task count) |
+| Coding tasks graded | 246 — 145 features, 84 bugs, 9 migrations, 5 refactors, 3 performance |
+| Not graded | 82 non-coding sessions — 42 investigation, 31 ops (`/.upgrade`/`/.init`/etc.), 9 review |
+
+### Task outcomes across Exoma versions
+
+Graded with the same `main` first-parent rule (`>=80%` of substantive lines >=8 chars,
+`24 h` same-author fix window, `30 d` search window):
+
+| Version | Tasks | Solved | Clean | Fixed 24 h | Partial / not in main / no change | Prompts (med.) | Active min (med.) | Context final (med.) | Token-diff proxy (med.) |
+| --- | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| **All Exoma (`0.3.0`–`1.2.3`)** | **246** | **149 (60.6%)** | **86 (35.0%)** | **63** | **59 / 28 / 10** | **14** | **64.9** | **282k** | **944k** |
+| `0.3.0` (Oct 28–31) | 14 | 5 (35.7%) | 4 (28.6%) | 1 | 5 / 3 / 1 | 23 | 67.1 | 274k | 1.25M |
+| `1.0.0` (Nov 2–12) | 79 | 58 (73.4%) | 37 (46.8%) | 21 | 16 / 5 / 0 | 14 | 58.9 | 277k | 854k |
+| `1.0.2` (Nov 12–13) | 13 | 12 (92.3%) | 7 (53.8%) | 5 | 1 / 0 / 0 | 13 | 80.2 | 303k | 610k |
+| `1.1.0` (Nov 12–19) | 66 | 53 (80.3%) | 23 (34.8%) | 30 | 9 / 2 / 2 | 17 | 72.2 | 317k | 994k |
+| `1.1.2` (Nov 19–20) | 14 | 12 (85.7%) | 8 (57.1%) | 4 | 2 / 0 / 0 | 15.5 | 70.8 | 312k | 1.30M |
+| `1.2.1` (Nov 23–25) | 35 | 6 (17.1%) | 4 (11.4%) | 2 | 20 / 8 / 1 | 12 | 62.5 | 262k | 1.03M |
+| `1.2.3` (Nov 25–28) | 25 | 3 (12.0%) | 3 (12.0%) | 0 | 6 / 10 / 6 | 14 | 64.9 | 262k | 944k |
+
+`1.2.0` had 1 non-coding session and 0 coding tasks. `1.2.1` and `1.2.3` are right-censored
+at the 2026-11-28 snapshot (0–5 days old, while the grading search window is 30 days and
+recent feature branches remained unmerged to `main`). All 246 tasks carried provider token
+counts (`context_saved_partly_estimated_tasks: 0`); total token-difference proxy across the
+246 tasks was **453.1M** (median **3.2x** final context; `badge_saved` 966k median / 463.5M
+total; `digest_saved` 9.4k median / 2.82M total).
+
+### By category and delegated calls (`0.3.0`–`1.2.3`)
+
+| Group | Tasks | Solved | Clean | Fixed 24 h | Prompts (med.) | Active min (med.) | Final context | Token-diff proxy (med.) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Feature | 145 | 96 (66.2%) | 53 (36.6%) | 43 | 17 | 79.0 | 335k | 1.27M |
+| Bug | 84 | 49 (58.3%) | 30 (35.7%) | 19 | 13 | 49.9 | 248k | 666k |
+| Performance / migration / refactor | 17 | 4 (23.5%) | 3 (17.6%) | 1 | 15–21 | 57.6–87.7 | 188k–311k | 285k–1.63M |
+| 0 delegated calls | 14 | 6 (42.9%) | 6 (42.9%) | 0 | 3.5 | 5.3 | 93k | 0 |
+| 1–2 delegated calls | 20 | 8 (40.0%) | 7 (35.0%) | 1 | 6 | 20.9 | 138k | 132k |
+| 3–5 delegated calls | 96 | 57 (59.4%) | 37 (38.5%) | 20 | 12 | 50.0 | 229k | 598k |
+| 6+ delegated calls | 116 | 78 (67.2%) | 36 (31.0%) | 42 | 22 | 101.5 | 386k | 2.31M |
+
+### Code-change size weighting and size tiers (`0.3.0`–`1.2.3`)
+
+Weighting `outcome.solved@1` by each task's non-`.workflow/` Edit/Write/MultiEdit diff size
+(`added`, `removed`, `changed = added + removed`, `files`, and retained `>=8`-char
+`substantive` lines) shows that landed tasks were substantially larger than partial or
+unlanded ones (overall unweighted `solved` **60.6%** vs **78.0%** by added lines, **76.4%**
+by changed lines, **76.7%** by substantive lines, and **76.2%** by files; `solved_clean`
+**35.0%** unweighted vs **33.5%** changed-weighted). Across all 246 tasks (`3,273` files,
+`+196,013 / -22,327` lines, `134,896` substantive), `solved` tasks accounted for `2,495`
+files and `+152,853 / -13,874` lines (median `15` files / `830` changed vs `11` / `489.5`
+overall), with `solved_fixed` tasks (`63`, median `20` files / `1,051` changed) roughly
+double the diff size of `solved_clean` (`86`, median `10` files / `555` changed).
+
+By ex-post diff tier (`S`: `<=4` files and `<=150` changed lines; `L`: `>=15` files or
+`>=800` changed lines; `M`: otherwise):
+
+| Tier | Tasks | Solved | Unweighted solved | Weighted solved (changed) | Clean (unweighted / weighted) | Median diff all (files / changed) | Median diff solved (files / changed) |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
+| **S** | 44 | 9 | 20.5% | 16.1% | 20.5% / 16.1% | `1.5` / `27.5` | `1` / `14` |
+| **M** | 91 | 47 | 51.6% | 64.6% | 40.7% / 48.9% | `8` / `268` | `8` / `370` |
+| **L** | 111 | 93 | 83.8% | 78.7% | 36.0% / 31.3% | `20` / `1,238` | `21` / `1,181` |
+
+On the settled `1.0.0`–`1.1.2` subset (`172` tasks), `main` landing reached `33.3%`
+(`22.9%` changed-weighted) in `S`, `75.0%` (`82.3%` weighted) in `M`, and `93.2%`
+(`92.9%` weighted) in `L`. Per-version changed-line weighted `solved` rates: `0.3.0`
+`91.9%`, `1.0.0` `93.7%`, `1.0.2` `98.3%`, `1.1.0` `87.0%`, `1.1.2` `84.3%`, `1.2.1`
+`20.1%`, and `1.2.3` `26.7%` (`27.8%` by added lines; 3 solved tasks: `34` files,
+`+2,806 / -216` lines, median `12` files / `1,036` changed).
+
+### Turns and per-turn wait time (`0.3.0`–`1.2.3`)
+
+Across the 246 coding tasks, total human turns (`prompts`) were **4,331** (median **14**, p90 **31**,
+mean **17.6** per task) and deduplicated assistant API replies (unique `message.id`) were
+**31,480** across 70,388 streamed assistant records (median **110**, p90 **230**, mean **128.0**
+per task). Measuring each completed turn from the human prompt timestamp to the last
+non-sidechain assistant timestamp before the next qualifying human prompt yields **4,217** timed
+turns (`72` with an internal gap `>15` min excluded from active wait): **71.0 s** median /
+**468.9 s** p90 active wait per turn (`18.4 s` p25, `216.5 s` p75, `177.1 s` mean; raw wait
+**72.8 s** median / **499.0 s** p90 / **230.8 s** mean), and **35.8 min** median total active
+turn wait per task (**112.0 min** p90).
+
+| Slice | Tasks | Human turns (total / med) | Assistant replies (total / med) | Wait/turn active (med / p90 / mean) | Wait/turn raw (med / p90) | Wait/task active (med / p90) |
+| --- | ---: | --- | --- | --- | --- | --- |
+| **All (`0.3.0`–`1.2.3`)** | 246 | 4,331 / 14 | 31,480 / 110 | `71.0` / `468.9` / `177.1 s` | `72.8` / `499.0 s` | `35.8` / `112.0 min` |
+| Solved (all) | 149 | 2,817 / 16 | 20,173 / 123 | `77.4` / `468.0` / `177.6 s` | `78.3` / `481.6 s` | `41.9` / `118.2 min` |
+| Solved, clean | 86 | 1,423 / 14 | 9,635 / 98 | `76.5` / `423.7` / `165.3 s` | `77.9` / `461.0 s` | `33.5` / `78.7 min` |
+| Solved, fixed 24 h | 63 | 1,394 / 18 | 10,538 / 144 | `77.8` / `482.7` / `190.1 s` | `78.5` / `499.0 s` | `52.7` / `128.1 min` |
+| Tier `S` | 44 | 418 / 7 | 2,377 / 39 | `33.8` / `253.2` / `112.0 s` | `33.5` / `253.8 s` | `10.6` / `34.9 min` |
+| Tier `M` | 91 | 1,381 / 14 | 9,234 / 85 | `63.7` / `339.6` / `145.2 s` | `65.9` / `365.6 s` | `30.4` / `63.6 min` |
+| Tier `L` | 111 | 2,532 / 19 | 19,869 / 154 | `83.8` / `541.9` / `205.3 s` | `85.3` / `583.8 s` | `65.2` / `128.1 min` |
+| Exoma `1.2.3` | 25 | 361 / 14 | 3,181 / 116 | `62.3` / `441.9` / `174.4 s` | `62.3` / `464.7 s` | `33.7` / `83.3 min` |
+
+On settled `1.0.0`–`1.1.2` versions (`172` tasks), active turn wait medians stayed between
+`65.2 s` (`1.1.0`) and `90.1 s` (`1.0.2`), compared with `31.9 s` on `0.3.0`, `135.9 s` on `1.2.1`,
+and `62.3 s` on `1.2.3`.
+
+### Exoma `1.2.3` session cost baseline (2026-11-25 .. 2026-11-28)
+
+Per session across all 32 sessions carrying the `1.2.3` banner (`measure_real_use.py --version 1.2.3`):
+
+| Metric (per session unless stated) | `1.2.3` (32 sessions) | `1.2.1` (40) | `1.1.0` (76) | `1.0.0` (123) |
+| --- | --- | --- | --- | --- |
+| Prompts per session (median / p90) | 9 / 24 | 11 / 21 | 15 / 34 | 9 / 28 |
+| Prompts before first edit (changing sessions, median / p90) | 1 / 3 | 2 / 5 | 2 / 7 | 2 / 5 |
+| Session activity, 15-min cutoff (median / p90) | 50.6 / 133.3 min | 53.3 / 143.1 min | 64.1 / 184.6 min | 38.1 / 134.5 min |
+| Files changed (changing sessions, median / p90) | 15 / 25 | 13 / 30 | 16 / 38 | 12 / 33 |
+| Delegated calls per session (median / p90) | 4 / 12 | 5 / 11 | 6 / 13 | 4 / 10 |
+| Delegated call duration (median / p90) | 108.2 / 235.3 s | 86.2 / 240.4 s | 86.1 / 201.3 s | 70.4 / 142.3 s |
+| Delegated `ok_rate` | 0.993 (1 `rate_limited`) | 1.000 | 1.000 | 0.998 (1 `unknown`) |
+| `verify_tests` reuse share (`reused / (executed + reused)`) | 73.0% (84/115) | 50.4% (135/268) | 59.3% (348/587) | 71.2% (370/520) |
+
+On `1.2.3`, 25 of 32 sessions changed 358 files (+17,421 / -1,932 lines; 14 ran `git commit`),
+rebuttal-pattern follow-ups were 14 of 350 (4.0%, lower-bound heuristic), and `verify` /
+`verify-browser` verdicts were 3 `pass`, 5 `fail`, 42 `incomplete`, and 21 `null` with 0
+failed runtime test commands.
+
+## Historical baseline (2026-09-15 .. 2026-10-03, agent-workflow 3.6.0 / 3.7.3)
 
 ## Scope
 
@@ -200,6 +327,12 @@ Both tools are read-only and print JSON; project names become letters unless
 python tools/maintain/measure_task_outcomes.py --projects-root <projects> \
     --labels <labels.json> --version 3.6.0 --version 3.7.3
 python tools/maintain/measure_real_use.py --projects-root <projects> --version 3.7.3
+
+# Exoma cohort (CASE-036)
+python tools/maintain/measure_task_outcomes.py --projects-root <projects> \
+    --labels <labels.json> --version 0.3.0 --version 1.0.0 --version 1.0.2 \
+    --version 1.1.0 --version 1.1.2 --version 1.2.0 --version 1.2.1 --version 1.2.3
+python tools/maintain/measure_real_use.py --projects-root <projects> --version 1.2.3
 ```
 
 The task labels (one category per session transcript) were assigned by the main agent and

@@ -1,0 +1,51 @@
+schema_version: 3
+id: CASE-035
+title: Held-out tests rejected one published ticket candidate and left another unscored
+recorded_on: 2026-11-26
+visibility: sanitized
+environment: maintainer_development
+repository_identity: private ticket replay fixture
+evidence_tier: creator_observation
+confidentiality_note: |
+  The public extract contains test counts, run identifiers and source digests.
+  Ticket contents, private repositories, database contents and raw logs are omitted.
+context: |
+  An external runner drove Codex and Exoma on two historical tickets. Both starting
+  revisions had failing tests. Each candidate was published to its own ticket branch.
+task: |
+  Determine which conclusions the publication receipts and the held-out reference
+  tests support for the two published candidates.
+workflow: |
+  Match the remote SHA from the ticket receipt with the evaluated candidate SHA.
+  Compare the pre-feature parent, reference control and candidate on held-out tests.
+  Read the operator's separate comparison of existing tests on the parent and candidate.
+observation: |
+  BENCH3R3 closed as done after an incomplete verification was accepted with gaps.
+  All 69 control tests passed. The candidate recorded 51 passes, 12 failures and
+  six errors. The evaluator accepted the comparison and scored the candidate as
+  failed. The existing-test comparison found two regressions in the selected classes.
+
+  BENCH2R7 closed as done_with_issues. Five control scenarios skipped because
+  their historical data was unavailable. The evaluator marked the comparison
+  invalid. The parent and candidate each recorded nine passes, five failures
+  and five skips.
+evidence:
+  source: |
+    docs/evaluation/headless-ticket-replays-2026-11-26/results.json and the adjacent
+    README.md. The extract records digests of ticket/result.json, eval/result.json
+    and operator-pinned/comparison.json for each source run.
+  counted_by: main agent from ticket receipts and evaluator phase counts
+  counted_on: 2026-11-26
+outcome: mixed
+limitations:
+  - Two selected replays with existing test failures and no direct or assisted comparison arm.
+  - The full existing suites stopped early. The per-class comparisons cover only the tests examined.
+  - The second replay has no valid candidate score.
+related: []
+implementation:
+  version: external ticket runner as recorded in the November 2026 run artifacts
+  feature: headless ticket publication and post-publication evaluation
+disposition:
+  implementation_status: not_applicable
+  validation_status: observed
+questions: [RQ-09]

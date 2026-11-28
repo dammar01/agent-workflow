@@ -1,0 +1,160 @@
+schema_version: 3
+id: CASE-036
+title: Real-use Exoma cohort (0.3.0 to 1.2.3) — task outcomes, session cost, and test reuse across 16 projects
+recorded_on: 2026-11-28
+visibility: sanitized
+environment: private_production
+repository_identity: undisclosed (16 private projects of one maintainer, named Project A-P by task count; exoma and agent-workflow excluded)
+evidence_tier: creator_observation
+confidentiality_note: |
+  Projects are counted under letters; no project name, prompt, task text, file path,
+  author, or code is recorded here. Task categories were heuristically labelled from
+  session metadata and edited-file scope on the maintainer's machine and were not
+  independently audited. The labels file remains outside the tracked repository.
+
+context: |
+  CASE-011 and CASE-012 measured historical agent-workflow releases 3.6.0 and 3.7.3
+  (167 sessions, 2026-09-15 .. 2026-10-03). After the runtime moved to Exoma, no
+  updated real-use measurement had been recorded against the 1.x Exoma releases or
+  the pinned Exoma 1.2.3 revision (1c9d086).
+
+task: |
+  Measure real coding work and per-session runtime behavior across recent Exoma
+  versions (0.3.0 through 1.2.3, 2026-10-28 .. 2026-11-28) using the repository's
+  read-only measurement scripts over local Claude Code transcripts, `.workflow/data/`
+  streams, and `main` branch Git history.
+
+workflow: |
+  Claude Code as the primary host with global Exoma bundle banners `0.3.0` through
+  `1.2.3`; delegated `explore`, `analyze`, `plan`, `verify`, and `verify-browser`
+  through `.workflow/run.sh`; main-agent implementation; maintainer commits and merges.
+
+observation: |
+  328 Claude Code sessions on 16 private projects (2026-10-28 .. 2026-11-28).
+  246 were coding tasks — 145 features, 84 bugs, 9 migrations, 5 refactors, and
+  3 performance tasks; 82 were non-coding (42 investigations, 31 operational runs
+  such as `/.upgrade`/`/.init`, and 9 deployment/commit reviews).
+
+  Task outcomes (`measure_task_outcomes.py`, 246 coding tasks):
+  - Solved (entered `main`, >=80% substantive lines): 149 (60.6%); solved clean:
+    86 (35.0%); solved, fixed within 24 h: 63 (61 outside linked feature continuations).
+  - Partial / not in main / no change: 59 / 28 / 10.
+  - By version (`solved` / `clean`):
+    - `0.3.0` (14 tasks): 5 (35.7%) / 4 (28.6%)
+    - `1.0.0` (79 tasks): 58 (73.4%) / 37 (46.8%)
+    - `1.0.2` (13 tasks): 12 (92.3%) / 7 (53.8%)
+    - `1.1.0` (66 tasks): 53 (80.3%) / 23 (34.8%)
+    - `1.1.2` (14 tasks): 12 (85.7%) / 8 (57.1%)
+    - `1.2.1` (35 tasks, Nov 23-25): 6 (17.1%) / 4 (11.4%); 20 partial, 8 not in main
+    - `1.2.3` (25 tasks, Nov 25-28): 3 (12.0%) / 3 (12.0%); 6 partial, 10 not in main, 6 no change
+    (`1.2.0` had 1 non-coding session and 0 coding tasks.)
+  - Lower `main` landing rates in `1.2.1` and `1.2.3` reflect the 0-5 day window at
+    measurement time (2026-11-28): recent feature branches were still active and
+    unmerged into `main` within the 30-day search window.
+
+  By category (`tasks` | `solved` | `clean`):
+  - Feature: 145 | 96 (66.2%) | 53 (36.6%)
+  - Bug: 84 | 49 (58.3%) | 30 (35.7%)
+  - Performance: 3 | 3 (100%) | 2 (66.7%)
+  - Migration: 9 | 1 (11.1%) | 1 (11.1%)
+  - Refactor: 5 | 0 | 0
+
+  By delegated calls per task (232 of 246 tasks delegated; median 5.0 calls):
+  - 0 calls (14 tasks): 6 solved (42.9%), 6 clean, median 3.5 prompts, 5.3 active min, 93k final context, 0 saved.
+  - 1-2 calls (20 tasks): 8 solved (40.0%), 7 clean, median 6.0 prompts, 20.9 active min, 138k final context, 132k saved.
+  - 3-5 calls (96 tasks): 57 solved (59.4%), 37 clean, median 12.0 prompts, 50.0 active min, 229k final context, 598k saved.
+  - 6+ calls (116 tasks): 78 solved (67.2%), 36 clean, median 22.0 prompts, 101.5 active min, 386k final context, 2.31M saved.
+
+  Code-change size weighting and size tiers (non-`.workflow/` successful Edit/Write/MultiEdit diffs, 246 tasks):
+  - Total code changes across all 246 tasks: 3,273 file-edits, +196,013 / -22,327 lines (218,340 changed; 134,896 substantive >=8-char lines); median 11 files, +413.5 / -46 lines (489.5 changed, 323 substantive).
+  - Solved tasks (149) accounted for 2,495 files, +152,853 / -13,874 lines (166,727 changed; 103,484 substantive); median 15 files, +724 / -62 lines (830 changed, 518 substantive).
+  - Size-weighted solved rate vs unweighted (60.6%): 78.0% by added lines, 76.4% by changed lines, 76.7% by substantive lines, 76.2% by files.
+  - Size-weighted solved-clean rate vs unweighted (35.0%): 34.4% by added lines, 33.5% by changed lines, 33.0% by substantive lines, 33.6% by files.
+  - Solved-fixed tasks (63; median 20 files, +978 / -87 lines, 1,051 changed, +85,494 added total) were roughly twice the median diff size of solved-clean tasks (86; median 10 files, +537 / -57.5 lines, 555 changed, +67,359 added total).
+  - By size tier (`S`: <=4 files and <=150 changed lines; `L`: >=15 files or >=800 changed lines; `M`: otherwise):
+    - `S` (44 tasks): 9 solved (20.5% unweighted; 16.1% weighted by changed lines), 9 clean; median diff 1.5 files / 27.5 changed (solved: 1 / 14).
+    - `M` (91 tasks): 47 solved (51.6% unweighted; 64.6% weighted by changed lines), 37 clean (40.7% / 48.9% weighted); median diff 8 files / 268 changed (solved: 8 / 370).
+    - `L` (111 tasks): 93 solved (83.8% unweighted; 78.7% weighted by changed lines), 40 clean (36.0% / 31.3% weighted); median diff 20 files / 1,238 changed (solved: 21 / 1,181).
+    - Settled `1.0.0`-`1.1.2` subset (172 tasks): `S` 8/24 (33.3% unweighted / 22.9% changed-weighted), `M` 45/60 (75.0% / 82.3%), `L` 82/88 (93.2% / 92.9%).
+  - Size-weighted `solved` rate by version (by changed lines / added lines): `0.3.0` 91.9% / 94.2%, `1.0.0` 93.7% / 95.1%, `1.0.2` 98.3% / 98.2%, `1.1.0` 87.0% / 87.1%, `1.1.2` 84.3% / 85.2%, `1.2.1` 20.1% / 21.9%, `1.2.3` 26.7% / 27.8% (3 solved tasks: 34 files, +2,806 / -216 lines, median 12 files / +980 -70 lines).
+
+  Turn counts and per-turn wait time (246 coding tasks, prompt to last non-sidechain assistant timestamp, 15-min idle cutoff on active wait):
+  - Total human prompt turns: 4,331 across 246 tasks (median 14, p90 31, mean 17.6 per task); deduplicated assistant API replies (`message.id`): 31,480 across 70,388 streamed assistant records (median 110, p90 230, mean 128.0 per task).
+  - Measured complete turns: 4,217 of 4,331 human turns (72 turns had an internal gap >15 min); active wait per turn: p25 18.4 s, median 71.0 s, p75 216.5 s, p90 468.9 s, mean 177.1 s; raw wait per turn: median 72.8 s, p90 499.0 s, mean 230.8 s.
+  - Per-task wait totals (active): median 35.8 min / p90 112.0 min (per-task median turn wait: 79.1 s median / 204.2 s p90).
+  - By outcome: solved tasks (149) took 2,817 human turns (med 16), 20,173 assistant replies (med 123), active turn wait med 77.4 s / p90 468.0 s, task total active wait med 41.9 min (`solved_clean` 86 tasks: med 14 turns, 98 replies, 76.5 s turn wait, 33.5 min total; `solved_fixed` 63 tasks: med 18 turns, 144 replies, 77.8 s turn wait, 52.7 min total).
+  - By size tier (`S` / `M` / `L`):
+    - `S` (44 tasks): 418 human turns (med 7, p90 22), 2,377 assistant replies (med 39), active wait med 33.8 s / p90 253.2 s / mean 112.0 s (raw med 33.5 s), task wait med 10.6 min.
+    - `M` (91 tasks): 1,381 human turns (med 14, p90 23), 9,234 assistant replies (med 85), active wait med 63.7 s / p90 339.6 s / mean 145.2 s (raw med 65.9 s), task wait med 30.4 min.
+    - `L` (111 tasks): 2,532 human turns (med 19, p90 38), 19,869 assistant replies (med 154), active wait med 83.8 s / p90 541.9 s / mean 205.3 s (raw med 85.3 s), task wait med 65.2 min.
+  - By version (active wait med / p90 s; task total wait med min): `0.3.0` 31.9 / 316.3 s (34.9 min), `1.0.0` 68.4 / 412.3 s (32.0 min), `1.0.2` 90.1 / 530.5 s (35.4 min), `1.1.0` 65.2 / 488.1 s (41.9 min), `1.1.2` 82.0 / 463.5 s (37.1 min), `1.2.1` 135.9 / 621.8 s (32.8 min), `1.2.3` 62.3 / 441.9 s (33.7 min; 361 human turns med 14 / p90 24, 3,181 assistant replies med 116 / p90 266).
+
+  Main-agent context and token-difference proxy (246 coding tasks, 0 estimated tasks):
+  - Final context median 282k / p90 528k (peak 976k).
+  - Token-difference proxy (`outcome.context_saved@2`): median 944k / p90 4.19M, total
+    453.1M (median 3.2x final context); second agent read median 955k fresh and
+    returned 10.6k; status-line `Saved` median 966k (total 463.5M); digest payload
+    reduction median 9.4k (2.82M total; 2.64M recorded).
+
+  Exoma 1.2.3 session baseline (`measure_real_use.py --version 1.2.3`, 32 sessions on 5 projects, 2026-11-25 .. 2026-11-28):
+  - Prompts per session: median 9 (p25 4, p75 17, p90 24, max 45; 382 total).
+  - Prompts before first edit (25 changing sessions): median 1 (p90 3, max 7).
+  - Follow-ups matching `CORRECTION`: 14 of 350 (4.0%, lower-bound pattern signal); 7 interrupts.
+  - Active time (15-min cutoff): median 50.6 min (p90 133.3 min).
+  - Changes: 25 of 32 sessions edited 358 files (+17,421 / -1,932 lines; 14 ran `git commit`).
+  - Delegated runtime (150 usage rows across 144 calls): `ok_rate` 0.993 (1 `rate_limited`),
+    median duration 108.2 s (p90 235.3 s); verify verdicts: 3 pass, 5 fail, 42 incomplete,
+    21 null; runtime `verify_tests`: 84 of 115 commands reused (73.0% reuse share, 0 failed).
+  - By-version real-use snapshots for `1.0.0` (123 sessions, `ok_rate` 0.998, test reuse
+    71.2%), `1.1.0` (76 sessions, `ok_rate` 1.000, test reuse 59.3%), and `1.2.1` (40
+    sessions, `ok_rate` 1.000, test reuse 50.4%) show consistent high runtime completion
+    and substantial test reuse across Exoma 1.x.
+
+evidence:
+  source: |
+    `python tools/maintain/measure_real_use.py --projects-root <projects> --version <v> --export <out>`
+    (for `1.0.0`, `1.1.0`, `1.2.1`, `1.2.3`) and
+    `python tools/maintain/measure_task_outcomes.py --projects-root <projects> --labels <labels.json> --version 0.3.0 --version 1.0.0 --version 1.0.2 --version 1.1.0 --version 1.1.2 --version 1.2.0 --version 1.2.1 --version 1.2.3 --export <out>`
+    run on 2026-11-28 against local Claude Code transcripts, `.workflow/data/` streams,
+    and `main` Git histories.
+    Provenance SHA-256 (export inputs):
+    - `real_use` 1.2.3: `214e511189e01d80dd4e9433a3e6e2ff7847ead133640cb72ff1b6c54b6e479a` (37 files)
+    - `outcomes` 0.3.0..1.2.3: `2451de51862c67e15f95fd124bbc542526fbe973a2e86382d1b7300723f2f2c2` (302 files; `main_heads_sha256`: `21537c6847a637f8d4b1fe6603e47fee29f05fe9f4fc0b086d19cc50b62bf988`)
+  counted_by: main agent
+  counted_on: 2026-11-28
+  notes: |
+    Excludes `agent-workflow` and `exoma` checkouts (`--exclude` default). All 25
+    local project `.workflow/data/usage.jsonl` files were readable; 4 prompt-bearing
+    transcripts without a workflow banner and 1 older `3.8.4` session were excluded by
+    `--version` selection. Sessions restricted to `.workflow/` edits only (no project
+    source edits) were labelled non-coding (`ops` or `investigation`). All 246 coding
+    tasks had provider-reported token counts (`context_saved_partly_estimated_tasks: 0`).
+
+outcome: mixed
+unexpected_behavior:
+  - "Versions `1.2.1` (Nov 23-25) and `1.2.3` (Nov 25-28) show 17.1% and 12.0% `main` landing rates because measurement ran 0-5 days after those sessions while work remained in unmerged feature branches."
+  - "Across 232 `verify` usage rows in `1.0.0`/`1.1.0`/`1.2.1`/`1.2.3` (`1.2.3`: 71 verify/verify-browser rows), `pass` verdicts remain rare (12 total across those four versions) despite 50.4%-73.0% `verify_tests` reuse and 0 failed test commands in `1.2.3`."
+  - "Running `measure_task_outcomes.py` inside a workspace-restricted sandbox without Git access to sibling projects silently marks inaccessible repositories as `not_in_main`; full sibling Git access is required for accurate `outcome.solved@1` grading."
+limitations:
+  - One maintainer, one machine, 16 projects; Project A (84) and Project B (64) hold 60% of the 246 coding tasks.
+  - Observational only with no non-workflow control arm; does not establish causal workflow benefit.
+  - Recent versions (`1.2.1`, `1.2.3`) are right-censored by the 2026-11-28 cutoff because the 30-day `main` landing window has not elapsed.
+  - Project C and Project G had active non-`main` branches checked out at measurement time, and local `main` histories may lag unmerged work.
+  - Task category labels and ex-post `S`/`M`/`L` size tiers were assigned heuristically from session metadata and non-`.workflow/` edit diffs without independent audit, and no hand-labelled 80-sample correction precision check was run on this cohort.
+  - Code-change size totals and `S`/`M`/`L` tier classifications do not alter the registered `outcome.solved@1` formula (`>=80%` retained substantive lines on `main`).
+  - Incomplete prompts without a subsequent non-sidechain assistant timestamp (114 of 4,331 human turns) remain counted in `human_turns_total` and are excluded from timed `measured_turns_total` (4,217) wait-time statistics.
+related: [CASE-011, CASE-012, CASE-028, CASE-032]
+related_notes: |
+  Extends the historical CASE-011 (3.7.3) and CASE-012 (3.6.0/3.7.3) observational
+  real-use measurements to Exoma 0.3.0..1.2.3 using the same calculation contract.
+  The scarcity of `pass` verify verdicts aligns with CASE-032.
+
+implementation:
+  version: "1.2.3"
+  commits_note: "Pinned at 1c9d08609fc474dc1ee41f915f2d58a8057cfc90; cohort spans Exoma 0.3.0 through 1.2.3"
+  feature: real-use telemetry and task outcomes across Exoma 0.3.0..1.2.3
+
+disposition:
+  implementation_status: implemented
+  validation_status: observed
+questions: [RQ-02, RQ-04]

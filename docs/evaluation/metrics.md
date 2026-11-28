@@ -176,6 +176,21 @@ reuse is a different quantity from `runtime.evidence_reuse_rate`.
 | `outcome.context_final@1` | tokens | `median_stdlib` | input + cache_read + cache_creation of the task's last main-agent message. p90 uses p90_floor. | tasks with usage | Tasks without usage are left out of the statistic. |
 | `outcome.context_saved@2` | tokens per task | `median_stdlib` | Second agent's fresh input (input - cached) minus what returned to the main agent (response characters // 4), floored at 0; reasoning is reported apart, not counted. Usage rows belong to the earliest-starting transcript that binds their MAIN_SESSION_ID. p90 uses p90_floor. (@1 computed the same net, joined rows to every binding transcript, and its definition text wrongly added reasoning.) | coding tasks | Rows without provider counts fall back to estimates; such tasks are counted in context_saved_partly_estimated_tasks. |
 
+`measure_task_outcomes.py` also reports descriptive size-weighting, ex-post diff-tier,
+turn-count, and per-turn wait-time fields (`weighted_solved_rate`, `weighted_clean_rate`,
+`code_change_totals`, `solved_code_change_totals`, `diff_files_median*`,
+`diff_changed_median*`, `by_tier` for `S`/`M`/`L` over non-`.workflow/` Edit/Write/MultiEdit
+diffs; plus `human_turns_total`, `human_turns_per_task`, `assistant_messages_total`,
+`assistant_messages_per_task` deduplicated by unique non-sidechain assistant `message.id`,
+`measured_turns_total`, `long_pause_turns`, `wait_per_turn_active_sec` with `p25`/`median`/`p75`/`p90`/`mean`,
+`wait_per_turn_raw_sec`, `per_task_median_turn_active_sec`, and `per_task_total_wait_active_min`).
+Turn wait time runs from each qualifying human prompt to the last non-sidechain assistant
+timestamp before the next qualifying prompt (nearest-rank index; `wait_per_turn_active_sec`
+excludes internal timestamp gaps above `--idle-minutes`, while `wait_per_turn_raw_sec` keeps
+them; incomplete prompts lacking a following assistant timestamp remain in `human_turns_total`
+and are excluded from wait denominators). These descriptive fields supplement registered
+metrics without changing `outcome.solved@1` or existing metric versions.
+
 ### Fact replay (`tools/maintain/replay_facts.py`)
 
 | ID | Unit | Statistic | Definition | Denominator | Missing data |

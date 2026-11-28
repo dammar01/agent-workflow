@@ -65,12 +65,17 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from exoma.core.audit import metrics, task_telemetry  # noqa: E402
 from exoma.core.audit.telemetry import load_quality  # noqa: E402
-from exoma.core.audit.transcript import project_slug  # noqa: E402
-from tools.maintain.measure_real_use import CORRECTION, load_usage, read_transcript  # noqa: E402
+from exoma.core.audit.transcript import ASSISTANT_TYPE, EDIT_TOOLS, load_transcript, project_slug  # noqa: E402
+from tools.maintain.measure_real_use import (  # noqa: E402
+    CORRECTION, load_usage, parse_ts, patch_lines, prompt_text, read_transcript,
+)
 from exoma.config.settings import BUNDLE_CONFIG_DIR  # noqa: E402
 from exoma.utils import osutil  # noqa: E402
 
 CODING = ("feature", "bug", "performance", "migration", "refactor")
+SIZE_TIERS = ("S", "M", "L")
+TIER_SMALL_FILES, TIER_SMALL_CHANGED = 4, 150
+TIER_LARGE_FILES, TIER_LARGE_CHANGED = 15, 800
 # Defaults of the outcome rule (metric outcome.solved / outcome.solved_fixed); each can be set
 # on the command line, and the values used are stamped into the output's provenance.
 SOLVED_SHARE, PARTIAL_SHARE, MIN_LINE = 0.8, 0.3, 8
@@ -179,6 +184,126 @@ def session_lines(path: str, root: str) -> dict[str, set[str]]:
                 continue
             added[rel].update(x.strip() for x in new if len(x.strip()) >= MIN_LINE)
     return {k: v - churned[k] for k, v in added.items() if v - churned[k]}
+
+
+def code_diff_stats(path: str, root: str) -> dict:
+    """Successful non-`.workflow/` edit counts (`files`, `added`, `removed`, `changed`) for one session."""
+    files: set[str] = set()
+    added = removed = 0
+    pending: dict[str, str] = {}
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if rec.get("isSidechain"):
+                continue
+            content = (rec.get("message") or {}).get("content")
+            if not isinstance(content, list):
+                continue
+            if rec.get("type") == "assistant":
+                for b in content:
+                    if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") in EDIT_TOOLS:
+                        pending[b.get("id")] = b.get("name")
+            elif rec.get("type") == "user":
+                res = rec.get("toolUseResult")
+                if not isinstance(res, dict) or not res.get("filePath"):
+                    continue
+                for b in content:
+                    if not (isinstance(b, dict) and b.get("type") == "tool_result"):
+                        continue
+                    tool = pending.pop(b.get("tool_use_id"), None)
+                    if not tool or b.get("is_error"):
+                        continue
+                    full = os.path.abspath(res["filePath"]).replace("\\", "/")
+                    if not full.lower().startswith(root.lower()):
+                        continue
+                    rel = full[len(root):]
+                    if rel.startswith(".workflow/") or "/.workflow/" in rel:
+                        continue
+                    a, r = patch_lines(res)
+                    files.add(rel.lower())
+                    added += a
+                    removed += r
+    return {"files": len(files), "added": added, "removed": removed, "changed": added + removed}
+
+
+def size_tier(files_count: int, changed_lines: int) -> str:
+    """Ex-post task size tier from non-`.workflow/` code edits: S, M, or L."""
+    if files_count >= TIER_LARGE_FILES or changed_lines >= TIER_LARGE_CHANGED:
+        return "L"
+    if files_count <= TIER_SMALL_FILES and changed_lines <= TIER_SMALL_CHANGED:
+        return "S"
+    return "M"
+
+
+def turn_wait_stats(path: str, idle_seconds: float) -> dict:
+    """Turn counts and per-turn prompt-to-last-assistant wait intervals for one session."""
+    asst_msg_ids: set[str] = set()
+    turn_raw: list[float] = []
+    turn_active: list[float] = []
+    long_pause_turns = 0
+    cur_prompt_ts: datetime | None = None
+    turn_stamps: list[datetime] = []
+    last_asst_ts: datetime | None = None
+    last_asst_idx = -1
+
+    def flush_turn() -> None:
+        nonlocal long_pause_turns
+        if cur_prompt_ts is None or last_asst_ts is None or last_asst_idx < 0:
+            return
+        sub = turn_stamps[: last_asst_idx + 1]
+        if len(sub) < 2:
+            return
+        raw = max(0.0, (last_asst_ts - cur_prompt_ts).total_seconds())
+        active = 0.0
+        had_long = False
+        for a, b in zip(sub, sub[1:]):
+            gap = (b - a).total_seconds()
+            if gap <= idle_seconds:
+                if gap > 0:
+                    active += gap
+            else:
+                had_long = True
+        if had_long:
+            long_pause_turns += 1
+        turn_raw.append(raw)
+        turn_active.append(active)
+
+    for rec in load_transcript(path):
+        if rec.get("isSidechain"):
+            continue
+        if rec.get("type") == ASSISTANT_TYPE:
+            mid = (rec.get("message") or {}).get("id")
+            if mid:
+                asst_msg_ids.add(mid)
+        ts = parse_ts(rec.get("timestamp"))
+        if not ts or rec.get("type") not in ("user", "assistant"):
+            continue
+        if rec.get("type") == "user" and prompt_text(rec):
+            flush_turn()
+            cur_prompt_ts = ts
+            turn_stamps = [ts]
+            last_asst_ts = None
+            last_asst_idx = -1
+            continue
+        if cur_prompt_ts is not None:
+            turn_stamps.append(ts)
+            if rec.get("type") == ASSISTANT_TYPE:
+                last_asst_ts = ts
+                last_asst_idx = len(turn_stamps) - 1
+
+    flush_turn()
+    return {
+        "assistant_messages": len(asst_msg_ids),
+        "measured_turns": len(turn_active),
+        "long_pause_turns": long_pause_turns,
+        "turn_raw_sec": turn_raw,
+        "turn_active_sec": turn_active,
+        "task_turn_active_sec": sum(turn_active),
+        "task_turn_raw_sec": sum(turn_raw),
+    }
 
 
 class Repo:
@@ -524,21 +649,109 @@ def p90(values):
     return values[int(0.9 * (len(values) - 1))] if values else None
 
 
+def _pct_rank(values: list[float], q: float) -> float | None:
+    vals = sorted(v for v in values if v is not None)
+    if not vals:
+        return None
+    return round(vals[min(len(vals) - 1, int(round(q * (len(vals) - 1))))], 1)
+
+
+def _wait_summary(values: list[float], include_quartiles: bool = False) -> dict:
+    out: dict = {"n": len(values)}
+    if include_quartiles:
+        out["p25"] = _pct_rank(values, 0.25)
+    out["median"] = _pct_rank(values, 0.5)
+    if include_quartiles:
+        out["p75"] = _pct_rank(values, 0.75)
+    out["p90"] = _pct_rank(values, 0.9)
+    out["mean"] = round(statistics.fmean(values), 1) if values else None
+    return out
+
+
+def _weighted_rate(subset: list[dict], all_tasks: list[dict], key: str) -> float | None:
+    total = sum(t[key] for t in all_tasks)
+    return round(sum(t[key] for t in subset) / total, 3) if total else None
+
+
 def summary(tasks: list[dict]) -> dict:
     n = len(tasks)
     g = Counter(t["grade"] for t in tasks)
-    solved = g["solved_clean"] + g["solved_fixed"]
+    solved_tasks = [t for t in tasks if t["grade"] in ("solved_clean", "solved_fixed")]
+    clean_tasks = [t for t in tasks if t["grade"] == "solved_clean"]
+    solved = len(solved_tasks)
     kinds = Counter()
     for t in tasks:
         kinds.update(t["prompt_kinds"])
     ctx = [t["context"] for t in tasks if t["context"]]
+    prompts_list = [t["prompts"] for t in tasks]
+    asst_msgs_list = [t["assistant_messages"] for t in tasks]
+    all_turn_active = [w for t in tasks for w in t["turn_active_sec"]]
+    all_turn_raw = [w for t in tasks for w in t["turn_raw_sec"]]
+    task_med_turn_active = [statistics.median(t["turn_active_sec"]) for t in tasks if t["turn_active_sec"]]
+    task_wait_total = [t["task_turn_active_sec"] for t in tasks if t["turn_active_sec"]]
+    wait_total_med = _pct_rank(task_wait_total, 0.5)
+    wait_total_p90 = _pct_rank(task_wait_total, 0.9)
     return {
         "tasks": n, "solved": solved, "solved_rate": round(solved / n, 3) if n else None,
-        "solved_clean": g["solved_clean"], "solved_clean_rate": round(g["solved_clean"] / n, 3) if n else None,
+        "solved_clean": len(clean_tasks), "solved_clean_rate": round(len(clean_tasks) / n, 3) if n else None,
         "solved_fixed_24h": g["solved_fixed"], "partial": g["partial"], "not_in_main": g["not_in_main"],
         "no_change": g["no_change"],
-        "prompts_median": med([t["prompts"] for t in tasks]),
+        "weighted_solved_rate": {
+            "by_added_lines": _weighted_rate(solved_tasks, tasks, "diff_added"),
+            "by_changed_lines": _weighted_rate(solved_tasks, tasks, "diff_changed"),
+            "by_substantive_lines": _weighted_rate(solved_tasks, tasks, "substantive_lines"),
+            "by_files": _weighted_rate(solved_tasks, tasks, "diff_files"),
+        },
+        "weighted_clean_rate": {
+            "by_added_lines": _weighted_rate(clean_tasks, tasks, "diff_added"),
+            "by_changed_lines": _weighted_rate(clean_tasks, tasks, "diff_changed"),
+            "by_substantive_lines": _weighted_rate(clean_tasks, tasks, "substantive_lines"),
+            "by_files": _weighted_rate(clean_tasks, tasks, "diff_files"),
+        },
+        "code_change_totals": {
+            "files": sum(t["diff_files"] for t in tasks),
+            "added": sum(t["diff_added"] for t in tasks),
+            "removed": sum(t["diff_removed"] for t in tasks),
+            "changed": sum(t["diff_changed"] for t in tasks),
+            "substantive": sum(t["substantive_lines"] for t in tasks),
+        },
+        "solved_code_change_totals": {
+            "files": sum(t["diff_files"] for t in solved_tasks),
+            "added": sum(t["diff_added"] for t in solved_tasks),
+            "removed": sum(t["diff_removed"] for t in solved_tasks),
+            "changed": sum(t["diff_changed"] for t in solved_tasks),
+            "substantive": sum(t["substantive_lines"] for t in solved_tasks),
+        },
+        "diff_files_median": med([t["diff_files"] for t in tasks]),
+        "diff_files_median_solved": med([t["diff_files"] for t in solved_tasks]),
+        "diff_changed_median": med([t["diff_changed"] for t in tasks]),
+        "diff_changed_median_solved": med([t["diff_changed"] for t in solved_tasks]),
+        "prompts_median": med(prompts_list),
         "active_minutes_median": med([t["active_minutes"] for t in tasks]),
+        "human_turns_total": sum(prompts_list),
+        "human_turns_per_task": {
+            "median": _pct_rank(prompts_list, 0.5),
+            "p90": _pct_rank(prompts_list, 0.9),
+            "mean": round(statistics.fmean(prompts_list), 1) if n else None,
+        },
+        "assistant_messages_total": sum(asst_msgs_list),
+        "assistant_messages_per_task": {
+            "median": _pct_rank(asst_msgs_list, 0.5),
+            "p90": _pct_rank(asst_msgs_list, 0.9),
+            "mean": round(statistics.fmean(asst_msgs_list), 1) if n else None,
+        },
+        "measured_turns_total": len(all_turn_active),
+        "long_pause_turns": sum(t["long_pause_turns"] for t in tasks),
+        "wait_per_turn_active_sec": _wait_summary(all_turn_active, include_quartiles=True),
+        "wait_per_turn_raw_sec": _wait_summary(all_turn_raw),
+        "per_task_median_turn_active_sec": {
+            "median": _pct_rank(task_med_turn_active, 0.5),
+            "p90": _pct_rank(task_med_turn_active, 0.9),
+        },
+        "per_task_total_wait_active_min": {
+            "median": round(wait_total_med / 60, 1) if wait_total_med is not None else None,
+            "p90": round(wait_total_p90 / 60, 1) if wait_total_p90 is not None else None,
+        },
         "delegated_calls_median": med([t["delegated_calls"] for t in tasks]),
         "tasks_delegating": sum(1 for t in tasks if t["delegated_calls"]),
         "follow_up_kinds_per_task": {k: round(kinds[k] / n, 1) for k in KINDS} if n else {},
@@ -632,6 +845,9 @@ def collect_tasks(args) -> tuple[list[dict], int, list, list]:
             start = datetime.fromisoformat(s["start"])
             end = start + timedelta(minutes=s["wall_minutes"])
             per_file = session_lines(f, root)
+            diff = code_diff_stats(f, root)
+            tw = turn_wait_stats(f, IDLE_SECONDS)
+            substantive = sum(len(v) for v in per_file.values())
             out = outcome(repo, per_file, start, end)
             rows = [r for r in usage if owners.get(r.get("session_id")) == i]
             saved_recorded, saved_digest = saved_tokens(path, rows)
@@ -661,6 +877,19 @@ def collect_tasks(args) -> tuple[list[dict], int, list, list]:
                 "digest_saved": saved_digest,
                 "digest_saved_recorded": saved_recorded,
                 "tests_edited": any(TESTFILE.search(k) for k in per_file),
+                "diff_files": diff["files"],
+                "diff_added": diff["added"],
+                "diff_removed": diff["removed"],
+                "diff_changed": diff["changed"],
+                "substantive_lines": substantive,
+                "size_tier": size_tier(diff["files"], diff["changed"]),
+                "assistant_messages": tw["assistant_messages"],
+                "measured_turns": tw["measured_turns"],
+                "long_pause_turns": tw["long_pause_turns"],
+                "turn_raw_sec": tw["turn_raw_sec"],
+                "turn_active_sec": tw["turn_active_sec"],
+                "task_turn_active_sec": tw["task_turn_active_sec"],
+                "task_turn_raw_sec": tw["task_turn_raw_sec"],
             })
     link_continuations(tasks)
     fixed_outside_feature(tasks)
@@ -707,6 +936,8 @@ def main() -> int:
         "idle_minutes": IDLE_SECONDS / 60,
         "link_hours": LINK_WINDOW.total_seconds() / 3600, "infer_seconds": INFER_SECONDS,
         "author_window_minutes": [-AUTHOR_BEFORE.total_seconds() / 60, AUTHOR_AFTER.total_seconds() / 60],
+        "tier_small_max_files": TIER_SMALL_FILES, "tier_small_max_changed": TIER_SMALL_CHANGED,
+        "tier_large_min_files": TIER_LARGE_FILES, "tier_large_min_changed": TIER_LARGE_CHANGED,
         # git history cannot be hashed cheaply; the main heads it was read at can.
         "main_heads_sha256": hashlib.sha256("\n".join(sorted(heads)).encode()).hexdigest(),
     }
@@ -720,6 +951,7 @@ def main() -> int:
         "by_version": {v: summary([t for t in tasks if t["version"] == v]) for v in args.version},
         "by_category": {c: summary([t for t in tasks if t["category"] == c]) for c in CODING
                         if any(t["category"] == c for t in tasks)},
+        "by_tier": {tier: summary([t for t in tasks if t["size_tier"] == tier]) for tier in SIZE_TIERS},
         "by_delegated_calls": {b: summary([t for t in tasks if bucket(t["delegated_calls"]) == b])
                                for b in ("0", "1-2", "3-5", "6+")},
         "by_project": {letters[n]: summary([t for t in tasks if t["project"] == n]) for n in order},

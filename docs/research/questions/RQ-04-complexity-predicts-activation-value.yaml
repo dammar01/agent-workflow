@@ -7,9 +7,9 @@ what_exists: |
   `scope_width` and the per-call fan-out clusters are computed per call but kept only in
   transient result metadata; whether the provider can fan out at all is persisted
   (`.workflow/capabilities.json`, `core/runtime/state.py`). Nothing routes on them. CASE-012 sets delegated calls per task beside outcome, time
-  and context on 97 real tasks; task size and delegation move together there, so it
+  and context on 97 real tasks (extended in CASE-036 to 246 coding tasks across Exoma 0.3.0..1.2.3); task size and delegation move together there, so it
   describes where delegation was used, not when it was worthwhile.
-records: [CASE-012]
+records: [CASE-012, CASE-036]
 notes: |
   Converted from the questions.md table on 2026-09-29 (DEC-017); the question was first
   recorded before 3.7.3.
