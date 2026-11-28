@@ -165,6 +165,8 @@ class StagingTests(unittest.TestCase):
             lock.write_text(f'[[package]]\nname = "exoma"\nsource = {{ git = "https://example.invalid/exoma.git#{"b" * 40}" }}\n', encoding="utf-8")
             self.assertFalse(self.support.dependency_identity(self.root)["verified"])
         lock.write_text(f'[[package]]\nname = "exoma"\nsource = {{ git = "https://example.invalid/exoma.git#{pin}" }}\n', encoding="utf-8")
+        with patch.object(self.support, "_installed_identity", return_value={**installed, "package_path": str(self.root / "package" / "." / "__init__.py")}):
+            self.assertTrue(self.support.dependency_identity(self.root)["verified"])
         with patch.object(self.support, "_installed_identity", return_value={**installed, "installed_pin": "b" * 40}):
             self.assertFalse(self.support.dependency_identity(self.root)["verified"])
         with patch.object(self.support, "_installed_identity", return_value={**installed, "package_path": str(self.root / "shadow/__init__.py")}):

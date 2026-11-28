@@ -149,7 +149,7 @@ def dependency_identity(root: Path = REPO_ROOT) -> dict:
         identity.update(_installed_identity())
         identity["verified"] = (
             pins[0] == locked[0] == identity.get("installed_pin")
-            and Path(identity["package_path"]) == (Path(identity["distribution_path"]) / "__init__.py").resolve()
+            and Path(identity["package_path"]).resolve() == (Path(identity["distribution_path"]) / "__init__.py").resolve()
         )
         if not identity["verified"]:
             identity["error_type"] = "dependency_identity_mismatch"

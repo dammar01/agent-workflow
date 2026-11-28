@@ -78,6 +78,18 @@ Measured on the maintainer's real use across two observational cohorts:
   total). On `1.2.3` specifically (32 sessions), `prompts_to_first_edit` was median `1`,
   `ok_rate` `0.993`, `verify_tests` reuse share `73.0%` (`84/115`), and active turn wait
   median `62.3 s` (`441.9 s` p90).
+
+Exoma `0.3.0`–`1.2.3` breakdown by ex-post diff size tier (`S`: `<=4` files and `<=150` changed
+lines; `L`: `>=15` files or `>=800` changed lines; `M`: otherwise; non-`.workflow/`
+Edit/Write/MultiEdit diffs across `246` coding tasks):
+
+| Size tier | Tasks | Solved (unweighted / changed-weighted) | Clean | File-edits total (solved) | Line changes `+added / -removed` (`changed`) | Median diff (files / changed) | Human turns / active wait (med.) |
+| --- | ---: | ---: | ---: | --- | --- | --- | --- |
+| **S** | 44 | 9 (`20.5%` / `16.1%`) | 9 (`20.5%`) | `81` (`12`) | `+1,349 / -348` (`1,697`) | `1.5` / `27.5` | `7` / `33.8 s` |
+| **M** | 91 | 47 (`51.6%` / `64.6%`) | 37 (`40.7%`) | `738` (`383`) | `+23,691 / -5,265` (`28,956`) | `8` / `268` | `14` / `63.7 s` |
+| **L** | 111 | 93 (`83.8%` / `78.7%`) | 40 (`36.0%`) | `2,454` (`2,100`) | `+170,973 / -16,714` (`187,687`) | `20` / `1,238` | `19` / `83.8 s` |
+| **All** | **246** | **149 (`60.6%` / `76.4%`)** | **86 (`35.0%`)** | **`3,273` (`2,495`)** | **`+196,013 / -22,327` (`218,340`)** | **`11` / `489.5`** | **`14` / `71.0 s`** |
+
 - **Historical `agent-workflow` 3.6.0 / 3.7.3 (2026-09-15 .. 2026-10-03, [CASE-011](docs/research/real-cases/CASE-011-real-use-baseline-of-3-7-3.yaml) / [CASE-012](docs/research/real-cases/CASE-012-real-use-task-outcomes-on-nine-projects.yaml)):**
   97 coding tasks from 167 Claude Code sessions on nine private projects (Laravel, Next.js
   and Python codebases). A task is solved when the code its session left behind entered

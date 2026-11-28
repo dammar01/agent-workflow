@@ -77,11 +77,11 @@ double the diff size of `solved_clean` (`86`, median `10` files / `555` changed)
 By ex-post diff tier (`S`: `<=4` files and `<=150` changed lines; `L`: `>=15` files or
 `>=800` changed lines; `M`: otherwise):
 
-| Tier | Tasks | Solved | Unweighted solved | Weighted solved (changed) | Clean (unweighted / weighted) | Median diff all (files / changed) | Median diff solved (files / changed) |
-| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |
-| **S** | 44 | 9 | 20.5% | 16.1% | 20.5% / 16.1% | `1.5` / `27.5` | `1` / `14` |
-| **M** | 91 | 47 | 51.6% | 64.6% | 40.7% / 48.9% | `8` / `268` | `8` / `370` |
-| **L** | 111 | 93 | 83.8% | 78.7% | 36.0% / 31.3% | `20` / `1,238` | `21` / `1,181` |
+| Tier | Tasks | Solved | Unweighted solved | Weighted solved (changed) | Clean (unweighted / weighted) | Diff totals (files / +added -removed / changed) | Median diff all (files / changed) | Median diff solved (files / changed) |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | --- | --- |
+| **S** | 44 | 9 | 20.5% | 16.1% | 20.5% / 16.1% | `81` / `+1,349 -348` / `1,697` | `1.5` / `27.5` | `1` / `14` |
+| **M** | 91 | 47 | 51.6% | 64.6% | 40.7% / 48.9% | `738` / `+23,691 -5,265` / `28,956` | `8` / `268` | `8` / `370` |
+| **L** | 111 | 93 | 83.8% | 78.7% | 36.0% / 31.3% | `2,454` / `+170,973 -16,714` / `187,687` | `20` / `1,238` | `21` / `1,181` |
 
 On the settled `1.0.0`–`1.1.2` subset (`172` tasks), `main` landing reached `33.3%`
 (`22.9%` changed-weighted) in `S`, `75.0%` (`82.3%` weighted) in `M`, and `93.2%`

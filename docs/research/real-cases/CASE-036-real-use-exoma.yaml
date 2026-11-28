@@ -72,9 +72,9 @@ observation: |
   - Size-weighted solved-clean rate vs unweighted (35.0%): 34.4% by added lines, 33.5% by changed lines, 33.0% by substantive lines, 33.6% by files.
   - Solved-fixed tasks (63; median 20 files, +978 / -87 lines, 1,051 changed, +85,494 added total) were roughly twice the median diff size of solved-clean tasks (86; median 10 files, +537 / -57.5 lines, 555 changed, +67,359 added total).
   - By size tier (`S`: <=4 files and <=150 changed lines; `L`: >=15 files or >=800 changed lines; `M`: otherwise):
-    - `S` (44 tasks): 9 solved (20.5% unweighted; 16.1% weighted by changed lines), 9 clean; median diff 1.5 files / 27.5 changed (solved: 1 / 14).
-    - `M` (91 tasks): 47 solved (51.6% unweighted; 64.6% weighted by changed lines), 37 clean (40.7% / 48.9% weighted); median diff 8 files / 268 changed (solved: 8 / 370).
-    - `L` (111 tasks): 93 solved (83.8% unweighted; 78.7% weighted by changed lines), 40 clean (36.0% / 31.3% weighted); median diff 20 files / 1,238 changed (solved: 21 / 1,181).
+    - `S` (44 tasks): 9 solved (20.5% unweighted; 16.1% weighted by changed lines), 9 clean; totals 81 files, +1,349 / -348 lines (1,697 changed; solved: 12 files, +239 / -35, 274 changed); median diff 1.5 files / 27.5 changed (solved: 1 / 14).
+    - `M` (91 tasks): 47 solved (51.6% unweighted; 64.6% weighted by changed lines), 37 clean (40.7% / 48.9% weighted); totals 738 files, +23,691 / -5,265 lines (28,956 changed; solved: 383 files, +15,998 / -2,713, 18,711 changed); median diff 8 files / 268 changed (solved: 8 / 370).
+    - `L` (111 tasks): 93 solved (83.8% unweighted; 78.7% weighted by changed lines), 40 clean (36.0% / 31.3% weighted); totals 2,454 files, +170,973 / -16,714 lines (187,687 changed; solved: 2,100 files, +136,616 / -11,126, 147,742 changed); median diff 20 files / 1,238 changed (solved: 21 / 1,181).
     - Settled `1.0.0`-`1.1.2` subset (172 tasks): `S` 8/24 (33.3% unweighted / 22.9% changed-weighted), `M` 45/60 (75.0% / 82.3%), `L` 82/88 (93.2% / 92.9%).
   - Size-weighted `solved` rate by version (by changed lines / added lines): `0.3.0` 91.9% / 94.2%, `1.0.0` 93.7% / 95.1%, `1.0.2` 98.3% / 98.2%, `1.1.0` 87.0% / 87.1%, `1.1.2` 84.3% / 85.2%, `1.2.1` 20.1% / 21.9%, `1.2.3` 26.7% / 27.8% (3 solved tasks: 34 files, +2,806 / -216 lines, median 12 files / +980 -70 lines).
 
