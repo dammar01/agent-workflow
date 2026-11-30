@@ -10,6 +10,7 @@ configured in `.workflow/second_agent.json` (overridable via CLI flags):
 
 Usage:
   uv run python tools/maintain/run_knowledge_exp.py
+  uv run python tools/maintain/run_knowledge_exp.py --mode real --export exp-real.json
   uv run python tools/maintain/run_knowledge_exp.py --arms baseline,full-knowledge
   uv run python tools/maintain/run_knowledge_exp.py --dry-run
 """
@@ -18,8 +19,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
+import stat
 import statistics
 import subprocess
 import sys
@@ -33,16 +36,21 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from exoma.core.audit import metrics  # noqa: E402
 from exoma.core.evidence import fact_store  # noqa: E402
 from exoma.core.knowledge import retrieve as knowledge_retrieve  # noqa: E402
 from exoma.core.knowledge import store as knowledge_store  # noqa: E402
+from exoma.core.policy.secret_patterns import is_secret_path  # noqa: E402
 from exoma.core.workspace.workspace_paths import workflow_paths  # noqa: E402
 from exoma.utils import osutil  # noqa: E402
+from exoma.utils.redact import redact  # noqa: E402
 from tools.maintain.replay_facts import citations  # noqa: E402
 
 ARMS = ("baseline", "memory", "full-knowledge")
 DEFAULT_TIMEOUT_SECONDS = 600
-SETUP_TIMEOUT_SECONDS = 120
+SETUP_TIMEOUT_SECONDS = 300
+DEFAULT_EXCLUDE_PROJECTS = ("agent-workflow", "exoma")
+_IDENTIFIER_TOKEN = re.compile(r"\b(?:[A-Z][A-Z0-9_]{3,}|[a-z]+_[a-z0-9_]{2,}|[a-z]+[A-Z][A-Za-z0-9]{2,})\b")
 
 
 CORPUS_FILES: dict[str, str] = {
@@ -457,19 +465,15 @@ def seed_project_knowledge(repo: Path, head_sha: str) -> list[dict]:
     return docs
 
 
-def setup_arm_workspace(
+def _configure_exoma_workspace(
     root: Path,
     *,
     arm: str,
     provider: str,
     model: str,
     effort: str | None,
-) -> str:
-    """Create repo, run `exoma init` + `provider`, and configure arm-specific policies."""
-    head_sha = create_subject_repo(root)
-    if arm == "full-knowledge":
-        seed_project_knowledge(root, head_sha)
-
+) -> None:
+    """Run `exoma init` + `provider` and isolate sidecar policies for `arm`."""
     for cmd_args in (
         [sys.executable, "-m", "exoma", "--command", "init", "--work-dir", str(root), "--pretty"],
         [
@@ -504,7 +508,337 @@ def setup_arm_workspace(
             sa = json.loads(sa_path.read_text(encoding="utf-8"))
             sa["effort"] = effort
             sa_path.write_text(json.dumps(sa, indent=2) + "\n", encoding="utf-8")
+
+
+def setup_arm_workspace(
+    root: Path,
+    *,
+    arm: str,
+    provider: str,
+    model: str,
+    effort: str | None,
+) -> str:
+    """Create synthetic repo, seed knowledge for full-knowledge, and configure Exoma."""
+    head_sha = create_subject_repo(root)
+    if arm == "full-knowledge":
+        seed_project_knowledge(root, head_sha)
+    _configure_exoma_workspace(root, arm=arm, provider=provider, model=model, effort=effort)
     return head_sha
+
+
+def discover_real_projects(
+    projects_root: Path,
+    *,
+    names: list[str] | None = None,
+    exclude: tuple[str, ...] = DEFAULT_EXCLUDE_PROJECTS,
+    max_projects: int = 3,
+    require_knowledge: bool = True,
+) -> list[tuple[str, Path]]:
+    """Return `(masked_label, path)` pairs (`PA`, `PB`, ...) for eligible real Git repos."""
+    if not projects_root.is_dir():
+        raise ValueError(f"projects root does not exist: {projects_root}")
+
+    candidates: list[Path] = []
+    if names:
+        for raw_name in names:
+            path = (projects_root / raw_name).resolve()
+            if not path.is_dir() or not (path / ".git").exists():
+                raise ValueError(f"selected project is missing or not a git repository: {raw_name}")
+            if require_knowledge and not knowledge_store.list_docs(path):
+                raise ValueError(f"selected project has no docs/project-knowledge/*.json: {raw_name}")
+            candidates.append(path)
+    else:
+        for entry in sorted(projects_root.iterdir(), key=lambda p: p.name.lower()):
+            if not entry.is_dir() or entry.name in exclude:
+                continue
+            if not (entry / ".git").exists():
+                continue
+            if not workflow_paths(entry)["facts_store"].is_file():
+                continue
+            if require_knowledge and not knowledge_store.list_docs(entry):
+                continue
+            candidates.append(entry.resolve())
+        if max_projects > 0:
+            candidates = candidates[:max_projects]
+
+    if not candidates:
+        raise ValueError(
+            "no eligible real projects found (need .git, .workflow/data/facts.jsonl, and docs/project-knowledge/)"
+        )
+    return [(f"P{metrics.project_letters(idx)}", path) for idx, path in enumerate(candidates)]
+
+
+def _copy_sanitized_facts(src_repo: Path, dest_repo: Path) -> int:
+    """Copy `facts.jsonl` from `src_repo` to `dest_repo` with credential-shaped text redacted."""
+    src_facts = workflow_paths(src_repo)["facts_store"]
+    if not src_facts.is_file():
+        return 0
+    dest_facts = workflow_paths(dest_repo)["facts_store"]
+    dest_facts.parent.mkdir(parents=True, exist_ok=True)
+    kept_lines: list[str] = []
+    for raw_line in src_facts.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        try:
+            obj = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        file_rel = str(obj.get("file") or "")
+        if file_rel and is_secret_path(file_rel):
+            continue
+        if isinstance(obj.get("claim"), str):
+            clean_claim, _ = redact(obj["claim"])
+            obj["claim"] = clean_claim
+        kept_lines.append(json.dumps(obj, ensure_ascii=False))
+    dest_facts.write_text("\n".join(kept_lines) + ("\n" if kept_lines else ""), encoding="utf-8")
+    return len(kept_lines)
+
+
+def _create_base_real_snapshot(src_repo: Path, base_dir: Path) -> dict:
+    """Shallow-clone `src_repo` HEAD into `base_dir`, drop remotes/secrets, and pin branch `main`."""
+    base_dir.mkdir(parents=True, exist_ok=True)
+    code, _, err = _run(
+        [
+            "git",
+            "-c",
+            "core.autocrlf=false",
+            "-c",
+            "core.safecrlf=false",
+            "clone",
+            "--quiet",
+            "--depth",
+            "1",
+            "--no-tags",
+            "--single-branch",
+            src_repo.resolve().as_uri(),
+            ".",
+        ],
+        cwd=base_dir,
+        timeout=SETUP_TIMEOUT_SECONDS,
+    )
+    if code != 0:
+        raise RuntimeError(f"git shallow clone failed ({code}): {err.strip()}")
+
+    _git(base_dir, "remote", "remove", "origin")
+    _git(base_dir, "branch", "-M", "main")
+    _git(base_dir, "config", "core.autocrlf", "false")
+    _git(base_dir, "config", "core.safecrlf", "false")
+    _git(base_dir, "config", "user.name", "exp-runner")
+    _git(base_dir, "config", "user.email", "exp@local.invalid")
+
+    def _rmtree_force(path: Path) -> None:
+        def _chmod_retry(func, target, _exc_info) -> None:
+            os.chmod(target, stat.S_IWRITE)
+            func(target)
+
+        shutil.rmtree(path, onerror=_chmod_retry)
+
+    tracked = [line.strip() for line in _git(base_dir, "ls-files").splitlines() if line.strip()]
+    blocked = [rel for rel in tracked if is_secret_path(rel) or rel.startswith(".workflow/")]
+    if blocked:
+        for rel in blocked:
+            target = base_dir / rel
+            if target.exists():
+                target.unlink()
+        # Re-initialize .git from scrubbed working tree so secret blobs never persist in .git/objects.
+        _rmtree_force(base_dir / ".git")
+        _git(base_dir, "init", "-b", "main")
+        _git(base_dir, "config", "core.autocrlf", "false")
+        _git(base_dir, "config", "core.safecrlf", "false")
+        _git(base_dir, "config", "user.name", "exp-runner")
+        _git(base_dir, "config", "user.email", "exp@local.invalid")
+        _git(base_dir, "add", "-A")
+        _git(base_dir, "commit", "-q", "-m", "sanitized snapshot")
+
+    return {"extracted_files": len(tracked) - len(blocked), "skipped_secrets": len(blocked)}
+
+
+def snapshot_real_repo(
+    src_repo: Path,
+    dest_dir: Path,
+    *,
+    arm: str,
+    provider: str,
+    model: str,
+    effort: str | None,
+    base_snapshot: Path | None = None,
+    base_meta: dict | None = None,
+) -> dict:
+    """Prepare one arm workspace from `base_snapshot` (or fresh shallow clone), isolating knowledge/facts."""
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    if base_snapshot is not None:
+        code, _, err = _run(
+            [
+                "git",
+                "-c",
+                "core.autocrlf=false",
+                "-c",
+                "core.safecrlf=false",
+                "clone",
+                "--quiet",
+                "--local",
+                "--no-hardlinks",
+                base_snapshot.resolve().as_uri(),
+                ".",
+            ],
+            cwd=dest_dir,
+            timeout=SETUP_TIMEOUT_SECONDS,
+        )
+        if code != 0:
+            raise RuntimeError(f"git local clone failed ({code}): {err.strip()}")
+        _git(dest_dir, "remote", "remove", "origin")
+        _git(dest_dir, "branch", "-M", "main")
+        _git(dest_dir, "config", "core.autocrlf", "false")
+        _git(dest_dir, "config", "user.name", "exp-runner")
+        _git(dest_dir, "config", "user.email", "exp@local.invalid")
+        meta = dict(base_meta or {})
+    else:
+        meta = _create_base_real_snapshot(src_repo, dest_dir)
+
+    kdir_rel = knowledge_store.knowledge_dir(src_repo).relative_to(src_repo.resolve()).as_posix().rstrip("/")
+    kdir_path = dest_dir / kdir_rel
+    if arm != "full-knowledge" and kdir_path.exists():
+        _git(dest_dir, "rm", "-rfq", "--ignore-unmatch", kdir_rel)
+        shutil.rmtree(kdir_path, ignore_errors=True)
+        _git(dest_dir, "commit", "-q", "-m", "strip project knowledge for non-knowledge arm")
+
+    _configure_exoma_workspace(dest_dir, arm=arm, provider=provider, model=model, effort=effort)
+
+    facts_copied = 0
+    if arm in ("memory", "full-knowledge"):
+        facts_copied = _copy_sanitized_facts(src_repo, dest_dir)
+    return {
+        "extracted_files": int(meta.get("extracted_files", 0)),
+        "skipped_secrets": int(meta.get("skipped_secrets", 0)),
+        "facts_seeded": facts_copied,
+    }
+
+
+def _extract_grounded_signals(repo: Path, files: list[str], texts: list[str], limit: int = 4) -> tuple[tuple[str, ...], ...]:
+    """Pick code identifiers mentioned in `texts` that genuinely exist in `files`."""
+    corpus = ""
+    for rel in files:
+        p = repo / rel
+        if p.is_file():
+            try:
+                corpus += "\n" + p.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+    found: list[str] = []
+    seen: set[str] = set()
+    for text in texts:
+        for token in _IDENTIFIER_TOKEN.findall(text or ""):
+            low = token.lower()
+            if low in seen:
+                continue
+            if token in corpus:
+                seen.add(low)
+                found.append(re.escape(token))
+                if len(found) >= limit:
+                    break
+        if len(found) >= limit:
+            break
+    if found:
+        return tuple((tok,) for tok in found)
+    # Fallback: require at least the file stems so grading remains grounded in `files`.
+    stems = [re.escape(Path(f).stem) for f in files if Path(f).stem and Path(f).stem != "__init__"]
+    return tuple((s,) for s in stems[:limit]) or ((r"\S+",),)
+
+
+def build_tasks_from_knowledge(repo: Path, *, max_tasks: int = 3) -> tuple[tuple[str, str], list[ExpTask]]:
+    """Derive 1 warmup explore + up to `max_tasks` grounded tasks from `docs/project-knowledge/`."""
+    doc_ids = knowledge_store.list_docs(repo)
+    candidates: list[dict] = []
+    for doc_id in doc_ids:
+        loaded = knowledge_store.load(repo, doc_id)
+        doc = loaded.get("doc") if isinstance(loaded, dict) else None
+        if not isinstance(doc, dict):
+            continue
+        files: list[str] = []
+        claim_texts: list[str] = [str(doc.get("summary") or "")]
+        for claim in doc.get("claims") or []:
+            if not isinstance(claim, dict):
+                continue
+            claim_texts.append(str(claim.get("statement") or ""))
+            for src in claim.get("sources") or []:
+                if isinstance(src, dict) and src.get("type") == "code":
+                    rel = str(src.get("path") or "").replace("\\", "/")
+                    if rel and not is_secret_path(rel) and (repo / rel).is_file() and rel not in files:
+                        files.append(rel)
+        if files:
+            candidates.append({"doc": doc, "files": files[:3], "texts": claim_texts})
+
+    if not candidates:
+        raise ValueError("no valid docs/project-knowledge/*.json documents with existing source files")
+
+    first = candidates[0]
+    first_files_str = ", ".join(first["files"])
+    warmup = (
+        "explore",
+        f"Map {first_files_str}: explain primary responsibilities, key invariants, and cross-file dependencies with file:line citations.",
+    )
+    tasks: list[ExpTask] = [
+        ExpTask(
+            task_id="T1-near-repeat",
+            command="explore",
+            prompt=warmup[1],
+            expected_files=tuple(first["files"]),
+            signal_groups=_extract_grounded_signals(repo, first["files"], first["texts"]),
+            kind="near_repeat",
+        )
+    ]
+
+    for idx in range(max_tasks - 1):
+        entry = candidates[min(idx, len(candidates) - 1)]
+        if idx == 0 and len(candidates) > 1:
+            entry = candidates[1]
+        files = entry["files"]
+        files_str = ", ".join(files)
+        title = str(entry["doc"].get("title") or "module invariants").strip()
+        cmd = "analyze"
+        prompt = (
+            f"Analyze {files_str} regarding {title}: explain how invariants or validation guards "
+            "are enforced across these files and what breaks if they are bypassed. Cite exact lines."
+        )
+        tasks.append(
+            ExpTask(
+                task_id=f"T{len(tasks) + 1}-real-analyze",
+                command=cmd,
+                prompt=prompt,
+                expected_files=tuple(files),
+                signal_groups=_extract_grounded_signals(repo, files, entry["texts"]),
+                kind="diagnosis",
+            )
+        )
+    return warmup, tasks[:max_tasks]
+
+
+def load_custom_tasks(tasks_file: Path, *, label: str, raw_name: str) -> tuple[tuple[str, str], list[ExpTask]]:
+    """Load optional per-project tasks from a local gitignored JSON file."""
+    data = json.loads(tasks_file.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("tasks-file must be a JSON object keyed by project name or label")
+    entry = data.get(raw_name) or data.get(label)
+    if not isinstance(entry, dict) or not entry.get("tasks"):
+        raise ValueError(f"tasks-file has no entry for {label} ({raw_name})")
+    raw_warm = entry.get("warmup") or ["explore", entry["tasks"][0]["prompt"]]
+    warmup = (str(raw_warm[0]), str(raw_warm[1]))
+    parsed: list[ExpTask] = []
+    for row in entry["tasks"]:
+        parsed.append(
+            ExpTask(
+                task_id=str(row["task_id"]),
+                command=str(row["command"]),
+                prompt=str(row["prompt"]),
+                expected_files=tuple(str(f) for f in row["expected_files"]),
+                signal_groups=tuple(tuple(str(p) for p in grp) for grp in row["signal_groups"]),
+                kind=str(row.get("kind") or "diagnosis"),
+            )
+        )
+    return warmup, parsed
 
 
 def _read_usage_rows(repo: Path) -> list[dict]:
@@ -713,8 +1047,105 @@ def format_summary_table(summary: dict[str, dict]) -> str:
     return "\n".join(lines)
 
 
-def run_dry_check(*, provider: str, model: str, effort: str | None) -> dict:
-    """Verify corpus, arm isolation, and `knowledge_store.write()`/`retrieve` without provider calls."""
+def build_export_report(report: dict) -> dict:
+    """Return a sanitized, path-free, identifier-safe view suitable for `metrics.write_export`."""
+    out: dict = {
+        "experiment_id": str(report.get("experiment_id") or "EXP-023"),
+        "mode": str(report.get("mode") or "synthetic"),
+        "timestamp": str(report.get("timestamp") or ""),
+        "provider": str(report.get("provider") or "unknown"),
+        "model": str(report.get("model") or "unknown"),
+        "effort": str(report.get("effort") or "default"),
+        "projects_count": int(report.get("projects_count") or 1),
+        "summary": report.get("summary") or {},
+    }
+    if isinstance(report.get("per_project"), dict):
+        out["per_project"] = {
+            label: proj.get("summary") or {}
+            for label, proj in report["per_project"].items()
+        }
+    return out
+
+
+def run_dry_check(
+    *,
+    mode: str = "synthetic",
+    provider: str,
+    model: str,
+    effort: str | None,
+    projects_root: Path | None = None,
+    projects: list[str] | None = None,
+    max_projects: int = 3,
+    tasks_per_project: int = 3,
+    tasks_file: Path | None = None,
+) -> dict:
+    """Verify corpus/snapshots, arm isolation, and knowledge retrieval without provider calls."""
+    if mode == "real":
+        root = projects_root or REPO_ROOT.parent
+        discovered = discover_real_projects(
+            root,
+            names=projects,
+            max_projects=max_projects,
+            require_knowledge=tasks_file is None,
+        )
+        per_project: dict[str, dict] = {}
+        raw_names: list[str] = []
+        with tempfile.TemporaryDirectory(prefix="aw-kexp-real-dry-") as tmp:
+            for label, src_repo in discovered:
+                raw_names.append(src_repo.name)
+                base_snap = Path(tmp) / label / "_base"
+                base_snap.mkdir(parents=True, exist_ok=True)
+                base_meta = _create_base_real_snapshot(src_repo, base_snap)
+                arm_info: dict[str, dict] = {}
+                derived_tasks: list[ExpTask] = []
+                for arm in ARMS:
+                    arm_dir = Path(tmp) / label / arm
+                    arm_dir.mkdir(parents=True, exist_ok=True)
+                    snap = snapshot_real_repo(
+                        src_repo,
+                        arm_dir,
+                        arm=arm,
+                        provider=provider,
+                        model=model,
+                        effort=effort,
+                        base_snapshot=base_snap,
+                        base_meta=base_meta,
+                    )
+                    if arm == "full-knowledge":
+                        if tasks_file:
+                            _, derived_tasks = load_custom_tasks(
+                                tasks_file, label=label, raw_name=src_repo.name
+                            )
+                        else:
+                            _, derived_tasks = build_tasks_from_knowledge(
+                                arm_dir, max_tasks=tasks_per_project
+                            )
+                        probe = derived_tasks[0].prompt if derived_tasks else "invariants"
+                        loaded = knowledge_retrieve.load_relevant(
+                            arm_dir, probe, production_ref="main", limit=3
+                        )
+                        docs_loaded = len(loaded)
+                    else:
+                        docs_loaded = len(knowledge_store.list_docs(arm_dir))
+                    arm_info[arm] = {
+                        **snap,
+                        "knowledge_docs_loaded": docs_loaded,
+                        "facts_exists": workflow_paths(arm_dir)["facts_store"].is_file(),
+                    }
+                per_project[label] = {
+                    "tasks_derived": len(derived_tasks),
+                    "arms": arm_info,
+                }
+        return {
+            "dry_run": True,
+            "mode": "real",
+            "provider": provider,
+            "model": model,
+            "projects_count": len(per_project),
+            "per_project": per_project,
+            "_raw_names": raw_names,
+        }
+
     results: dict[str, dict] = {}
     with tempfile.TemporaryDirectory(prefix="aw-kexp-dry-") as tmp:
         for arm in ARMS:
@@ -731,7 +1162,7 @@ def run_dry_check(*, provider: str, model: str, effort: str | None) -> dict:
                 "knowledge_docs_loaded": len(retrieved) if arm == "full-knowledge" else 0,
                 "facts_exists": workflow_paths(arm_dir)["facts_store"].exists(),
             }
-    return {"dry_run": True, "provider": provider, "model": model, "arms": results}
+    return {"dry_run": True, "mode": "synthetic", "provider": provider, "model": model, "arms": results}
 
 
 def run_experiment(
@@ -744,7 +1175,7 @@ def run_experiment(
     timeout: float,
     keep_workspaces: bool,
 ) -> dict:
-    """Execute selected arms unattended and return full metrics + summary."""
+    """Execute selected synthetic arms unattended and return full metrics + summary."""
     bash = osutil.find_bash()
     if not bash:
         raise RuntimeError("Git Bash executable not found via exoma.utils.osutil.find_bash()")
@@ -799,10 +1230,12 @@ def run_experiment(
     summary = summarize_results(arm_runs)
     return {
         "experiment_id": "EXP-023",
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "mode": "synthetic",
+        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "provider": provider,
         "model": model,
-        "effort": effort,
+        "effort": effort or "default",
+        "projects_count": 1,
         "workspace_dir": str(base_dir) if keep_workspaces else None,
         "warmup": warmup_meta,
         "runs": arm_runs,
@@ -810,37 +1243,196 @@ def run_experiment(
     }
 
 
+def run_real_experiment(
+    *,
+    projects_root: Path,
+    projects: list[str] | None,
+    max_projects: int,
+    tasks_per_project: int,
+    tasks_file: Path | None,
+    arms: list[str],
+    provider: str,
+    model: str,
+    effort: str | None,
+    timeout: float,
+    keep_workspaces: bool,
+) -> tuple[dict, list[str], dict[str, str]]:
+    """Run masked 3-arm comparison across real local repositories.
+
+    Returns `(masked_report, raw_project_names, label_to_raw_name)`.
+    """
+    bash = osutil.find_bash()
+    if not bash:
+        raise RuntimeError("Git Bash executable not found via exoma.utils.osutil.find_bash()")
+
+    discovered = discover_real_projects(
+        projects_root,
+        names=projects,
+        max_projects=max_projects,
+        require_knowledge=tasks_file is None,
+    )
+    raw_names = [path.name for _, path in discovered]
+    label_map = {label: path.name for label, path in discovered}
+
+    tmp_ctx = None if keep_workspaces else tempfile.TemporaryDirectory(prefix="aw-kexp-real-")
+    base_dir = Path(tempfile.mkdtemp(prefix="aw-kexp-real-")) if keep_workspaces else Path(tmp_ctx.name)
+    pooled_runs: dict[str, list[dict]] = {arm: [] for arm in arms}
+    per_project: dict[str, dict] = {}
+
+    try:
+        for label, src_repo in discovered:
+            print(f"[EXP-023] snapshotting {label}...", file=sys.stderr, flush=True)
+            # Build sanitized snapshot once per real project, then clone quickly per arm.
+            base_snap = base_dir / label / "_base"
+            base_snap.mkdir(parents=True, exist_ok=True)
+            base_meta = _create_base_real_snapshot(src_repo, base_snap)
+            probe_dir = base_dir / label / "_probe"
+            probe_dir.mkdir(parents=True, exist_ok=True)
+            snapshot_real_repo(
+                src_repo,
+                probe_dir,
+                arm="full-knowledge",
+                provider=provider,
+                model=model,
+                effort=effort,
+                base_snapshot=base_snap,
+                base_meta=base_meta,
+            )
+            if tasks_file:
+                warmup_task, tasks = load_custom_tasks(
+                    tasks_file, label=label, raw_name=src_repo.name
+                )
+            else:
+                warmup_task, tasks = build_tasks_from_knowledge(
+                    probe_dir, max_tasks=tasks_per_project
+                )
+
+            proj_runs: dict[str, list[dict]] = {arm: [] for arm in arms}
+            for arm in arms:
+                print(f"[EXP-023] {label} arm={arm} ({len(tasks)} tasks)...", file=sys.stderr, flush=True)
+                if arm == "baseline":
+                    for idx, task in enumerate(tasks):
+                        ws = base_dir / label / f"baseline_{idx}"
+                        ws.mkdir(parents=True, exist_ok=True)
+                        snapshot_real_repo(
+                            src_repo,
+                            ws,
+                            arm=arm,
+                            provider=provider,
+                            model=model,
+                            effort=effort,
+                            base_snapshot=base_snap,
+                            base_meta=base_meta,
+                        )
+                        sid = f"main_exp_{label}_baseline_{idx}"
+                        payload = run_delegated_task(
+                            ws, bash, session_id=sid, command=task.command, prompt=task.prompt, timeout=timeout
+                        )
+                        grade = grade_response(ws, task, payload)
+                        row = _extract_metrics(task, payload, grade)
+                        proj_runs[arm].append(row)
+                        pooled_runs[arm].append(row)
+                else:
+                    ws = base_dir / label / arm
+                    ws.mkdir(parents=True, exist_ok=True)
+                    snapshot_real_repo(
+                        src_repo,
+                        ws,
+                        arm=arm,
+                        provider=provider,
+                        model=model,
+                        effort=effort,
+                        base_snapshot=base_snap,
+                        base_meta=base_meta,
+                    )
+                    w_sid = f"main_exp_{label}_{arm}_warm"
+                    run_delegated_task(
+                        ws, bash, session_id=w_sid, command=warmup_task[0], prompt=warmup_task[1], timeout=timeout
+                    )
+                    eval_sid = f"main_exp_{label}_{arm}_eval"
+                    for task in tasks:
+                        payload = run_delegated_task(
+                            ws, bash, session_id=eval_sid, command=task.command, prompt=task.prompt, timeout=timeout
+                        )
+                        grade = grade_response(ws, task, payload)
+                        row = _extract_metrics(task, payload, grade)
+                        proj_runs[arm].append(row)
+                        pooled_runs[arm].append(row)
+
+            per_project[label] = {
+                "runs": proj_runs,
+                "summary": summarize_results(proj_runs),
+            }
+    finally:
+        if tmp_ctx is not None:
+            tmp_ctx.cleanup()
+
+    report = {
+        "experiment_id": "EXP-023",
+        "mode": "real",
+        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "provider": provider,
+        "model": model,
+        "effort": effort or "default",
+        "projects_count": len(discovered),
+        "per_project": per_project,
+        "summary": summarize_results(pooled_runs),
+    }
+    return report, raw_names, label_map
+
+
 def main(argv: list[str] | None = None) -> int:
     defaults = resolve_provider_config()
     parser = argparse.ArgumentParser(description="Run 3-arm fact/evidence/project-knowledge experiment (EXP-023)")
+    parser.add_argument("--mode", choices=("synthetic", "real"), default=None, help="experiment mode (default: synthetic, or real if --projects/--projects-root set)")
+    parser.add_argument("--projects-root", type=Path, default=None, help="directory containing real projects (default: parent of repo)")
+    parser.add_argument("--projects", default="", help="comma-separated real project directory names (never persisted in reports)")
+    parser.add_argument("--max-projects", type=int, default=3, help="max auto-discovered real projects (default: 3)")
+    parser.add_argument("--tasks-per-project", type=int, default=3, help="max auto-derived tasks per real project (default: 3)")
+    parser.add_argument("--tasks-file", type=Path, default=None, help="optional local gitignored JSON defining per-project tasks")
     parser.add_argument("--provider", default=defaults["provider"], help=f"provider CLI (default: {defaults['provider']})")
     parser.add_argument("--model", default=defaults["model"], help=f"model id (default: {defaults['model']})")
     parser.add_argument("--effort", default=defaults["effort"], help=f"reasoning effort (default: {defaults['effort']})")
     parser.add_argument("--arms", default=",".join(ARMS), help="comma-separated arms (default: baseline,memory,full-knowledge)")
-    parser.add_argument("--tasks", default="", help="optional comma-separated task ids (e.g. T1-near-repeat,T2-auth-guard)")
+    parser.add_argument("--tasks", default="", help="optional comma-separated task ids for synthetic mode")
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_SECONDS, help="seconds per delegated call")
     parser.add_argument("--keep-workspaces", action="store_true", help="keep temp workspaces for inspection")
     parser.add_argument("--dry-run", action="store_true", help="verify setup/knowledge/grader locally without provider calls")
-    parser.add_argument("--output-json", type=Path, default=None, help="output report path")
+    parser.add_argument("--show-names", action="store_true", help="print local masked-label mapping on stdout (refused with --export)")
+    parser.add_argument("--export", type=Path, default=None, help="write sanitized, shareable report checked by metrics.write_export")
+    parser.add_argument("--output-json", type=Path, default=None, help="local output report path (still masked for real mode)")
     args = parser.parse_args(argv)
 
+    if args.export and args.show_names:
+        parser.error("--export cannot be combined with --show-names")
     if not args.model:
         parser.error("no model configured in .workflow/second_agent.json and --model not supplied")
 
+    chosen_mode = args.mode or ("real" if (args.projects_root or args.projects.strip()) else "synthetic")
     chosen_arms = [a.strip() for a in args.arms.split(",") if a.strip()]
     invalid_arms = [a for a in chosen_arms if a not in ARMS]
     if invalid_arms or not chosen_arms:
         parser.error(f"invalid --arms {invalid_arms}; valid: {', '.join(ARMS)}")
 
-    chosen_tasks = list(EVAL_TASKS)
-    if args.tasks.strip():
-        wanted = {t.strip() for t in args.tasks.split(",") if t.strip()}
-        chosen_tasks = [t for t in EVAL_TASKS if t.task_id in wanted]
-        if not chosen_tasks:
-            parser.error(f"no matching tasks in {wanted}")
+    selected_projects = [p.strip() for p in args.projects.split(",") if p.strip()] or None
+    projects_root = args.projects_root or REPO_ROOT.parent
 
     if args.dry_run:
-        report = run_dry_check(provider=args.provider, model=args.model, effort=args.effort)
+        report = run_dry_check(
+            mode=chosen_mode,
+            provider=args.provider,
+            model=args.model,
+            effort=args.effort,
+            projects_root=projects_root,
+            projects=selected_projects,
+            max_projects=args.max_projects,
+            tasks_per_project=args.tasks_per_project,
+            tasks_file=args.tasks_file,
+        )
+        raw_names = report.pop("_raw_names", [])
+        if args.show_names and raw_names:
+            for idx, raw in enumerate(raw_names):
+                print(f"# P{metrics.project_letters(idx)} = {raw}")
         print(json.dumps(report, indent=2))
         return 0
 
@@ -849,23 +1441,62 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR: provider CLI {cli_name!r} not found on PATH", file=sys.stderr)
         return 2
 
-    report = run_experiment(
-        arms=chosen_arms,
-        tasks=chosen_tasks,
-        provider=args.provider,
-        model=args.model,
-        effort=args.effort,
-        timeout=args.timeout,
-        keep_workspaces=args.keep_workspaces,
-    )
+    raw_names: list[str] = []
+    label_map: dict[str, str] = {}
+    if chosen_mode == "real":
+        report, raw_names, label_map = run_real_experiment(
+            projects_root=projects_root,
+            projects=selected_projects,
+            max_projects=args.max_projects,
+            tasks_per_project=args.tasks_per_project,
+            tasks_file=args.tasks_file,
+            arms=chosen_arms,
+            provider=args.provider,
+            model=args.model,
+            effort=args.effort,
+            timeout=args.timeout,
+            keep_workspaces=args.keep_workspaces,
+        )
+    else:
+        chosen_tasks = list(EVAL_TASKS)
+        if args.tasks.strip():
+            wanted = {t.strip() for t in args.tasks.split(",") if t.strip()}
+            chosen_tasks = [t for t in EVAL_TASKS if t.task_id in wanted]
+            if not chosen_tasks:
+                parser.error(f"no matching tasks in {wanted}")
+        report = run_experiment(
+            arms=chosen_arms,
+            tasks=chosen_tasks,
+            provider=args.provider,
+            model=args.model,
+            effort=args.effort,
+            timeout=args.timeout,
+            keep_workspaces=args.keep_workspaces,
+        )
 
     out_path = args.output_json or (
-        REPO_ROOT / ".workflow" / "data" / "reports" / f"knowledge-exp-{datetime.now().strftime('%Y%m%d-%H%M%S')}.json"
+        REPO_ROOT / ".workflow" / "data" / "reports" / f"knowledge-exp-{chosen_mode}-{datetime.now().strftime('%Y%m%d-%H%M%S')}.json"
     )
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    if chosen_mode == "real":
+        # Validate even local real-mode reports with write_export so zero names/paths leak.
+        metrics.write_export(build_export_report(report), out_path, forbidden=raw_names)
+    else:
+        out_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
+    if args.export:
+        args.export.parent.mkdir(parents=True, exist_ok=True)
+        metrics.write_export(build_export_report(report), args.export, forbidden=raw_names)
+
+    if args.show_names and label_map:
+        print("Local project legend (never exported):")
+        for label, raw in label_map.items():
+            print(f"  {label}: {raw}")
     print(format_summary_table(report["summary"]))
+    if isinstance(report.get("per_project"), dict):
+        for label, proj in report["per_project"].items():
+            print(f"\n[{label}]")
+            print(format_summary_table(proj["summary"]))
     print(f"\nReport written to: {out_path}")
     return 0
 

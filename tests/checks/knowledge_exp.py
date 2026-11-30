@@ -1,11 +1,25 @@
 """Offline checks for the 3-arm knowledge experiment harness (EXP-023)."""
 
 import json
+import subprocess
 import tempfile
 from pathlib import Path
 
+from exoma.core.audit import metrics
 from exoma.core.knowledge import retrieve as knowledge_retrieve
+from exoma.core.workspace.workspace_paths import workflow_paths
 from tests.checks.support import assert_true
+
+
+def _git(repo: Path, *args: str) -> str:
+    done = subprocess.run(
+        ["git", "-C", str(repo), *args],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+    )
+    return done.stdout.strip()
 
 
 def _test_knowledge_exp_harness() -> None:
@@ -141,3 +155,139 @@ def _test_knowledge_exp_harness() -> None:
     )
     table = kexp.format_summary_table(summary)
     assert_true("full-knowledge" in table and "| baseline |" in table, "summary table formats all arms")
+
+    # Real-project mode offline checks: discovery masking, secret stripping, knowledge isolation,
+    # auto-derived tasks, and fail-closed export check.
+    with tempfile.TemporaryDirectory(prefix="aw-kexp-real-test-") as tmp:
+        projects_root = Path(tmp) / "projects"
+        src = projects_root / "private-client-app"
+        src.mkdir(parents=True)
+        head = kexp.create_subject_repo(src)
+        kexp.seed_project_knowledge(src, head)
+        _git(src, "add", "docs/project-knowledge")
+        # Include a tracked secret-shaped path, CRLF file, and an untracked .env to verify stripping.
+        _git(src, "config", "core.autocrlf", "false")
+        (src / "id_rsa").write_text("PRIVATE_KEY_MOCK\n", encoding="utf-8")
+        (src / "crlf_note.txt").write_bytes(b"line1\r\nline2\r\n")
+        _git(src, "add", "id_rsa", "crlf_note.txt")
+        _git(src, "commit", "-q", "-m", "add tracked secret and CRLF fixtures")
+        (src / ".env").write_text("SECRET_TOKEN=untracked_secret\n", encoding="utf-8")
+        (src / "UNCOMMITTED.txt").write_text("dirty\n", encoding="utf-8")
+
+        src_facts = workflow_paths(src)["facts_store"]
+        src_facts.parent.mkdir(parents=True, exist_ok=True)
+        src_facts.write_text(
+            "\n".join(
+                [
+                    json.dumps(
+                        {
+                            "file": "auth/tokens.py",
+                            "line": 17,
+                            "claim": "verify_token checks sk-1234567890abcdef1234567890",
+                        }
+                    ),
+                    json.dumps(
+                        {
+                            "file": ".env",
+                            "line": 1,
+                            "claim": "secret env line must be dropped",
+                        }
+                    ),
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+
+        discovered = kexp.discover_real_projects(projects_root, max_projects=3)
+        assert_true(
+            len(discovered) == 1 and discovered[0][0] == "PA" and discovered[0][1] == src.resolve(),
+            f"discovered real project is masked as PA: {discovered}",
+        )
+
+        base_snap = Path(tmp) / "base_snap"
+        base_meta = kexp._create_base_real_snapshot(src, base_snap)
+        assert_true(base_meta["skipped_secrets"] >= 1, "tracked id_rsa is stripped from base snapshot")
+        assert_true(
+            not _git(base_snap, "fsck", "--unreachable", "--no-progress"),
+            "base snapshot .git contains no unreachable secret-bearing objects",
+        )
+        all_objects = subprocess.run(
+            ["git", "-C", str(base_snap), "cat-file", "--batch-all-objects", "--batch"],
+            capture_output=True,
+            check=True,
+        ).stdout
+        assert_true(b"PRIVATE_KEY_MOCK" not in all_objects, "base .git/objects holds no secret blob payload")
+        all_paths = _git(base_snap, "rev-list", "--objects", "--all")
+        assert_true("id_rsa" not in all_paths, f"secret path id_rsa absent from git objects: {all_paths}")
+        assert_true(
+            (base_snap / "crlf_note.txt").read_bytes() == b"line1\r\nline2\r\n",
+            "CRLF fixture survives snapshot clone without newline rewrite",
+        )
+
+        for arm in kexp.ARMS:
+            ws = Path(tmp) / f"arm_{arm}"
+            snap = kexp.snapshot_real_repo(
+                src,
+                ws,
+                arm=arm,
+                provider="codex",
+                model="gpt-6-luna",
+                effort="medium",
+                base_snapshot=base_snap,
+                base_meta=base_meta,
+            )
+            assert_true(not (ws / ".env").exists(), f"{arm}: untracked .env excluded")
+            assert_true(not (ws / "id_rsa").exists(), f"{arm}: tracked id_rsa excluded")
+            assert_true(not (ws / "UNCOMMITTED.txt").exists(), f"{arm}: dirty file excluded")
+
+            ws_facts = workflow_paths(ws)["facts_store"]
+            if arm == "baseline":
+                assert_true(not ws_facts.exists(), "baseline: no facts.jsonl copied")
+                assert_true(not (ws / "docs" / "project-knowledge").exists(), "baseline: knowledge stripped")
+            elif arm == "memory":
+                assert_true(snap["facts_seeded"] == 1 and ws_facts.is_file(), "memory: secret-path fact dropped")
+                text = ws_facts.read_text(encoding="utf-8")
+                assert_true("sk-1234567890" not in text and "[REDACTED:" in text, "memory: claim secret redacted")
+                assert_true(not (ws / "docs" / "project-knowledge").exists(), "memory: knowledge stripped")
+            else:
+                assert_true((ws / "docs" / "project-knowledge").is_dir(), "full-knowledge: knowledge preserved")
+                loaded = knowledge_retrieve.load_relevant(
+                    ws, "verify_token SKEW_SECONDS", production_ref="main", limit=3
+                )
+                assert_true(len(loaded) >= 1, "full-knowledge: retrieves snapshot knowledge docs")
+
+                warmup, derived = kexp.build_tasks_from_knowledge(ws, max_tasks=3)
+                assert_true(
+                    warmup[0] == "explore" and len(derived) >= 2 and derived[0].kind == "near_repeat",
+                    f"auto-derived tasks from project knowledge: {derived}",
+                )
+
+        # Verify source repo remains untouched with original dirty file intact.
+        assert_true((src / ".env").is_file() and (src / "UNCOMMITTED.txt").is_file(), "source repo untouched")
+
+        # Export sanitizer refuses raw project names and accepts masked PA export.
+        sample_report = {
+            "experiment_id": "EXP-023",
+            "mode": "real",
+            "timestamp": "2026-11-30T03:30:00Z",
+            "provider": "codex",
+            "model": "gpt-6-luna",
+            "effort": "medium",
+            "projects_count": 1,
+            "per_project": {"PA": {"summary": summary}},
+            "summary": summary,
+        }
+        export_path = Path(tmp) / "export.json"
+        metrics.write_export(
+            kexp.build_export_report(sample_report), export_path, forbidden=["private-client-app"]
+        )
+        assert_true("private-client-app" not in export_path.read_text(encoding="utf-8"), "export contains no raw name")
+
+        leaked = {**kexp.build_export_report(sample_report), "mode": "private-client-app"}
+        try:
+            metrics.write_export(leaked, Path(tmp) / "bad.json", forbidden=["private-client-app"])
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("write_export must refuse leaked raw project name")
