@@ -842,7 +842,7 @@ def load_custom_tasks(tasks_file: Path, *, label: str, raw_name: str) -> tuple[t
 
 
 def _read_usage_rows(repo: Path) -> list[dict]:
-    usage_path = workflow_paths(repo)["usage_store"]
+    usage_path = workflow_paths(repo)["usage_stream"]
     if not usage_path.is_file():
         return []
     rows = []
@@ -872,6 +872,15 @@ def run_delegated_task(
     run_sh = str(repo / ".workflow" / "run.sh")
     before_rows = len(_read_usage_rows(repo))
     t0 = time.monotonic()
+
+    code, out, err = _run(
+        [bash, run_sh, "session-init", "--session", session_id],
+        cwd=repo,
+        timeout=SETUP_TIMEOUT_SECONDS,
+    )
+    init_res = _parse_json_tail(out)
+    if code != 0 or not init_res or not init_res.get("ok"):
+        raise RuntimeError(f"session-init failed ({code}): {out} {err}")
 
     code, out, err = _run(
         [bash, run_sh, "delegate-select", "--session", session_id, "--task", command],

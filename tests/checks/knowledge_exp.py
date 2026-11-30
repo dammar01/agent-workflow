@@ -263,6 +263,16 @@ def _test_knowledge_exp_harness() -> None:
                     f"auto-derived tasks from project knowledge: {derived}",
                 )
 
+        # Verify _read_usage_rows resolves Exoma's usage_stream path cleanly.
+        assert_true(kexp._read_usage_rows(ws) == [], "empty usage_stream returns []")
+        usage_file = workflow_paths(ws)["usage_stream"]
+        usage_file.parent.mkdir(parents=True, exist_ok=True)
+        usage_file.write_text('{"actual_input_tokens": 123}\n', encoding="utf-8")
+        assert_true(
+            len(kexp._read_usage_rows(ws)) == 1 and kexp._read_usage_rows(ws)[0]["actual_input_tokens"] == 123,
+            "_read_usage_rows reads Exoma usage_stream jsonl",
+        )
+
         # Verify source repo remains untouched with original dirty file intact.
         assert_true((src / ".env").is_file() and (src / "UNCOMMITTED.txt").is_file(), "source repo untouched")
 
