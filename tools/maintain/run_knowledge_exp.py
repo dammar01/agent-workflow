@@ -18,6 +18,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import json
 import os
 import re
@@ -717,8 +718,21 @@ def snapshot_real_repo(
     }
 
 
-def _extract_grounded_signals(repo: Path, files: list[str], texts: list[str], limit: int = 4) -> tuple[tuple[str, ...], ...]:
-    """Pick code identifiers mentioned in `texts` that genuinely exist in `files`."""
+def _identifier_variants(token: str) -> tuple[str, ...]:
+    """Return exact and separator/case-normalized regex variants for a code identifier."""
+    exact = re.escape(token)
+    camel_split = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", token)
+    parts = [p for p in re.split(r"[_\W]+", camel_split) if len(p) >= 2]
+    if len(parts) < 2:
+        return (exact,)
+    flex = r"\b" + r"[\s_.-]*".join(re.escape(p) for p in parts) + r"\b"
+    return (exact, flex) if flex != exact else (exact,)
+
+
+def _extract_grounded_signals(
+    repo: Path, files: list[str], texts: list[str], limit: int = 3
+) -> tuple[tuple[str, ...], ...]:
+    """Build semantic identifier signal groups from `texts` verified present in `files`."""
     corpus = ""
     for rel in files:
         p = repo / rel
@@ -727,7 +741,7 @@ def _extract_grounded_signals(repo: Path, files: list[str], texts: list[str], li
                 corpus += "\n" + p.read_text(encoding="utf-8", errors="replace")
             except OSError:
                 continue
-    found: list[str] = []
+    groups: list[tuple[str, ...]] = []
     seen: set[str] = set()
     for text in texts:
         for token in _IDENTIFIER_TOKEN.findall(text or ""):
@@ -736,13 +750,13 @@ def _extract_grounded_signals(repo: Path, files: list[str], texts: list[str], li
                 continue
             if token in corpus:
                 seen.add(low)
-                found.append(re.escape(token))
-                if len(found) >= limit:
+                groups.append(_identifier_variants(token))
+                if len(groups) >= limit:
                     break
-        if len(found) >= limit:
+        if len(groups) >= limit:
             break
-    if found:
-        return tuple((tok,) for tok in found)
+    if groups:
+        return tuple(groups)
     # Fallback: require at least the file stems so grading remains grounded in `files`.
     stems = [re.escape(Path(f).stem) for f in files if Path(f).stem and Path(f).stem != "__init__"]
     return tuple((s,) for s in stems[:limit]) or ((r"\S+",),)
@@ -757,19 +771,28 @@ def build_tasks_from_knowledge(repo: Path, *, max_tasks: int = 3) -> tuple[tuple
         doc = loaded.get("doc") if isinstance(loaded, dict) else None
         if not isinstance(doc, dict):
             continue
-        files: list[str] = []
-        claim_texts: list[str] = [str(doc.get("summary") or "")]
+        doc_files: list[str] = []
+        claim_entries: list[tuple[set[str], str]] = []
         for claim in doc.get("claims") or []:
             if not isinstance(claim, dict):
                 continue
-            claim_texts.append(str(claim.get("statement") or ""))
+            cfiles: set[str] = set()
             for src in claim.get("sources") or []:
                 if isinstance(src, dict) and src.get("type") == "code":
                     rel = str(src.get("path") or "").replace("\\", "/")
-                    if rel and not is_secret_path(rel) and (repo / rel).is_file() and rel not in files:
-                        files.append(rel)
-        if files:
-            candidates.append({"doc": doc, "files": files[:3], "texts": claim_texts})
+                    if rel and not is_secret_path(rel) and (repo / rel).is_file():
+                        cfiles.add(rel)
+                        if rel not in doc_files:
+                            doc_files.append(rel)
+            if cfiles and claim.get("statement"):
+                claim_entries.append((cfiles, str(claim.get("statement") or "")))
+        selected_files = doc_files[:2]
+        if selected_files:
+            selected_set = set(selected_files)
+            matched_texts = [stmt for cfiles, stmt in claim_entries if cfiles & selected_set]
+            if not matched_texts and doc.get("summary"):
+                matched_texts = [str(doc.get("summary") or "")]
+            candidates.append({"doc": doc, "files": selected_files, "texts": matched_texts})
 
     if not candidates:
         raise ValueError("no valid docs/project-knowledge/*.json documents with existing source files")
@@ -778,7 +801,7 @@ def build_tasks_from_knowledge(repo: Path, *, max_tasks: int = 3) -> tuple[tuple
     first_files_str = ", ".join(first["files"])
     warmup = (
         "explore",
-        f"Map {first_files_str}: explain primary responsibilities, key invariants, and cross-file dependencies with file:line citations.",
+        f"Map {first_files_str}: explain primary responsibilities, key invariants, key symbol names, and cross-file dependencies with file:line citations for each named file.",
     )
     tasks: list[ExpTask] = [
         ExpTask(
@@ -801,7 +824,8 @@ def build_tasks_from_knowledge(repo: Path, *, max_tasks: int = 3) -> tuple[tuple
         cmd = "analyze"
         prompt = (
             f"Analyze {files_str} regarding {title}: explain how invariants or validation guards "
-            "are enforced across these files and what breaks if they are bypassed. Cite exact lines."
+            "are enforced across these files, naming the key functions/symbols and what breaks if they "
+            "are bypassed. Cite file:line for every named file."
         )
         tasks.append(
             ExpTask(
@@ -1013,45 +1037,67 @@ def _extract_metrics(task: ExpTask, run_payload: dict, grade: dict) -> dict:
         "facts_injected": int(facts.get("injected") or 0),
         "facts_ingested": int(facts.get("ingested") or 0),
         "evidence_reused": bool(ev_ref.get("reused")),
-        "reuse_outcome": usage.get("reuse_outcome"),
+        "reuse_outcome": str(usage.get("reuse_outcome") or "unknown"),
+        "provider_resumed": bool(meta.get("resumed") or usage.get("provider_resumed")),
         "certified_citations": grade["certified_citations"],
         "total_citations": grade["total_citations"],
     }
 
 
+def _aggregate_rows(rows: list[dict], *, include_breakdown: bool = False) -> dict:
+    """Aggregate accuracy, coverage, latency, tokens, and reuse metrics for a set of task rows."""
+    n = len(rows) or 1
+    out: dict = {
+        "tasks": len(rows),
+        "passed": sum(1 for r in rows if r.get("passed")),
+        "pass_rate": round(sum(1 for r in rows if r.get("passed")) / n, 4),
+        "mean_signal_score": round(statistics.mean(float(r.get("signal_score") or 0.0) for r in rows), 4) if rows else 0.0,
+        "mean_file_coverage": round(statistics.mean(float(r.get("file_coverage") or 0.0) for r in rows), 4) if rows else 0.0,
+        "mean_duration_seconds": round(statistics.mean(float(r.get("duration_seconds") or 0.0) for r in rows), 2) if rows else 0.0,
+        "total_duration_seconds": round(sum(float(r.get("duration_seconds") or 0.0) for r in rows), 2),
+        "total_input_tokens": sum(int(r.get("input_tokens") or 0) for r in rows),
+        "total_cached_input_tokens": sum(int(r.get("cached_input_tokens") or 0) for r in rows),
+        "total_output_tokens": sum(int(r.get("output_tokens") or 0) for r in rows),
+        "total_reasoning_tokens": sum(int(r.get("reasoning_tokens") or 0) for r in rows),
+        "facts_injected_total": sum(int(r.get("facts_injected") or 0) for r in rows),
+        "evidence_reused_count": sum(1 for r in rows if r.get("evidence_reused")),
+        "provider_resumed_count": sum(1 for r in rows if r.get("provider_resumed")),
+        "certified_citations_total": sum(int(r.get("certified_citations") or 0) for r in rows),
+        "total_citations_total": sum(int(r.get("total_citations") or 0) for r in rows),
+        "reuse_outcomes": dict(sorted(Counter(str(r.get("reuse_outcome") or "unknown") for r in rows).items())),
+    }
+    if include_breakdown:
+        grouped: dict[str, list[dict]] = {}
+        for row in rows:
+            grouped.setdefault(str(row.get("kind") or "unknown"), []).append(row)
+        out["by_kind"] = {
+            kind: _aggregate_rows(kind_rows, include_breakdown=False)
+            for kind, kind_rows in sorted(grouped.items())
+        }
+    return out
+
+
 def summarize_results(arm_runs: dict[str, list[dict]]) -> dict[str, dict]:
     """Aggregate per-arm accuracy, latency, token cost, and sidecar usage."""
-    summary: dict[str, dict] = {}
-    for arm, rows in arm_runs.items():
-        n = len(rows) or 1
-        summary[arm] = {
-            "tasks": len(rows),
-            "passed": sum(1 for r in rows if r["passed"]),
-            "pass_rate": round(sum(1 for r in rows if r["passed"]) / n, 4),
-            "mean_signal_score": round(statistics.mean(r["signal_score"] for r in rows), 4) if rows else 0.0,
-            "mean_duration_seconds": round(statistics.mean(r["duration_seconds"] for r in rows), 2) if rows else 0.0,
-            "total_duration_seconds": round(sum(r["duration_seconds"] for r in rows), 2),
-            "total_input_tokens": sum(r["input_tokens"] for r in rows),
-            "total_cached_input_tokens": sum(r["cached_input_tokens"] for r in rows),
-            "total_output_tokens": sum(r["output_tokens"] for r in rows),
-            "total_reasoning_tokens": sum(r["reasoning_tokens"] for r in rows),
-            "facts_injected_total": sum(r["facts_injected"] for r in rows),
-            "evidence_reused_count": sum(1 for r in rows if r["evidence_reused"]),
-        }
-    return summary
+    return {
+        arm: _aggregate_rows(rows, include_breakdown=True)
+        for arm, rows in arm_runs.items()
+    }
 
 
 def format_summary_table(summary: dict[str, dict]) -> str:
     lines = [
-        "| Arm | Passed | Signal | Mean Sec | Input Tok | Cached Tok | Output Tok | Facts Inj | Ev Reused |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| Arm | Passed | Signal | FileCov | Mean Sec | Input Tok | Cached Tok | Output Tok | Facts Inj | Ev Reused | Resumed |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for arm, s in summary.items():
         lines.append(
             f"| {arm} | {s['passed']}/{s['tasks']} | {s['mean_signal_score']:.2f} | "
+            f"{s.get('mean_file_coverage', 0.0):.2f} | "
             f"{s['mean_duration_seconds']:.1f} | {s['total_input_tokens']} | "
             f"{s['total_cached_input_tokens']} | {s['total_output_tokens']} | "
-            f"{s['facts_injected_total']} | {s['evidence_reused_count']} |"
+            f"{s['facts_injected_total']} | {s['evidence_reused_count']} | "
+            f"{s.get('provider_resumed_count', 0)} |"
         )
     return "\n".join(lines)
 
@@ -1225,8 +1271,9 @@ def run_experiment(
                             "duration_seconds": (w_res.get("meta") or {}).get("duration_seconds", 0.0),
                         }
                     )
-                eval_sid = f"main_exp_{arm}_eval"
-                for task in tasks:
+                for idx, task in enumerate(tasks):
+                    # Isolate each eval task session so provider thread continuation does not confound sidecar effects.
+                    eval_sid = f"main_exp_{arm}_eval_{idx}"
                     payload = run_delegated_task(
                         ws, bash, session_id=eval_sid, command=task.command, prompt=task.prompt, timeout=timeout
                     )
@@ -1358,8 +1405,9 @@ def run_real_experiment(
                     run_delegated_task(
                         ws, bash, session_id=w_sid, command=warmup_task[0], prompt=warmup_task[1], timeout=timeout
                     )
-                    eval_sid = f"main_exp_{label}_{arm}_eval"
-                    for task in tasks:
+                    for idx, task in enumerate(tasks):
+                        # Isolate each eval task session so provider thread continuation does not confound sidecar effects.
+                        eval_sid = f"main_exp_{label}_{arm}_eval_{idx}"
                         payload = run_delegated_task(
                             ws, bash, session_id=eval_sid, command=task.command, prompt=task.prompt, timeout=timeout
                         )

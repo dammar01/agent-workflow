@@ -1,0 +1,135 @@
+schema_version: 3
+id: EXP-023
+title: Paired 3-arm comparison of fact store, evidence reuse, and promoted project knowledge on problem-solving tasks
+date: 2026-11-30
+status: completed
+hypothesis: H-004
+version_under_test: Exoma v1.3.0 release (harness digest and Exoma pin revision recorded separately in the evaluation provenance artifact)
+
+objective: |
+  Measure whether Exoma's runtime memory (`fact_store` + `evidence_store`) and Git-tracked
+  promoted knowledge (`docs/project-knowledge/`) improve task accuracy, signal completeness,
+  file citation coverage, latency, and input token usage compared with a cold baseline under
+  isolated per-task evaluation sessions.
+
+setup: |
+  Paired unattended harness in `tools/maintain/run_knowledge_exp.py` with `codex` / `gpt-6-luna`
+  at `effort: medium`, holding `policies.graph_leads_enabled: false` and fresh per-task
+  `session_id`s constant across all arms so provider thread continuation (`provider_resumed`)
+  does not confound sidecar effects:
+  1. Synthetic mode (`--mode synthetic`): 6-file Python fixture (`config`, `auth`, `billing`,
+     `cache`, `api`) across 4 evaluation tasks (`T1-near-repeat`, `T2-auth-guard`,
+     `T3-billing-impact`, `T4-cache-tenant`) after 2 warmup `explore` runs in warmed arms.
+  2. Real-project mode (`--mode real`): 3 local repositories carrying `.workflow/data/facts.jsonl`
+     and `docs/project-knowledge/`, masked as `PA`, `PB`, `PC` via shallow clone with secret
+     paths and secret-bearing git history stripped, evaluating 1 `near_repeat` (`explore`) and
+     2 cross-file `diagnosis` (`analyze`) tasks per project (9 tasks per arm) after 1 warmup
+     `explore`. Real-project inputs are private to the maintainer's machine and are recountable
+     only there (`docs/research/CONTRACT.md` §15).
+
+method: |
+  Run `uv run python tools/maintain/run_knowledge_exp.py --mode synthetic` and
+  `uv run python tools/maintain/run_knowledge_exp.py --mode real --export <path>`:
+  1. `baseline` strips `docs/project-knowledge/` and leaves `facts.jsonl` absent in a fresh
+     cold workspace per task (`knowledge_relevant_limit: 0`).
+  2. `memory` seeds redacted `facts.jsonl` plus warmup `explore` run(s) populating
+     `evidence.jsonl` (`knowledge_relevant_limit: 0`).
+  3. `full-knowledge` seeds redacted `facts.jsonl` + warmup `explore` run(s) + tracked
+     `docs/project-knowledge/` (`knowledge_relevant_limit: 3`).
+  4. Grade target `file:line` citations and calibrated identifier-variant signal groups; aggregate
+     `pass_rate`, `mean_signal_score`, `mean_file_coverage`, `duration_seconds`, `usage.jsonl`
+     token counts, `meta.facts.injected`, `evidence_ref.reused`, `reuse_outcome`,
+     `provider_resumed`, and `by_kind` slices.
+
+arms:
+  - name: baseline
+    description: "Cold workspace per task, no prior facts/evidence, knowledge_relevant_limit=0"
+  - name: memory
+    description: "Warmed facts.jsonl + evidence.jsonl from prior explore runs, knowledge_relevant_limit=0"
+  - name: full-knowledge
+    description: "Warmed facts.jsonl + evidence.jsonl plus promoted docs/project-knowledge/ docs (knowledge_relevant_limit=3)"
+
+metrics:
+  - name: task_pass_rate
+    definition: Share of evaluation tasks passing both full expected-file citation coverage and all signal groups
+    unit: ratio over tasks
+  - name: mean_signal_score
+    definition: Mean fraction of grounded identifier-variant signal groups matched per task
+    unit: ratio over signal groups
+  - name: mean_file_coverage
+    definition: Mean fraction of expected target files carrying at least one certified file:line citation
+    unit: ratio over expected files
+  - name: duration_seconds
+    definition: Delegated runtime `meta.duration_seconds` mean per task and total across tasks
+    unit: seconds
+  - name: total_input_tokens
+    definition: Sum of `actual_input_tokens` across evaluation tasks from `.workflow/data/usage.jsonl`
+    unit: tokens per arm
+  - name: sidecar_and_reuse_activity
+    definition: Sum of `meta.facts.injected`, `evidence_ref.reused` hits, `reuse_outcome` distribution, and `provider_resumed` count
+    unit: counts per arm
+
+results:
+  summary: |
+    Under per-task session isolation (`provider_resumed_count: 0` across all `memory` and
+    `full-knowledge` runs; 1 resume on `PC` `baseline`), both warmed knowledge arms lowered mean
+    latency and total input tokens across both synthetic (n=4/arm) and masked real-project
+    (PA/PB/PC, n=9/arm) runs while matching or exceeding baseline signal scores.
+
+    Synthetic: `baseline` passed 2/4 (signal 0.875, file_cov 1.00, mean 44.18s, 415,286 input
+    tokens), `memory` passed 4/4 (signal 1.00, file_cov 1.00, mean 38.63s, 352,721 input tokens,
+    6 facts injected, 0 evidence reuse hits), and `full-knowledge` passed 3/4 (signal 0.9375,
+    file_cov 1.00, mean 38.10s, 333,155 input tokens, 12 facts injected, 0 evidence reuse hits).
+
+    Real masked (`PA`/`PB`/`PC`): `baseline` passed 0/9 (signal 0.3148, file_cov 0.6111, mean
+    68.88s, 2,047,160 input tokens, 0 reuse hits), `memory` passed 0/9 (signal 0.3518, file_cov
+    0.9444, mean 53.35s, 1,238,814 input tokens, 22 facts injected, 3 evidence reuse hits, 6
+    `no_prior`), and `full-knowledge` passed 1/9 (signal 0.3518, file_cov 0.6111, mean 53.59s,
+    1,186,145 input tokens, 30 facts injected, 1 evidence reuse hit, 7 `no_prior`, 1 `stale`).
+    Real inputs are private to the maintainer's machine; exported aggregates and SHA-256 producer
+    provenance live in `docs/evaluation/exp023-knowledge-2026-11-30/` (recount on maintainer
+    machine only).
+  data_source: docs/evaluation/exp023-knowledge-2026-11-30/results.json and docs/evaluation/exp023-knowledge-2026-11-30/synthetic-results.json
+  figures:
+    - {metric: task_pass_rate, arm: "synthetic baseline", value: "2/4 (0.50)"}
+    - {metric: task_pass_rate, arm: "synthetic memory", value: "4/4 (1.00)"}
+    - {metric: task_pass_rate, arm: "synthetic full-knowledge", value: "3/4 (0.75)"}
+    - {metric: mean_duration_seconds, arm: "synthetic", value: "baseline 44.18s; memory 38.63s; full-knowledge 38.10s"}
+    - {metric: total_input_tokens, arm: "synthetic", value: "baseline 415286; memory 352721; full-knowledge 333155"}
+    - {metric: task_pass_rate, arm: "real baseline", value: "0/9 (0.00)"}
+    - {metric: task_pass_rate, arm: "real memory", value: "0/9 (0.00)"}
+    - {metric: task_pass_rate, arm: "real full-knowledge", value: "1/9 (0.1111)"}
+    - {metric: mean_signal_score, arm: "real", value: "baseline 0.3148; memory 0.3518; full-knowledge 0.3518"}
+    - {metric: mean_file_coverage, arm: "real", value: "baseline 0.6111; memory 0.9444; full-knowledge 0.6111"}
+    - {metric: mean_duration_seconds, arm: "real", value: "baseline 68.88s; memory 53.35s; full-knowledge 53.59s"}
+    - {metric: total_input_tokens, arm: "real", value: "baseline 2047160; memory 1238814; full-knowledge 1186145"}
+    - {metric: sidecar_and_reuse_activity, arm: "real", value: "memory facts_inj=22 reused=3/9 (no_prior=6); full-knowledge facts_inj=30 reused=1/9 (no_prior=7, stale=1)"}
+
+interpretation: |
+  Isolating per-task `session_id` removes provider-continuation confounding (`provider_resumed = 0`
+  across warmed arms) and shows consistent cost/latency reductions from stored workspace knowledge:
+  mean duration fell 12.6%–13.8% (synthetic) and 22.2%–22.5% (real), while input tokens fell
+  15.1%–19.8% (synthetic) and 39.5%–42.1% (real). Signal quality and file coverage also
+  improved in `memory` (synthetic pass 2/4 → 4/4; real `mean_file_coverage` 0.6111 → 0.9444),
+  and `evidence_store` produced exact `hit` fast-paths (`~2.8s`, 0 tokens) in `PB` (`memory` +
+  `full-knowledge`).
+
+  At the same time, two concrete limitations prevent claiming an unconditional win: (1) overall
+  real-mode `pass_rate` stayed low (`0/9` to `1/9`) and `evidence_reused` stayed partial (`3/9`
+  in `memory`, `1/9` in `full-knowledge`, `0/4` synthetic, mostly `no_prior`), and (2) in `PC`,
+  `full-knowledge` diagnosis tasks relied on injected project knowledge without citing target
+  files (`certified_citations_total: 0`, `mean_file_coverage: 0.0` vs `1.0` in `PC/memory`), a
+  shortcut risk that lowers `file_coverage` despite lower latency and token use.
+
+threats_to_validity:
+  - "Small sample size (`n=1` run per task; 4 synthetic tasks and 3 auto-derived tasks each across 3 real repositories `PA`, `PB`, `PC`) with subscription provider nondeterminism."
+  - "Auto-derived real tasks use regex signal matching over top claim identifiers rather than human semantic review of full prose correctness."
+  - "Private source repositories (`PA`, `PB`, `PC`) and per-call logs remain outside the public repository; figures in `docs/evaluation/exp023-knowledge-2026-11-30/results.json` are recountable on the maintainer's machine only."
+  - "Warmup fact ingestion mutated `facts.jsonl` before evaluation tasks, leaving several `near_repeat` lookups as `reuse_outcome: no_prior` (`0/4` synthetic, `3/9` real `memory`, `1/9` real `full-knowledge`) when execution context changed."
+
+outcome: partially_supported
+related: [EXP-013, EXP-016]
+disposition:
+  implementation_status: not_applicable
+  validation_status: observed
+questions: [RQ-06]

@@ -1,0 +1,53 @@
+schema_version: 3
+id: H-004
+title: Stored repository knowledge reduces repeated exploration
+date: 2026-09-29
+status: under_test
+outcome: partially_supported
+provenance:
+  type: synthesized
+  confidence: low
+  basis: "maintainer reasoning and AI-assisted discussion, recorded as RQ-06; updated with EXP-023 paired results"
+
+statement: |
+  Repository knowledge that the runtime stores and reuses (reused evidence, injected facts and
+  promoted knowledge, provider session continuation) reduces how often the same parts of a
+  repository are explored again, and changes what later delegated calls do.
+motivation: |
+  The storage exists: anchored evidence reuse, a fact store with recurrence, promoted
+  knowledge injected into exploration and reasoning prompts, and provider session
+  continuation. Knowledge that never changes later behavior is only an archive (RQ-06 in
+  docs/research/questions.md). The maintainer also perceives "high cache usage"; with four
+  distinct reuse mechanisms and provider input-token caching reported together, that
+  perception cannot be attributed to any one of them.
+sources: [CASE-004, CASE-009]
+external_sources: []
+counter_evidence:
+  - CASE-004 read zero evidence-reuse hits over 255 usage rows in six weeks of maintainer use; 7 of 5,954 claims recurred across sessions.
+  - Injected facts may be read and not change the outcome, which no current field shows.
+  - CASE-009 read zero reused commands in 999 exploration and reasoning commands across fourteen projects, with reuse on by default.
+  - "In EXP-023 real-project runs, evidence reuse remained partial (`3/9` hits in `memory`, `1/9` in `full-knowledge`, `0/4` synthetic), and `PC` `full-knowledge` diagnosis tasks exhibited a citation-shortcut failure (`certified_citations_total: 0`, `mean_file_coverage: 0.0`)."
+expected_effect: |
+  Fewer provider calls, shorter delegated calls, lower input token consumption, or fewer
+  repeated claims on later tasks in a repository the runtime has already seen.
+
+success_criteria:
+  primary_metric: "paired arm deltas in duration, input tokens, signal score, file coverage, and per-class reuse hits (`EXP-023`), alongside longitudinal `usage.jsonl` reuse rates"
+  supported_when: "paired `memory`/`full-knowledge` arms reduce duration and input tokens vs cold `baseline` without degrading signal/file coverage under isolated per-task sessions, and live `evidence_store` / `fact_store` reuse hits occur reproducibly"
+  rejected_when: "warmed knowledge arms show no latency/token reduction and no improvement in task signal, file coverage, or pass rate over cold `baseline`, or produce widespread ungrounded shortcuts"
+  data_recorded: true
+  data_source: "docs/evaluation/exp023-knowledge-2026-11-30/results.json and docs/evaluation/exp023-knowledge-2026-11-30/synthetic-results.json (baseline telemetry in CASE-004)"
+
+experiments: [EXP-023]
+limitations:
+  - Evidence reuse depends on identical request/context hashes and fresh anchors; warmup fact ingestion or knowledge context changes can produce `no_prior` misses even on identical prompts.
+  - Provider input-token caching is controlled by the provider, not the runtime; it is recorded separately from runtime reuse (`evidence_ref.reused`).
+  - Whether an injected fact or knowledge document caused a reasoning improvement vs a citation shortcut cannot be proven solely from token/latency totals without manual answer inspection.
+  - "Per-call longitudinal `usage.jsonl` tracking for facts/knowledge offers used remains separate from EXP-023's controlled 3-arm harness, keeping `status: under_test`."
+  - Real-project evaluation inputs (`PA`, `PB`, `PC`) are private to the maintainer machine and recountable only locally.
+related_decisions: [DEC-016]
+
+disposition:
+  implementation_status: not_applicable
+  validation_status: observed
+questions: [RQ-06]

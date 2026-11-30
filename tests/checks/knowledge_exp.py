@@ -1,6 +1,7 @@
 """Offline checks for the 3-arm knowledge experiment harness (EXP-023)."""
 
 import json
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -123,8 +124,10 @@ def _test_knowledge_exp_harness() -> None:
         {
             "baseline": [
                 {
+                    "kind": "near_repeat",
                     "passed": False,
                     "signal_score": 0.5,
+                    "file_coverage": 0.5,
                     "duration_seconds": 20.0,
                     "input_tokens": 1000,
                     "cached_input_tokens": 200,
@@ -132,12 +135,18 @@ def _test_knowledge_exp_harness() -> None:
                     "reasoning_tokens": 50,
                     "facts_injected": 0,
                     "evidence_reused": False,
+                    "reuse_outcome": "no_prior",
+                    "provider_resumed": False,
+                    "certified_citations": 1,
+                    "total_citations": 2,
                 }
             ],
             "full-knowledge": [
                 {
+                    "kind": "near_repeat",
                     "passed": True,
                     "signal_score": 1.0,
+                    "file_coverage": 1.0,
                     "duration_seconds": 10.0,
                     "input_tokens": 700,
                     "cached_input_tokens": 400,
@@ -145,16 +154,78 @@ def _test_knowledge_exp_harness() -> None:
                     "reasoning_tokens": 30,
                     "facts_injected": 2,
                     "evidence_reused": True,
+                    "reuse_outcome": "hit",
+                    "provider_resumed": False,
+                    "certified_citations": 2,
+                    "total_citations": 2,
                 }
             ],
         }
     )
     assert_true(
-        summary["baseline"]["pass_rate"] == 0.0 and summary["full-knowledge"]["pass_rate"] == 1.0,
-        "summary aggregates pass_rate per arm",
+        summary["baseline"]["pass_rate"] == 0.0
+        and summary["full-knowledge"]["pass_rate"] == 1.0
+        and summary["full-knowledge"]["mean_file_coverage"] == 1.0
+        and summary["full-knowledge"]["certified_citations_total"] == 2
+        and summary["full-knowledge"]["provider_resumed_count"] == 0
+        and summary["full-knowledge"]["reuse_outcomes"] == {"hit": 1}
+        and summary["full-knowledge"]["by_kind"]["near_repeat"]["passed"] == 1,
+        f"summary aggregates pass_rate, coverage, citations, reuse outcomes, and by_kind: {summary}",
     )
     table = kexp.format_summary_table(summary)
-    assert_true("full-knowledge" in table and "| baseline |" in table, "summary table formats all arms")
+    assert_true(
+        "full-knowledge" in table and "| baseline |" in table and "FileCov" in table and "Resumed" in table,
+        "summary table formats all arms and diagnostic columns",
+    )
+
+    # Extracted metrics preserve provider_resumed and reuse_outcome for export diagnostics.
+    extracted = kexp._extract_metrics(
+        kexp.EVAL_TASKS[0],
+        {
+            "ok": True,
+            "meta": {"resumed": False, "duration_seconds": 4.2, "facts": {"injected": 2}},
+            "evidence_ref": {"reused": True},
+            "usage": {"reuse_outcome": "hit", "provider_resumed": False, "actual_input_tokens": 111},
+            "wall_seconds": 4.5,
+        },
+        {"passed": True, "signal_score": 1.0, "file_coverage": 1.0, "certified_citations": 2, "total_citations": 2},
+    )
+    assert_true(
+        extracted["reuse_outcome"] == "hit" and extracted["provider_resumed"] is False,
+        f"_extract_metrics preserves reuse_outcome and provider_resumed: {extracted}",
+    )
+
+    # Minimal partial rows fall back cleanly to safe defaults in _aggregate_rows.
+    minimal_summary = kexp.summarize_results({"minimal": [{"passed": False}]})
+    m_row = minimal_summary["minimal"]
+    assert_true(
+        m_row["tasks"] == 1
+        and m_row["pass_rate"] == 0.0
+        and m_row["mean_file_coverage"] == 0.0
+        and m_row["provider_resumed_count"] == 0
+        and m_row["reuse_outcomes"] == {"unknown": 1}
+        and m_row["by_kind"]["unknown"]["tasks"] == 1,
+        f"minimal row defaults cleanly in summarize_results: {minimal_summary}",
+    )
+
+    # Calibrated identifier variants compile and match camelCase / phrase / snake_case spellings.
+    variants = kexp._identifier_variants("verify_token")
+    assert_true(
+        len(variants) == 2 and any("verify" in v and "token" in v for v in variants),
+        f"identifier variants include normalized form: {variants}",
+    )
+    compiled = [re.compile(v, re.I) for v in variants]
+    for sample in ("verify_token", "verifyToken", "verify token"):
+        assert_true(
+            any(pat.search(sample) for pat in compiled),
+            f"compiled identifier variants match {sample!r}: {variants}",
+        )
+    exp_src = Path(kexp.__file__).read_text(encoding="utf-8")
+    assert_true(
+        'eval_sid = f"main_exp_{arm}_eval_{idx}"' in exp_src
+        and 'eval_sid = f"main_exp_{label}_{arm}_eval_{idx}"' in exp_src,
+        "eval session IDs are isolated per task across synthetic and real experiments",
+    )
 
     # Real-project mode offline checks: discovery masking, secret stripping, knowledge isolation,
     # auto-derived tasks, and fail-closed export check.

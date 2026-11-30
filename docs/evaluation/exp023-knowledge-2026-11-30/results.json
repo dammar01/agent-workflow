@@ -1,0 +1,838 @@
+{
+  "export": {
+    "schema": 1,
+    "recount": "on the machine holding the inputs only: inputs are private transcripts, usage streams and git history; the method is public, the data is not"
+  },
+  "experiment_id": "EXP-023",
+  "mode": "real",
+  "timestamp": "2026-11-30T08:21:19Z",
+  "provider": "codex",
+  "model": "gpt-6-luna",
+  "effort": "medium",
+  "projects_count": 3,
+  "summary": {
+    "baseline": {
+      "tasks": 9,
+      "passed": 0,
+      "pass_rate": 0.0,
+      "mean_signal_score": 0.3148,
+      "mean_file_coverage": 0.6111,
+      "mean_duration_seconds": 68.88,
+      "total_duration_seconds": 619.9,
+      "total_input_tokens": 2047160,
+      "total_cached_input_tokens": 1723776,
+      "total_output_tokens": 21263,
+      "total_reasoning_tokens": 2333,
+      "facts_injected_total": 0,
+      "evidence_reused_count": 0,
+      "provider_resumed_count": 1,
+      "certified_citations_total": 269,
+      "total_citations_total": 274,
+      "reuse_outcomes": {
+        "no_prior": 9
+      },
+      "by_kind": {
+        "diagnosis": {
+          "tasks": 6,
+          "passed": 0,
+          "pass_rate": 0.0,
+          "mean_signal_score": 0.1666,
+          "mean_file_coverage": 0.5,
+          "mean_duration_seconds": 62.75,
+          "total_duration_seconds": 376.49,
+          "total_input_tokens": 1253972,
+          "total_cached_input_tokens": 1040128,
+          "total_output_tokens": 13043,
+          "total_reasoning_tokens": 1651,
+          "facts_injected_total": 0,
+          "evidence_reused_count": 0,
+          "provider_resumed_count": 1,
+          "certified_citations_total": 117,
+          "total_citations_total": 117,
+          "reuse_outcomes": {
+            "no_prior": 6
+          }
+        },
+        "near_repeat": {
+          "tasks": 3,
+          "passed": 0,
+          "pass_rate": 0.0,
+          "mean_signal_score": 0.6111,
+          "mean_file_coverage": 0.8333,
+          "mean_duration_seconds": 81.14,
+          "total_duration_seconds": 243.41,
+          "total_input_tokens": 793188,
+          "total_cached_input_tokens": 683648,
+          "total_output_tokens": 8220,
+          "total_reasoning_tokens": 682,
+          "facts_injected_total": 0,
+          "evidence_reused_count": 0,
+          "provider_resumed_count": 0,
+          "certified_citations_total": 152,
+          "total_citations_total": 157,
+          "reuse_outcomes": {
+            "no_prior": 3
+          }
+        }
+      }
+    },
+    "memory": {
+      "tasks": 9,
+      "passed": 0,
+      "pass_rate": 0.0,
+      "mean_signal_score": 0.3518,
+      "mean_file_coverage": 0.9444,
+      "mean_duration_seconds": 53.35,
+      "total_duration_seconds": 480.15,
+      "total_input_tokens": 1238814,
+      "total_cached_input_tokens": 1040768,
+      "total_output_tokens": 16672,
+      "total_reasoning_tokens": 1065,
+      "facts_injected_total": 22,
+      "evidence_reused_count": 3,
+      "provider_resumed_count": 0,
+      "certified_citations_total": 262,
+      "total_citations_total": 294,
+      "reuse_outcomes": {
+        "hit": 3,
+        "no_prior": 6
+      },
+      "by_kind": {
+        "diagnosis": {
+          "tasks": 6,
+          "passed": 0,
+          "pass_rate": 0.0,
+          "mean_signal_score": 0.2222,
+          "mean_file_coverage": 1.0,
+          "mean_duration_seconds": 53.48,
+          "total_duration_seconds": 320.91,
+          "total_input_tokens": 801693,
+          "total_cached_input_tokens": 659328,
+          "total_output_tokens": 11291,
+          "total_reasoning_tokens": 709,
+          "facts_injected_total": 16,
+          "evidence_reused_count": 2,
+          "provider_resumed_count": 0,
+          "certified_citations_total": 192,
+          "total_citations_total": 216,
+          "reuse_outcomes": {
+            "hit": 2,
+            "no_prior": 4
+          }
+        },
+        "near_repeat": {
+          "tasks": 3,
+          "passed": 0,
+          "pass_rate": 0.0,
+          "mean_signal_score": 0.6111,
+          "mean_file_coverage": 0.8333,
+          "mean_duration_seconds": 53.08,
+          "total_duration_seconds": 159.24,
+          "total_input_tokens": 437121,
+          "total_cached_input_tokens": 381440,
+          "total_output_tokens": 5381,
+          "total_reasoning_tokens": 356,
+          "facts_injected_total": 6,
+          "evidence_reused_count": 1,
+          "provider_resumed_count": 0,
+          "certified_citations_total": 70,
+          "total_citations_total": 78,
+          "reuse_outcomes": {
+            "hit": 1,
+            "no_prior": 2
+          }
+        }
+      }
+    },
+    "full-knowledge": {
+      "tasks": 9,
+      "passed": 1,
+      "pass_rate": 0.1111,
+      "mean_signal_score": 0.3518,
+      "mean_file_coverage": 0.6111,
+      "mean_duration_seconds": 53.59,
+      "total_duration_seconds": 482.28,
+      "total_input_tokens": 1186145,
+      "total_cached_input_tokens": 888832,
+      "total_output_tokens": 17243,
+      "total_reasoning_tokens": 1264,
+      "facts_injected_total": 30,
+      "evidence_reused_count": 1,
+      "provider_resumed_count": 0,
+      "certified_citations_total": 259,
+      "total_citations_total": 279,
+      "reuse_outcomes": {
+        "hit": 1,
+        "no_prior": 7,
+        "stale": 1
+      },
+      "by_kind": {
+        "diagnosis": {
+          "tasks": 6,
+          "passed": 0,
+          "pass_rate": 0.0,
+          "mean_signal_score": 0.1111,
+          "mean_file_coverage": 0.6667,
+          "mean_duration_seconds": 64.17,
+          "total_duration_seconds": 385.03,
+          "total_input_tokens": 932564,
+          "total_cached_input_tokens": 699648,
+          "total_output_tokens": 13983,
+          "total_reasoning_tokens": 919,
+          "facts_injected_total": 24,
+          "evidence_reused_count": 0,
+          "provider_resumed_count": 0,
+          "certified_citations_total": 199,
+          "total_citations_total": 215,
+          "reuse_outcomes": {
+            "no_prior": 5,
+            "stale": 1
+          }
+        },
+        "near_repeat": {
+          "tasks": 3,
+          "passed": 1,
+          "pass_rate": 0.3333,
+          "mean_signal_score": 0.8333,
+          "mean_file_coverage": 0.5,
+          "mean_duration_seconds": 32.42,
+          "total_duration_seconds": 97.25,
+          "total_input_tokens": 253581,
+          "total_cached_input_tokens": 189184,
+          "total_output_tokens": 3260,
+          "total_reasoning_tokens": 345,
+          "facts_injected_total": 6,
+          "evidence_reused_count": 1,
+          "provider_resumed_count": 0,
+          "certified_citations_total": 60,
+          "total_citations_total": 64,
+          "reuse_outcomes": {
+            "hit": 1,
+            "no_prior": 2
+          }
+        }
+      }
+    }
+  },
+  "per_project": {
+    "PA": {
+      "baseline": {
+        "tasks": 3,
+        "passed": 0,
+        "pass_rate": 0.0,
+        "mean_signal_score": 0.3889,
+        "mean_file_coverage": 1.0,
+        "mean_duration_seconds": 83.9,
+        "total_duration_seconds": 251.69,
+        "total_input_tokens": 702287,
+        "total_cached_input_tokens": 580352,
+        "total_output_tokens": 7823,
+        "total_reasoning_tokens": 728,
+        "facts_injected_total": 0,
+        "evidence_reused_count": 0,
+        "provider_resumed_count": 0,
+        "certified_citations_total": 93,
+        "total_citations_total": 93,
+        "reuse_outcomes": {
+          "no_prior": 3
+        },
+        "by_kind": {
+          "diagnosis": {
+            "tasks": 2,
+            "passed": 0,
+            "pass_rate": 0.0,
+            "mean_signal_score": 0.3333,
+            "mean_file_coverage": 1.0,
+            "mean_duration_seconds": 77.53,
+            "total_duration_seconds": 155.05,
+            "total_input_tokens": 377166,
+            "total_cached_input_tokens": 299264,
+            "total_output_tokens": 4853,
+            "total_reasoning_tokens": 411,
+            "facts_injected_total": 0,
+            "evidence_reused_count": 0,
+            "provider_resumed_count": 0,
+            "certified_citations_total": 50,
+            "total_citations_total": 50,
+            "reuse_outcomes": {
+              "no_prior": 2
+            }
+          },
+          "near_repeat": {
+            "tasks": 1,
+            "passed": 0,
+            "pass_rate": 0.0,
+            "mean_signal_score": 0.5,
+            "mean_file_coverage": 1.0,
+            "mean_duration_seconds": 96.64,
+            "total_duration_seconds": 96.64,
+            "total_input_tokens": 325121,
+            "total_cached_input_tokens": 281088,
+            "total_output_tokens": 2970,
+            "total_reasoning_tokens": 317,
+            "facts_injected_total": 0,
+            "evidence_reused_count": 0,
+            "provider_resumed_count": 0,
+            "certified_citations_total": 43,
+            "total_citations_total": 43,
+            "reuse_outcomes": {
+              "no_prior": 1
+            }
+          }
+        }
+      },
+      "memory": {
+        "tasks": 3,
+        "passed": 0,
+        "pass_rate": 0.0,
+        "mean_signal_score": 0.3889,
+        "mean_file_coverage": 1.0,
+        "mean_duration_seconds": 53.77,
+        "total_duration_seconds": 161.32,
+        "total_input_tokens": 359999,
+        "total_cached_input_tokens": 308096,
+        "total_output_tokens": 5530,
+        "total_reasoning_tokens": 206,
+        "facts_injected_total": 7,
+        "evidence_reused_count": 1,
+        "provider_resumed_count": 0,
+        "certified_citations_total": 87,
+        "total_citations_total": 93,
+        "reuse_outcomes": {
+          "hit": 1,
+          "no_prior": 2
+        },
+        "by_kind": {
+          "diagnosis": {
+            "tasks": 2,
+            "passed": 0,
+            "pass_rate": 0.0,
+            "mean_signal_score": 0.3333,
+            "mean_file_coverage": 1.0,
+            "mean_duration_seconds": 38.52,
+            "total_duration_seconds": 77.05,
+            "total_input_tokens": 158855,
+            "total_cached_input_tokens": 131456,
+            "total_output_tokens": 2743,
+            "total_reasoning_tokens": 50,
+            "facts_injected_total": 4,
+            "evidence_reused_count": 1,
+            "provider_resumed_count": 0,
+            "certified_citations_total": 58,
+            "total_citations_total": 64,
+            "reuse_outcomes": {
+              "hit": 1,
+              "no_prior": 1
+            }
+          },
+          "near_repeat": {
+            "tasks": 1,
+            "passed": 0,
+            "pass_rate": 0.0,
+            "mean_signal_score": 0.5,
+            "mean_file_coverage": 1.0,
+            "mean_duration_seconds": 84.27,
+            "total_duration_seconds": 84.27,
+            "total_input_tokens": 201144,
+            "total_cached_input_tokens": 176640,
+            "total_output_tokens": 2787,
+            "total_reasoning_tokens": 156,
+            "facts_injected_total": 3,
+            "evidence_reused_count": 0,
+            "provider_resumed_count": 0,
+            "certified_citations_total": 29,
+            "total_citations_total": 29,
+            "reuse_outcomes": {
+              "no_prior": 1
+            }
+          }
+        }
+      },
+      "full-knowledge": {
+        "tasks": 3,
+        "passed": 0,
+        "pass_rate": 0.0,
+        "mean_signal_score": 0.3889,
+        "mean_file_coverage": 0.6667,
+        "mean_duration_seconds": 60.83,
+        "total_duration_seconds": 182.5,
+        "total_input_tokens": 471305,
+        "total_cached_input_tokens": 370048,
+        "total_output_tokens": 6729,
+        "total_reasoning_tokens": 612,
+        "facts_injected_total": 11,
+        "evidence_reused_count": 0,
+        "provider_resumed_count": 0,
+        "certified_citations_total": 60,
+        "total_citations_total": 64,
+        "reuse_outcomes": {
+          "no_prior": 3
+        },
+        "by_kind": {
+          "diagnosis": {
+            "tasks": 2,
+            "passed": 0,
+            "pass_rate": 0.0,
+            "mean_signal_score": 0.3333,
+            "mean_file_coverage": 1.0,
+            "mean_duration_seconds": 72.2,
+            "total_duration_seconds": 144.39,
+            "total_input_tokens": 348646,
+            "total_cached_input_tokens": 261504,
+            "total_output_tokens": 5745,
+            "total_reasoning_tokens": 452,
+            "facts_injected_total": 8,
+            "evidence_reused_count": 0,
+            "provider_resumed_count": 0,
+            "certified_citations_total": 60,
+            "total_citations_total": 64,
+            "reuse_outcomes": {
+              "no_prior": 2
+            }
+          },
+          "near_repeat": {
+            "tasks": 1,
+            "passed": 0,
+            "pass_rate": 0.0,
+            "mean_signal_score": 0.5,
+            "mean_file_coverage": 0.0,
+            "mean_duration_seconds": 38.1,
+            "total_duration_seconds": 38.1,
+            "total_input_tokens": 122659,
+            "total_cached_input_tokens": 108544,
+            "total_output_tokens": 984,
+            "total_reasoning_tokens": 160,
+            "facts_injected_total": 3,
+            "evidence_reused_count": 0,
+            "provider_resumed_count": 0,
+            "certified_citations_total": 0,
+            "total_citations_total": 0,
+            "reuse_outcomes": {
+              "no_prior": 1
+            }
+          }
+        }
+      }
+    },
+    "PB": {
+      "baseline": {
+        "tasks": 3,
+        "passed": 0,
+        "pass_rate": 0.0,
+        "mean_signal_score": 0.1111,
+        "mean_file_coverage": 0.3333,
+        "mean_duration_seconds": 50.32,
+        "total_duration_seconds": 150.95,
+        "total_input_tokens": 442390,
+        "total_cached_input_tokens": 381696,
+        "total_output_tokens": 4555,
+        "total_reasoning_tokens": 184,
+        "facts_injected_total": 0,
+        "evidence_reused_count": 0,
+        "provider_resumed_count": 0,
+        "certified_citations_total": 64,
+        "total_citations_total": 64,
+        "reuse_outcomes": {
+          "no_prior": 3
+        },
+        "by_kind": {
+          "diagnosis": {
+            "tasks": 2,
+            "passed": 0,
+            "pass_rate": 0.0,
+            "mean_signal_score": 0.0,
+            "mean_file_coverage": 0.0,
+            "mean_duration_seconds": 41.34,
+            "total_duration_seconds": 82.67,
+            "total_input_tokens": 247834,
+            "total_cached_input_tokens": 208640,
+            "total_output_tokens": 2196,
+            "total_reasoning_tokens": 126,
+            "facts_injected_total": 0,
+            "evidence_reused_count": 0,
+            "provider_resumed_count": 0,
+            "certified_citations_total": 0,
+            "total_citations_total": 0,
+            "reuse_outcomes": {
+              "no_prior": 2
+            }
+          },
+          "near_repeat": {
+            "tasks": 1,
+            "passed": 0,
+            "pass_rate": 0.0,
+            "mean_signal_score": 0.3333,
+            "mean_file_coverage": 1.0,
+            "mean_duration_seconds": 68.28,
+            "total_duration_seconds": 68.28,
+            "total_input_tokens": 194556,
+            "total_cached_input_tokens": 173056,
+            "total_output_tokens": 2359,
+            "total_reasoning_tokens": 58,
+            "facts_injected_total": 0,
+            "evidence_reused_count": 0,
+            "provider_resumed_count": 0,
+            "certified_citations_total": 64,
+            "total_citations_total": 64,
+            "reuse_outcomes": {
+              "no_prior": 1
+            }
+          }
+        }
+      },
+      "memory": {
+        "tasks": 3,
+        "passed": 0,
+        "pass_rate": 0.0,
+        "mean_signal_score": 0.1111,
+        "mean_file_coverage": 1.0,
+        "mean_duration_seconds": 28.68,
+        "total_duration_seconds": 86.05,
+        "total_input_tokens": 209146,
+        "total_cached_input_tokens": 171776,
+        "total_output_tokens": 2733,
+        "total_reasoning_tokens": 227,
+        "facts_injected_total": 4,
+        "evidence_reused_count": 2,
+        "provider_resumed_count": 0,
+        "certified_citations_total": 99,
+        "total_citations_total": 111,
+        "reuse_outcomes": {
+          "hit": 2,
+          "no_prior": 1
+        },
+        "by_kind": {
+          "diagnosis": {
+            "tasks": 2,
+            "passed": 0,
+            "pass_rate": 0.0,
+            "mean_signal_score": 0.0,
+            "mean_file_coverage": 1.0,
+            "mean_duration_seconds": 41.63,
+            "total_duration_seconds": 83.25,
+            "total_input_tokens": 209146,
+            "total_cached_input_tokens": 171776,
+            "total_output_tokens": 2733,
+            "total_reasoning_tokens": 227,
+            "facts_injected_total": 4,
+            "evidence_reused_count": 1,
+            "provider_resumed_count": 0,
+            "certified_citations_total": 74,
+            "total_citations_total": 86,
+            "reuse_outcomes": {
+              "hit": 1,
+              "no_prior": 1
+            }
+          },
+          "near_repeat": {
+            "tasks": 1,
+            "passed": 0,
+            "pass_rate": 0.0,
+            "mean_signal_score": 0.3333,
+            "mean_file_coverage": 1.0,
+            "mean_duration_seconds": 2.8,
+            "total_duration_seconds": 2.8,
+            "total_input_tokens": 0,
+            "total_cached_input_tokens": 0,
+            "total_output_tokens": 0,
+            "total_reasoning_tokens": 0,
+            "facts_injected_total": 0,
+            "evidence_reused_count": 1,
+            "provider_resumed_count": 0,
+            "certified_citations_total": 25,
+            "total_citations_total": 25,
+            "reuse_outcomes": {
+              "hit": 1
+            }
+          }
+        }
+      },
+      "full-knowledge": {
+        "tasks": 3,
+        "passed": 1,
+        "pass_rate": 0.3333,
+        "mean_signal_score": 0.3333,
+        "mean_file_coverage": 1.0,
+        "mean_duration_seconds": 56.4,
+        "total_duration_seconds": 169.2,
+        "total_input_tokens": 373097,
+        "total_cached_input_tokens": 280192,
+        "total_output_tokens": 6242,
+        "total_reasoning_tokens": 317,
+        "facts_injected_total": 8,
+        "evidence_reused_count": 1,
+        "provider_resumed_count": 0,
+        "certified_citations_total": 174,
+        "total_citations_total": 186,
+        "reuse_outcomes": {
+          "hit": 1,
+          "no_prior": 2
+        },
+        "by_kind": {
+          "diagnosis": {
+            "tasks": 2,
+            "passed": 0,
+            "pass_rate": 0.0,
+            "mean_signal_score": 0.0,
+            "mean_file_coverage": 1.0,
+            "mean_duration_seconds": 83.18,
+            "total_duration_seconds": 166.35,
+            "total_input_tokens": 373097,
+            "total_cached_input_tokens": 280192,
+            "total_output_tokens": 6242,
+            "total_reasoning_tokens": 317,
+            "facts_injected_total": 8,
+            "evidence_reused_count": 0,
+            "provider_resumed_count": 0,
+            "certified_citations_total": 139,
+            "total_citations_total": 151,
+            "reuse_outcomes": {
+              "no_prior": 2
+            }
+          },
+          "near_repeat": {
+            "tasks": 1,
+            "passed": 1,
+            "pass_rate": 1.0,
+            "mean_signal_score": 1.0,
+            "mean_file_coverage": 1.0,
+            "mean_duration_seconds": 2.85,
+            "total_duration_seconds": 2.85,
+            "total_input_tokens": 0,
+            "total_cached_input_tokens": 0,
+            "total_output_tokens": 0,
+            "total_reasoning_tokens": 0,
+            "facts_injected_total": 0,
+            "evidence_reused_count": 1,
+            "provider_resumed_count": 0,
+            "certified_citations_total": 35,
+            "total_citations_total": 35,
+            "reuse_outcomes": {
+              "hit": 1
+            }
+          }
+        }
+      }
+    },
+    "PC": {
+      "baseline": {
+        "tasks": 3,
+        "passed": 0,
+        "pass_rate": 0.0,
+        "mean_signal_score": 0.4444,
+        "mean_file_coverage": 0.5,
+        "mean_duration_seconds": 72.42,
+        "total_duration_seconds": 217.25,
+        "total_input_tokens": 902483,
+        "total_cached_input_tokens": 761728,
+        "total_output_tokens": 8885,
+        "total_reasoning_tokens": 1421,
+        "facts_injected_total": 0,
+        "evidence_reused_count": 0,
+        "provider_resumed_count": 1,
+        "certified_citations_total": 112,
+        "total_citations_total": 117,
+        "reuse_outcomes": {
+          "no_prior": 3
+        },
+        "by_kind": {
+          "diagnosis": {
+            "tasks": 2,
+            "passed": 0,
+            "pass_rate": 0.0,
+            "mean_signal_score": 0.1666,
+            "mean_file_coverage": 0.5,
+            "mean_duration_seconds": 69.38,
+            "total_duration_seconds": 138.77,
+            "total_input_tokens": 628972,
+            "total_cached_input_tokens": 532224,
+            "total_output_tokens": 5994,
+            "total_reasoning_tokens": 1114,
+            "facts_injected_total": 0,
+            "evidence_reused_count": 0,
+            "provider_resumed_count": 1,
+            "certified_citations_total": 67,
+            "total_citations_total": 67,
+            "reuse_outcomes": {
+              "no_prior": 2
+            }
+          },
+          "near_repeat": {
+            "tasks": 1,
+            "passed": 0,
+            "pass_rate": 0.0,
+            "mean_signal_score": 1.0,
+            "mean_file_coverage": 0.5,
+            "mean_duration_seconds": 78.48,
+            "total_duration_seconds": 78.48,
+            "total_input_tokens": 273511,
+            "total_cached_input_tokens": 229504,
+            "total_output_tokens": 2891,
+            "total_reasoning_tokens": 307,
+            "facts_injected_total": 0,
+            "evidence_reused_count": 0,
+            "provider_resumed_count": 0,
+            "certified_citations_total": 45,
+            "total_citations_total": 50,
+            "reuse_outcomes": {
+              "no_prior": 1
+            }
+          }
+        }
+      },
+      "memory": {
+        "tasks": 3,
+        "passed": 0,
+        "pass_rate": 0.0,
+        "mean_signal_score": 0.5555,
+        "mean_file_coverage": 0.8333,
+        "mean_duration_seconds": 77.59,
+        "total_duration_seconds": 232.78,
+        "total_input_tokens": 669669,
+        "total_cached_input_tokens": 560896,
+        "total_output_tokens": 8409,
+        "total_reasoning_tokens": 632,
+        "facts_injected_total": 11,
+        "evidence_reused_count": 0,
+        "provider_resumed_count": 0,
+        "certified_citations_total": 76,
+        "total_citations_total": 90,
+        "reuse_outcomes": {
+          "no_prior": 3
+        },
+        "by_kind": {
+          "diagnosis": {
+            "tasks": 2,
+            "passed": 0,
+            "pass_rate": 0.0,
+            "mean_signal_score": 0.3333,
+            "mean_file_coverage": 1.0,
+            "mean_duration_seconds": 80.3,
+            "total_duration_seconds": 160.61,
+            "total_input_tokens": 433692,
+            "total_cached_input_tokens": 356096,
+            "total_output_tokens": 5815,
+            "total_reasoning_tokens": 432,
+            "facts_injected_total": 8,
+            "evidence_reused_count": 0,
+            "provider_resumed_count": 0,
+            "certified_citations_total": 60,
+            "total_citations_total": 66,
+            "reuse_outcomes": {
+              "no_prior": 2
+            }
+          },
+          "near_repeat": {
+            "tasks": 1,
+            "passed": 0,
+            "pass_rate": 0.0,
+            "mean_signal_score": 1.0,
+            "mean_file_coverage": 0.5,
+            "mean_duration_seconds": 72.17,
+            "total_duration_seconds": 72.17,
+            "total_input_tokens": 235977,
+            "total_cached_input_tokens": 204800,
+            "total_output_tokens": 2594,
+            "total_reasoning_tokens": 200,
+            "facts_injected_total": 3,
+            "evidence_reused_count": 0,
+            "provider_resumed_count": 0,
+            "certified_citations_total": 16,
+            "total_citations_total": 24,
+            "reuse_outcomes": {
+              "no_prior": 1
+            }
+          }
+        }
+      },
+      "full-knowledge": {
+        "tasks": 3,
+        "passed": 0,
+        "pass_rate": 0.0,
+        "mean_signal_score": 0.3333,
+        "mean_file_coverage": 0.1667,
+        "mean_duration_seconds": 43.53,
+        "total_duration_seconds": 130.58,
+        "total_input_tokens": 341743,
+        "total_cached_input_tokens": 238592,
+        "total_output_tokens": 4272,
+        "total_reasoning_tokens": 335,
+        "facts_injected_total": 11,
+        "evidence_reused_count": 0,
+        "provider_resumed_count": 0,
+        "certified_citations_total": 25,
+        "total_citations_total": 29,
+        "reuse_outcomes": {
+          "no_prior": 2,
+          "stale": 1
+        },
+        "by_kind": {
+          "diagnosis": {
+            "tasks": 2,
+            "passed": 0,
+            "pass_rate": 0.0,
+            "mean_signal_score": 0.0,
+            "mean_file_coverage": 0.0,
+            "mean_duration_seconds": 37.14,
+            "total_duration_seconds": 74.29,
+            "total_input_tokens": 210821,
+            "total_cached_input_tokens": 157952,
+            "total_output_tokens": 1996,
+            "total_reasoning_tokens": 150,
+            "facts_injected_total": 8,
+            "evidence_reused_count": 0,
+            "provider_resumed_count": 0,
+            "certified_citations_total": 0,
+            "total_citations_total": 0,
+            "reuse_outcomes": {
+              "no_prior": 1,
+              "stale": 1
+            }
+          },
+          "near_repeat": {
+            "tasks": 1,
+            "passed": 0,
+            "pass_rate": 0.0,
+            "mean_signal_score": 1.0,
+            "mean_file_coverage": 0.5,
+            "mean_duration_seconds": 56.3,
+            "total_duration_seconds": 56.3,
+            "total_input_tokens": 130922,
+            "total_cached_input_tokens": 80640,
+            "total_output_tokens": 2276,
+            "total_reasoning_tokens": 185,
+            "facts_injected_total": 3,
+            "evidence_reused_count": 0,
+            "provider_resumed_count": 0,
+            "certified_citations_total": 25,
+            "total_citations_total": 29,
+            "reuse_outcomes": {
+              "no_prior": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  "provenance": {
+    "tool": "tools/maintain/run_knowledge_exp.py",
+    "harness_sha256": "fcea510afff632623da4e4e7950e25f4151cd19143d44671087ba93dfa74c008",
+    "exoma_pin": "57933e9af3ad6d8d6d71f8b27aefcf23b177bfb3",
+    "parameters": {
+      "mode": "real",
+      "arms": [
+        "baseline",
+        "memory",
+        "full-knowledge"
+      ],
+      "max_projects": 3,
+      "tasks_per_project": 3,
+      "provider": "codex",
+      "model": "gpt-6-luna",
+      "effort": "medium",
+      "graph_leads_enabled": false,
+      "session_isolation": "per_task"
+    },
+    "source_report_sha256": "7e6df135728bf0598fd45d040cd697e605f44ebabd57ec1ddf4725ba22a5e070"
+  }
+}

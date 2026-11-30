@@ -328,6 +328,8 @@ the check fails when it is stale. Research questions per record: [questions.md](
 | [EXP-014](experiments/EXP-014-count-execute-gate-blocks-in-real-use.yaml) | Count execute-gate blocks and their legitimacy in real use | completed | not_applicable | not_validated | — |
 | [EXP-016](experiments/EXP-016-replay-weighted-retrieval-at-limit-three.yaml) | Replay EXP-013 with the weighted arm capped at three facts for every role | completed | not_applicable | validated | — |
 | [EXP-022](experiments/EXP-022-first-failure-at-verification-boundaries.yaml) | Replay interrupted cache invalidation and first-diagnostic handoff | completed | not_applicable | observed | — |
+| [EXP-023](experiments/EXP-023-fact-evidence-knowledge-task-outcomes.yaml) | Paired 3-arm comparison of fact store, evidence reuse, and promoted project knowledge on problem-solving tasks | completed | not_applicable | observed | — |
+| [H-004](hypotheses/H-004-stored-knowledge-reduces-reexploration.yaml) | Stored repository knowledge reduces repeated exploration | under_test | not_applicable | observed | — |
 | [H-014](hypotheses/H-014-work-accepted-on-main-is-mostly-correct.yaml) | Work that entered main in real use is mostly correct and of acceptable quality | closed | not_applicable | partially_validated | — |
 | [H-019](hypotheses/H-019-bash-launcher-no-slower-than-powershell-hooks.yaml) | On Windows, the bash launcher of a hook (Git Bash + Python) costs no more wall time than its PowerShell 5.1 flavour | closed | not_applicable | rejected | — |
 | [H-021](hypotheses/H-021-weighted-fact-retrieval-serves-what-the-task-needs.yaml) | Weighted, stopword-aware fact retrieval serves the facts a task needs and drops the rest | closed | not_applicable | rejected | — |
@@ -347,7 +349,8 @@ Local working records, including proposals, experiment preparation, syntheses, a
 awaiting review, are kept in `docs/research-drafts/` (same subfolders). That directory is
 git-ignored and exists only on the maintainer's machine; tracked records mention draft IDs as plain text, never as
 links. A draft moves back here only when it has been carried out and has a recorded result.
-Drafts currently held (2026-11-10), all YAML: H-004, H-005, H-008..H-013, H-015..H-018,
+Drafts currently held (2026-11-10, with H-004 and EXP-023 promoted on 2026-11-30), all YAML:
+H-005, H-008..H-013, H-015..H-018,
 H-020 and H-025 (each naming its research question; H-016 is the charter's CH1),
 EXP-004..EXP-007, EXP-009, EXP-010, EXP-012, EXP-015 and EXP-018..EXP-020,
 DEC-063 and DEC-072..DEC-076, SYN-002..SYN-004, and CASE-030.
