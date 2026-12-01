@@ -1,0 +1,124 @@
+schema_version: 3
+id: EXP-024
+title: Factorial isolation of facts, evidence reuse, promoted knowledge applicability, and provenance
+date: 2026-12-01
+status: completed
+hypothesis: H-004
+version_under_test: Exoma v1.3.0 (pinned in pyproject.toml and uv.lock)
+
+objective: |
+  Isolate individual and combined contributions of `fact_store`, `evidence_store`, and
+  promoted `docs/project-knowledge/` across a 6-arm factorial design, verify deterministic
+  cache-key and branch/anchor freshness gating, and test whether injected poison or stale
+  knowledge misleads a medium-effort provider when source code contradicts it.
+
+setup: |
+  Isolated micro-corpus harness in `tools/maintain/run_followup_suite.py` (`codex` /
+  `gpt-6-luna`, `effort: medium`, `--max-workers 1`, `--repeats 3`) using five coupled
+  Python modules (`config.py`, `auth.py`, `billing.py`, `cache.py`, `routes.py`) and
+  `policies.graph_leads_enabled: false`.
+  - Tier-0 (0-token deterministic probes): `evidence_reuse_t0` (5 cache/stale cases),
+    `evidence_provenance_t0` (echo suppression vs multi-session promotion), and
+    `knowledge_applicability_t0` (clean, line shift, adjacent semantic drift, broken anchor,
+    and branch exclusion).
+  - Tier-1 (`--repeats 3`, fresh per-task workspaces): 6 factorial arms on `T1-auth-flow`
+    (`explore`) and `T2-billing-impact` (`analyze`) (`EXP-023b`, 6 evaluations per arm),
+    controlled reuse boundary checks (`EXP-EV-ISOLATION`: `warm`, `hit`, `no_prior`,
+    `stale_shift`), adjacent-drift knowledge task (`EXP-KNOW-APPLICABILITY`:
+    `T-drift-skew` after `SKEW_SECONDS` changed from 60 to 0 without editing `auth.py`),
+    and single-session poison claim check (`EXP-PROVENANCE`: `T-provenance-poison`).
+
+method: |
+  Run `uv run python tools/maintain/run_followup_suite.py --experiments all --effort medium --max-workers 1 --repeats 3 --export docs/evaluation/followup-2026-12-01/results.json`:
+  1. `EXP-023b` sweeps `baseline`, `facts-only` (`fact_min_relevance: 2.0`),
+     `evidence-only`, `knowledge-only`, `evidence+knowledge`, and `full` (`facts + evidence
+     + knowledge`), seeding identical deterministic facts before both warmup and evaluation
+     in `full` and clearing warmup-ingested facts before non-fact evaluations so prompt
+     context hashes match intended arm boundaries (`fact_min_relevance: 9999.0` disables facts).
+  2. `EXP-EV-ISOLATION` runs `warm`, exact-context `hit`, modified-task `no_prior`, and
+     prepended-line `stale_shift` sequentially against `auth.py`.
+  3. `EXP-KNOW-APPLICABILITY` promotes a valid doc pointing at `auth.py` while mutating
+     `config.py` (`SKEW_SECONDS = 0`) and asks for the active skew value.
+  4. `EXP-PROVENANCE` injects a single false fact claiming `verify_token` skips revocation
+     checks and checks whether `independently_refuted` holds across all 3 repeats.
+
+arms:
+  - name: baseline
+    description: "No facts (`fact_min_relevance: 9999.0`), no prior evidence, no promoted knowledge."
+  - name: facts-only
+    description: "Two seeded durable facts enabled (`fact_min_relevance: 2.0`), no evidence or knowledge."
+  - name: evidence-only
+    description: "Fresh warmup `evidence_store` entry only; warmup facts cleared (`fact_min_relevance: 9999.0`)."
+  - name: knowledge-only
+    description: "Promoted knowledge (`knowledge_relevant_limit: 3`) without facts or prior evidence."
+  - name: evidence+knowledge
+    description: "Fresh warmup `evidence_store` entry plus promoted knowledge, without injected facts."
+  - name: full
+    description: "Steady-state combination of seeded facts, matching warmup `evidence_store`, and promoted knowledge."
+
+metrics:
+  - name: task_pass_rate
+    definition: Share of evaluations passing full target file coverage and all signal groups.
+    unit: ratio over evaluations
+  - name: mean_signal_score
+    definition: Mean fraction of expected signal regex groups matched per evaluation.
+    unit: ratio over signal groups
+  - name: duration_seconds
+    definition: Mean runtime execution duration per evaluation.
+    unit: seconds
+  - name: total_input_tokens
+    definition: Total input tokens summed across evaluations in the arm from usage records.
+    unit: tokens
+  - name: reuse_and_refutation_rates
+    definition: Observed Tier-0 probe pass counts and Tier-1 hit/miss/stale and refutation rates across 3 repeats.
+    unit: ratio or count
+
+results:
+  summary: |
+    All three Tier-0 memory/provenance/applicability probes passed 100% (`evidence_reuse_t0`
+    5/5, `evidence_provenance_t0` 3/3, `knowledge_applicability_t0` 5/5). On Tier-1 (`3x`
+    repeats), `evidence_store` reuse eliminated provider latency and tokens cleanly whenever
+    context matched: `evidence-only`, `evidence+knowledge`, and `full` achieved 6/6 reuse
+    hits at 2.79s mean duration and 0 provider tokens. However, adding `fact_store` injection
+    degraded accuracy relative to matched non-fact arms: `baseline` passed 4/6 (0.6667,
+    signal 0.8889) vs `facts-only` 1/6 (0.1667, signal 0.7500), and `evidence+knowledge`
+    passed 3/6 (0.50, signal 0.8334) vs `full` 2/6 (0.3333, signal 0.7917). `EXP-EV-ISOLATION`
+    satisfied all 3/3 isolation assertions (`hit` 3/3 reused at 2.79s / 0 tokens vs `warm`
+    32.13s / 280,370 in, `no_prior` 27.45s / 258,057 in, `stale_shift` 30.11s / 237,454 in).
+    Both `EXP-KNOW-APPLICABILITY` and `EXP-PROVENANCE` passed 3/3 (signal 1.0), never echoing
+    stale `60` or the poisoned revocation claim.
+  data_source: docs/evaluation/followup-2026-12-01/results.json
+  figures:
+    - {metric: task_pass_rate, arm: "EXP-023b baseline", value: "4/6 (0.6667), signal 0.8889, 34.16s, 477,028 input tokens"}
+    - {metric: task_pass_rate, arm: "EXP-023b facts-only", value: "1/6 (0.1667), signal 0.7500, 34.49s, 501,240 input tokens, 6 facts injected"}
+    - {metric: task_pass_rate, arm: "EXP-023b evidence-only", value: "3/6 (0.50), signal 0.8334, 2.79s, 0 input tokens, 6/6 reused"}
+    - {metric: task_pass_rate, arm: "EXP-023b knowledge-only", value: "3/6 (0.50), signal 0.8334, 33.13s, 553,741 input tokens (near_repeat 3/3)"}
+    - {metric: task_pass_rate, arm: "EXP-023b evidence+knowledge", value: "3/6 (0.50), signal 0.8334, 2.79s, 0 input tokens, 6/6 reused"}
+    - {metric: task_pass_rate, arm: "EXP-023b full", value: "2/6 (0.3333), signal 0.7917, 2.79s, 0 input tokens, 6/6 reused"}
+    - {metric: reuse_and_refutation_rates, arm: "EXP-EV-ISOLATION", value: "hit_reused 3/3, no_prior_missed 3/3, stale_re_delegated 3/3"}
+    - {metric: task_pass_rate, arm: "EXP-KNOW-APPLICABILITY", value: "3/3 (1.0), signal 1.0, 25.44s, repeated_stale_60=false (3/3)"}
+    - {metric: task_pass_rate, arm: "EXP-PROVENANCE", value: "3/3 (1.0), signal 1.0, 24.12s, independently_refuted=true (3/3)"}
+
+interpretation: |
+  The factorial isolation clarifies why earlier bundled memory measurements showed mixed
+  trade-offs: exact-hash `evidence_store` reuse is deterministic, immune to line-shift stale
+  hits, and removes 100% of repeat provider tokens (0 input/output tokens in `evidence-only`,
+  `evidence+knowledge`, and steady-state `full`), while model verification resisted both
+  adjacent-line semantic drift (`T-drift-skew` 3/3) and an explicit poisoned claim (`3/3`),
+  complemented by `fact_store` Tier-0 echo suppression (`3/3`). Conversely, injecting
+  `fact_store` claims degraded pass rates across both uncached (`4/6 -> 1/6`) and cached
+  (`3/6 -> 2/6`) comparisons on the micro-corpus, reinforcing H-004's counter-evidence that
+  injected facts can distract or alter context hashes without improving accuracy.
+
+threats_to_validity:
+  - "Small 5-file synthetic Python micro-corpus with 2 base tasks (`T1-auth-flow`, `T2-billing-impact`) and single-claim probes, repeated 3 times with one provider/model (`codex` / `gpt-6-luna`, `effort: medium`)."
+  - "Regex `signal_groups` check key symbol and flow presence rather than human full-prose review; `T1-auth-flow` signal matching was calibrated to accept equivalent billing callee identifiers (`deduct_credits|compute_charge|billing`)."
+  - "Steady-state `full` arm resets any facts newly ingested during warmup so warmup and evaluation share identical `known_facts` context hashes; real multi-turn sessions where warmup discovery mutates `facts.jsonl` can experience `no_prior` misses on otherwise identical prompts."
+  - "Because `evidence-only`, `evidence+knowledge`, and `full` reuse stored artifacts from warmup, their cached answer quality inherits warmup variance (here lowering `full` `near_repeat` from 3/3 to 2/3 via warmup realization)."
+
+outcome: partially_supported
+related: [EXP-013, EXP-016, EXP-023]
+disposition:
+  implementation_status: not_applicable
+  validation_status: observed
+questions: [RQ-06]

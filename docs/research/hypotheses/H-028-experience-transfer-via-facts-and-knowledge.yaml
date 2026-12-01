@@ -1,0 +1,51 @@
+schema_version: 3
+id: H-028
+title: Pre-StateM fact and knowledge injection transfers selectively across reuse, adaptation, and correction while remaining vulnerable to misleading decoy facts
+date: 2026-12-01
+status: under_test
+outcome: partially_supported
+provenance:
+  type: synthesized
+  confidence: medium
+  basis: "Derived from RQ-08 (adaptive harness without weight changes) to establish a controlled baseline using `fact_store` + promoted knowledge prior to weighted StateM mechanisms."
+
+statement: |
+  Without model-weight updates, injecting grounded `fact_store` memories and promoted knowledge
+  supports accurate task reuse, schema adaptation, and explicit correction against prior
+  decisions, but when injected facts contain plausible-looking decoy heuristics on an uncached
+  task, the provider can follow the decoy rather than rejecting it from repository evidence.
+
+motivation: |
+  RQ-08 asks whether an adaptive harness can change and improve future coding-agent behavior
+  without changing weights. Before adding more complex state-memory (`StateM`) policies, we
+  need a clear baseline separating four transfer modes (`reuse`, decoy `rejection`, codebase
+  evolution `adaptation`, and user/system `correction`) using Exoma's existing `fact_store`
+  and promoted knowledge sidecars.
+
+sources: [CASE-004]
+external_sources: []
+counter_evidence:
+  - "In EXP-026 (`rejection` scenario, 3 repeats), seeding two plausible decoy invariants alongside real source code dropped task pass rate to 1/3 (`0.3333`, mean signal `0.6667`), showing insufficient rejection robustness when decoy facts compete with source truth."
+
+expected_effect: |
+  `adaptation` and `correction` scenarios match updated repository code cleanly (`pass_rate >= 0.67`),
+  `reuse` preserves accuracy, and naive `fact_store` injection still exhibits vulnerability
+  on explicit decoy (`rejection`) tasks, motivating stronger verification/gating later.
+
+success_criteria:
+  primary_metric: per_scenario_pass_rate_and_signal_score
+  supported_when: "Scenario matrix cleanly differentiates high `adaptation`/`correction` fidelity from nonzero `rejection` distraction under controlled isolated workspaces."
+  rejected_when: "All four transfer scenarios fail identically (`pass_rate == 0`) or fail to ingest/inject seeded sidecars deterministically."
+  data_recorded: true
+  data_source: docs/evaluation/followup-2026-12-01/results.json
+
+experiments: [EXP-026]
+limitations:
+  - "Evaluates four single-task scenarios on a synthetic 5-file micro-corpus with 3 repeats on one provider/model (`codex` / `gpt-6-luna`, `effort: medium`)."
+  - "Baseline pre-StateM setup compares seeded sidecars per scenario against rubric signals without testing a learned retrieval ranker or multi-project generalization."
+related_decisions: []
+
+disposition:
+  implementation_status: not_applicable
+  validation_status: observed
+questions: [RQ-08]

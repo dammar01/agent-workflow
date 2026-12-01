@@ -12,7 +12,7 @@ what_exists: |
   runs today. Nothing varies the decomposition level on purpose: there is no arm with a
   different number of delegated executions for the same task, coordination cost K is not
   separated from agent computation, and quality is not measured against a target per task.
-records: []
+records: [H-029, EXP-027]
 notes: |
   The primary question of the research charter (docs/research/CHARTER.md, CQ1), adopted
   2026-10-05. The charter's cost vector is R = (N, T, L, H, K), each measured on its own; the

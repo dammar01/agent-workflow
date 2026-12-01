@@ -22,8 +22,8 @@ success_criteria:
   supported_when: Both interrupted reuse and exact diagnostic delivery meet the stated conditions.
   rejected_when: Either controlled counterexample violates the conjunction.
   data_recorded: true
-  data_source: docs/evaluation/verify-continuity-2026-11-26/results.json
-experiments: [EXP-022]
+  data_source: docs/evaluation/verify-continuity-2026-11-26/results.json and docs/evaluation/followup-2026-12-01/results.json
+experiments: [EXP-022, EXP-025]
 limitations:
   - Local deterministic runtime paths on Windows. Live provider decisions and incident rates are outside this observation.
 related_decisions: []

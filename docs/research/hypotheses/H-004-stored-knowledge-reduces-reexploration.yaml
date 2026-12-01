@@ -27,18 +27,19 @@ counter_evidence:
   - Injected facts may be read and not change the outcome, which no current field shows.
   - CASE-009 read zero reused commands in 999 exploration and reasoning commands across fourteen projects, with reuse on by default.
   - "In EXP-023 real-project runs, evidence reuse remained partial (`3/9` hits in `memory`, `1/9` in `full-knowledge`, `0/4` synthetic), and `PC` `full-knowledge` diagnosis tasks exhibited a citation-shortcut failure (`certified_citations_total: 0`, `mean_file_coverage: 0.0`)."
+  - "In EXP-024 factorial isolation (micro-corpus, `3x` repeats), `evidence_store` achieved `6/6` reuse hits (`2.79s`, `0` tokens), `EXP-KNOW-APPLICABILITY` (`3/3`), and `EXP-PROVENANCE` (`3/3`) rejected stale/poisoned claims, while `facts-only` regressed pass rate (`4/6` to `1/6`) and `full` fell below `evidence+knowledge` (`3/6` to `2/6`)."
 expected_effect: |
   Fewer provider calls, shorter delegated calls, lower input token consumption, or fewer
   repeated claims on later tasks in a repository the runtime has already seen.
 
 success_criteria:
-  primary_metric: "paired arm deltas in duration, input tokens, signal score, file coverage, and per-class reuse hits (`EXP-023`), alongside longitudinal `usage.jsonl` reuse rates"
+  primary_metric: "paired arm deltas in duration, input tokens, signal score, file coverage, and per-class reuse hits (`EXP-023`), alongside factorial arm isolation and drift/poison checks (`EXP-024`) and longitudinal `usage.jsonl` reuse rates"
   supported_when: "paired `memory`/`full-knowledge` arms reduce duration and input tokens vs cold `baseline` without degrading signal/file coverage under isolated per-task sessions, and live `evidence_store` / `fact_store` reuse hits occur reproducibly"
   rejected_when: "warmed knowledge arms show no latency/token reduction and no improvement in task signal, file coverage, or pass rate over cold `baseline`, or produce widespread ungrounded shortcuts"
   data_recorded: true
-  data_source: "docs/evaluation/exp023-knowledge-2026-11-30/results.json and docs/evaluation/exp023-knowledge-2026-11-30/synthetic-results.json (baseline telemetry in CASE-004)"
+  data_source: "docs/evaluation/exp023-knowledge-2026-11-30/results.json, docs/evaluation/exp023-knowledge-2026-11-30/synthetic-results.json, and docs/evaluation/followup-2026-12-01/results.json (baseline telemetry in CASE-004)"
 
-experiments: [EXP-023]
+experiments: [EXP-023, EXP-024]
 limitations:
   - Evidence reuse depends on identical request/context hashes and fresh anchors; warmup fact ingestion or knowledge context changes can produce `no_prior` misses even on identical prompts.
   - Provider input-token caching is controlled by the provider, not the runtime; it is recorded separately from runtime reuse (`evidence_ref.reused`).

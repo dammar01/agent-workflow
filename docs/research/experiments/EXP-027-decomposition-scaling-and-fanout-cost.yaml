@@ -1,0 +1,92 @@
+schema_version: 3
+id: EXP-027
+title: Fixed-task agent decomposition scaling across single-agent direct CLI (N=1), two-agent serial Exoma (N=2), and parallel sub-agent fan-out (N=2+K)
+date: 2026-12-01
+status: completed
+hypothesis: H-029
+version_under_test: Exoma v1.3.0 (pinned in pyproject.toml and uv.lock)
+
+objective: |
+  Remove task-difficulty confounding from RQ-16 and RQ-17 by fixing a single cross-module
+  tracing task (`T-scale-cross`) and measuring quality, latency, and input/output token cost
+  across `N=1` (direct Codex CLI), `N=2` (serial Exoma), and `N=2 + K` parallel fan-out.
+
+setup: |
+  Isolated micro-corpus harness in `tools/maintain/run_followup_suite.py` (`decomposition_scaling`,
+  `codex` / `gpt-6-luna`, `effort: medium`, `--max-workers 1`, `--repeats 3`). Each trial
+  creates three fresh isolated workspaces (`n1_direct`, `n2_serial`, `n2_k_fanout`) over the
+  5-file micro-corpus (`config.py`, `auth.py`, `billing.py`, `cache.py`, `routes.py`), with
+  a 2-community `graphify-out/graph.json` seeded on the Exoma arms.
+
+method: |
+  Run `uv run python tools/maintain/run_followup_suite.py --experiments all --effort medium --max-workers 1 --repeats 3 --export docs/evaluation/followup-2026-12-01/results.json`:
+  1. `N1_direct`: invoke `CodexAdapter` directly (`prompt_builder` skipped) with `T-scale-cross`
+     asking for request order, revocation rule, idempotency rule, and tenant cache key format
+     plus `file:line` citations across all 5 files; capture provider tokens via
+     `last_call_meta["provider_usage"]`.
+  2. `N2_serial`: invoke Exoma `analyze` with `policies.graph_leads_enabled: true`,
+     `subagent_fanout_enabled: false`, `fact_min_relevance: 9999.0`, `knowledge_relevant_limit: 0`.
+  3. `N2_K_fanout`: invoke Exoma `analyze` with `[FANOUT] ` prefix and
+     `policies.subagent_fanout_enabled: true` over the 2-community graph, recording
+     `meta.subagent_used`, `meta.fanout_mode`, and `k_spawned`.
+
+arms:
+  - name: N1_direct
+    description: "Single direct provider call without Exoma wrapper (`N=1`)."
+  - name: N2_serial
+    description: "Exoma serial two-actor workflow with graph leads and fan-out disabled (`N=2`)."
+  - name: N2_K_fanout
+    description: "Exoma two-actor workflow with `[FANOUT]` enabled and multi-community graph (`N=2+K`)."
+
+metrics:
+  - name: task_pass_rate
+    definition: Fraction of 3 fixed-task repeats passing 100% file coverage and all 4 signal groups.
+    unit: ratio over 3 repeats
+  - name: mean_signal_score
+    definition: Mean signal group completeness across 3 repeats per decomposition level.
+    unit: ratio over signal groups
+  - name: duration_seconds
+    definition: Mean execution duration per call in seconds across 3 repeats.
+    unit: seconds
+  - name: total_input_tokens
+    definition: "Total input tokens consumed across 3 repeats per arm (`usage_present_count: 3/3` in `N1_direct`)."
+    unit: tokens
+  - name: fanout_activation
+    definition: Count of trials activating parallel fan-out and mean sub-agents `k_spawned`.
+    unit: count and mean K
+
+results:
+  summary: |
+    Across 3 fixed-task repeats, task outcome followed an inverted-U curve peaking at `N=2`
+    serial Exoma (`N2_serial`). `N1_direct` passed 0/3 (mean signal 0.7500, file coverage 1.0,
+    mean 29.36s, 231,565 input tokens, 2,703 output tokens, 3/3 `usage_present`).
+    `N2_serial` passed 2/3 (0.6667, mean signal 0.9167, file coverage 0.9333, mean 36.86s,
+    244,437 input tokens, 3,883 output tokens) — gaining +0.1667 signal and +66.7pp pass rate
+    over `N1` for +7.50s latency and +5.56% input tokens. `N2_K_fanout` spawned `K=3` parallel
+    sub-agents in all 3/3 repeats (`fanout_mode: parallel`, `mean_k_spawned: 3`), yet passed
+    only 1/3 (0.3333, mean signal 0.8333, file coverage 1.0) while increasing mean duration to
+    49.00s (+32.9% vs `N=2`) and consuming 588,485 input tokens (+140.8% vs `N=2`, 2.41x).
+  data_source: docs/evaluation/followup-2026-12-01/results.json
+  figures:
+    - {metric: task_pass_rate, arm: N1_direct, value: "0/3 (0.0), mean signal 0.7500, file_cov 1.0, 29.36s, 231,565 input tokens (usage_present 3/3)"}
+    - {metric: task_pass_rate, arm: N2_serial, value: "2/3 (0.6667), mean signal 0.9167, file_cov 0.9333, 36.86s, 244,437 input tokens"}
+    - {metric: task_pass_rate, arm: N2_K_fanout, value: "1/3 (0.3333), mean signal 0.8333, file_cov 1.0, 49.00s, 588,485 input tokens, 3/3 parallel K=3"}
+
+interpretation: |
+  First controlled fixed-task evidence for RQ-16 and RQ-17 removing CASE-012's difficulty
+  confounding: moving from unguided single-agent (`N=1`) to Exoma's bounded two-actor flow
+  (`N=2`) yields positive marginal return (0/3 to 2/3 pass rate, 0.7500 to 0.9167 signal) at
+  minimal extra input tokens (+5.6%), whereas adding `K=3` fan-out over a 5-file scope
+  inverts marginal return — spending 2.41x input tokens and +12.14s per run while regressing
+  accuracy from 2/3 to 1/3.
+
+threats_to_validity:
+  - "Single 5-file cross-module trace task (`T-scale-cross`) with 3 repeats on one provider/model (`codex` / `gpt-6-luna`, `effort: medium`); optimal decomposition on larger repositories (`>50` files) or code-modification tasks may shift rightward."
+  - "Pre-calibration exploratory runs observed 1/3 `denied_by_permission` fan-out fallback before the final 3/3 parallel run, showing sensitivity to runtime permission prompts."
+
+outcome: partially_supported
+related: [CASE-011, CASE-012]
+disposition:
+  implementation_status: not_applicable
+  validation_status: observed
+questions: [RQ-16, RQ-17]

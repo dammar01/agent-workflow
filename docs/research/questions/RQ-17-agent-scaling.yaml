@@ -9,7 +9,7 @@ what_exists: |
   (reached main, needed a fix within 24 hours; CASE-012). In real use N is whatever the work
   needed, so it is confounded with task difficulty and type; no run fixes the task and varies
   N, which is what the question needs.
-records: []
+records: [H-029, EXP-027]
 notes: |
   The charter's CQ2 (docs/research/CHARTER.md), adopted 2026-10-05. The aim is a useful
   decomposition range per task type, not one optimal number of agents.

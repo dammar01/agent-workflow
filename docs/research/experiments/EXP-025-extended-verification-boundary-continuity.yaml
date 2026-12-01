@@ -1,0 +1,89 @@
+schema_version: 3
+id: EXP-025
+title: Extended deterministic continuity probes across post-diagnostic crash, multi-cycle recovery, corrupt artifacts, and stale checkpoints
+date: 2026-12-01
+status: completed
+hypothesis: H-027
+version_under_test: Exoma v1.3.0 (pinned in pyproject.toml and uv.lock)
+
+objective: |
+  Verify whether Exoma v1.3.0 maintains fail-closed verification reuse and diagnostic integrity
+  under boundary failure modes left untested in EXP-022: interruption between diagnostic write
+  and settlement, multi-cycle partial recovery after input changes, truncated/corrupt marker
+  and log records, and stale checkpoint inputs.
+
+setup: |
+  Windows, CPython 3.13.11, installed Exoma v1.3.0 in `.venv`. Deterministic 0-token local
+  fixture runner `tools/maintain/verify_continuity_probe.py --local-extended` invoked through
+  `tools/maintain/run_followup_suite.py` (`verification_continuity_t0` inside `EXP-022b`).
+
+method: |
+  Run `run_local_extended_probes()` across four isolated Git verification fixtures:
+  1. `post_diagnostic_pre_settlement`: terminate child verification worker right after `B`
+     emits its diagnostic log and writes a pending marker (`interruption_exit: 74`), before
+     batch settlement; verify `B` pass reuse is withheld, unaffected commands reuse, and a
+     subsequent passing retry restores clean reuse (`rec_error: null`).
+  2. `multi_cycle_recovery`: step across 3 verify cycles (`c1` B fails while unrelated A
+     reuses -> `c2` registered input mutates on A, invalidating A -> `c3` clean pass restores
+     2/2 reusable commands).
+  3. `corrupt_marker_and_log_fail_closed`: inject torn pending marker JSON, corrupt record
+     payload, and unparseable diagnostic log JSON; check runtime refuses reuse (`withheld_all`)
+     and keeps verdict at `needs_fix`.
+  4. `job_checkpoint_stale_inputs`: mutate tracked inputs after writing a job checkpoint and
+     verify obligation status reverts to `open`.
+
+arms:
+  - name: post_diagnostic_pre_settlement
+    description: "Process loss between diagnostic write and settlement (`exit 74`)."
+  - name: multi_cycle_recovery
+    description: "Three-cycle progression across failure, input invalidation, and clean recovery."
+  - name: corrupt_marker_and_log_fail_closed
+    description: "Truncated/corrupt marker, record, and log JSON handling."
+  - name: job_checkpoint_stale_inputs
+    description: "Input drift invalidating prior verify checkpoint obligation."
+
+metrics:
+  - name: scenario_pass_count
+    definition: Count of deterministic boundary scenarios passing all fail-closed and recovery assertions.
+    unit: scenarios out of four
+  - name: post_crash_reuse_withheld
+    definition: Whether prior passing fingerprint for `B` is withheld immediately after interruption and corrupt artifacts.
+    unit: boolean checks
+
+results:
+  summary: |
+    All four deterministic boundary scenarios (`4/4`) passed on Exoma v1.3.0 / Windows /
+    CPython 3.13.11. `post_diagnostic_pre_settlement` left 1 diagnostic log and 1 pending
+    marker (`exit 74`), withheld `B` reuse across crash and retry (`retry_status: failed`,
+    `retry_launches: 1`), kept unrelated command reuse intact, and recovered after a clean run
+    (`rec_error: null`). `multi_cycle_recovery` invalidated `A` upon registered input change
+    in cycle 2 while keeping `B` failing until cycle 3 restored `c3_reused_count: 2`.
+    `corrupt_marker_and_log_fail_closed` withheld all reuse on torn markers and corrupt
+    records, detected log parse failure (`verdict_needs_fix: true`), and remained fail-closed
+    on retry. `job_checkpoint_stale_inputs` flagged `inputs_changed: true` and reopened the
+    obligation (`obligation_status: open`).
+  data_source: docs/evaluation/followup-2026-12-01/results.json
+  figures:
+    - {metric: scenario_pass_count, value: "4/4"}
+    - {metric: post_crash_reuse_withheld, arm: post_diagnostic_pre_settlement, value: "b_withheld_after_crash=true, retry_launches=1, recovered_reusable=true"}
+    - {metric: post_crash_reuse_withheld, arm: multi_cycle_recovery, value: "c2_unrelated_reused_after_reg_input_change=false, c3_reused_count=2"}
+    - {metric: post_crash_reuse_withheld, arm: corrupt_marker_and_log_fail_closed, value: "torn_marker_withheld_all=true, corrupt_record_withheld_all=true, verdict_needs_fix=true"}
+    - {metric: post_crash_reuse_withheld, arm: job_checkpoint_stale_inputs, value: "inputs_changed=true, obligation_status=open"}
+
+interpretation: |
+  Extends EXP-022's findings onto Exoma v1.3.0: the current runtime resolves the post-diagnostic
+  pre-settlement gap and corrupt-state edge cases deterministically in local subprocess probes,
+  enforcing fail-closed withholding whenever markers, logs, or checkpoints are incomplete or
+  stale while allowing unaffected commands to reuse cleanly once valid state resumes. Live
+  host-transport crash testing remains a separate follow-up.
+
+threats_to_validity:
+  - Controlled local fixture subprocesses on Windows (`CPython 3.13.11`) without a live IDE host crash or remote CI run.
+  - Tests inject synthetic corruption and mid-write termination directly rather than sampling organic OS power-loss rates.
+
+outcome: supported
+related: [EXP-022]
+disposition:
+  implementation_status: not_applicable
+  validation_status: observed
+questions: [RQ-07a]

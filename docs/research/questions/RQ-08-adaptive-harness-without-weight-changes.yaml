@@ -7,7 +7,7 @@ what_exists: |
   Exoma stores selected browser-verification observations by origin and can retrieve
   them for a later verification. Their effect on agent decisions and outcomes remains
   unevaluated. General-purpose strategy learning remains open.
-records: []
+records: [H-028, EXP-026]
 notes: |
   Converted from the questions.md table on 2026-09-29 (DEC-017); the question was first
   recorded before agent-workflow 3.7.3.

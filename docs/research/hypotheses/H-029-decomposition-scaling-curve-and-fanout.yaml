@@ -1,0 +1,51 @@
+schema_version: 3
+id: H-029
+title: Two-agent serial decomposition improves cross-module signal over single-agent CLI while K-subagent fan-out degrades net efficiency on bounded repositories
+date: 2026-12-01
+status: under_test
+outcome: partially_supported
+provenance:
+  type: synthesized
+  confidence: medium
+  basis: "Derived from RQ-16 and RQ-17 (and draft H-016 diminishing returns): fixed-task N=1 vs N=2 vs N=2+K scaling comparison controlling task prompt, workspace, and model."
+
+statement: |
+  Holding task and repository fixed, splitting exploration/evidence gathering from reasoning (`N=2`
+  serial Exoma) improves cross-module accuracy and signal completeness over single-shot CLI
+  (`N=1`), whereas spawning parallel read-only sub-agents inside the reasoning step (`N=2 + K`
+  fan-out) on a small multi-module task increases token cost and latency sharply without
+  improving accuracy.
+
+motivation: |
+  RQ-16 and RQ-17 ask how quality, tokens, and latency scale as delegated agent count `N`
+  increases when task difficulty is held constant (removing the task-difficulty confounding in
+  CASE-012 observational data). Comparing `N=1` direct CLI, `N=2` serial Exoma, and `N=2+K=3`
+  fan-out on the identical task tests where marginal return peaks and turns negative.
+
+sources: [CASE-011, CASE-012]
+external_sources: []
+counter_evidence:
+  - "Evaluated on one 5-file synthetic cross-module task (`n=3` repeats); optimal fan-out threshold on large multi-community codebases (>50 files) remains untested and could shift upward."
+
+expected_effect: |
+  `N=2` matches or beats `N=1` on signal/pass rate with modest latency/token overhead, while
+  `N=2+K` exhibits higher input tokens and duration with flat or lower accuracy (diminishing /
+  negative marginal return on bounded tasks).
+
+success_criteria:
+  primary_metric: pass_rate_signal_duration_and_input_tokens_by_N
+  supported_when: "Controlled fixed-task repeats show `N=2` outperforming `N=1` in signal/pass rate and outperforming `N=2+K` in both pass rate and token/latency cost."
+  rejected_when: "`N=1` dominates `N=2` on both quality and cost, or `N=2+K` raises accuracy proportionally enough to justify fan-out cost on the tested task."
+  data_recorded: true
+  data_source: docs/evaluation/followup-2026-12-01/results.json
+
+experiments: [EXP-027]
+limitations:
+  - "Controlled experiment tests a single 5-file cross-module trace task (`T-scale-cross`) at 3 repeats with `codex` / `gpt-6-luna` (`effort: medium`); larger repositories or edit-heavy multi-file plans may favor higher `K`."
+  - "Early pre-fix exploratory runs also observed one `denied_by_permission` fan-out fallback on repeat, highlighting operational sensitivity not exercised in the 3/3 parallel final run."
+related_decisions: []
+
+disposition:
+  implementation_status: not_applicable
+  validation_status: observed
+questions: [RQ-16, RQ-17]

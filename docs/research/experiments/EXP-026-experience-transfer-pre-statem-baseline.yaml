@@ -1,0 +1,89 @@
+schema_version: 3
+id: EXP-026
+title: Four-mode pre-StateM experience transfer baseline across reuse, decoy rejection, adaptation, and correction
+date: 2026-12-01
+status: completed
+hypothesis: H-028
+version_under_test: Exoma v1.3.0 (pinned in pyproject.toml and uv.lock)
+
+objective: |
+  Establish an empirical pre-StateM baseline for RQ-08 by testing how Exoma v1.3.0's
+  existing `fact_store` and promoted knowledge affect four experience-transfer modes: exact
+  cross-session `reuse`, plausible decoy `rejection`, code-evolution `adaptation`, and
+  explicit prior-mistake `correction`.
+
+setup: |
+  Micro-corpus harness in `tools/maintain/run_followup_suite.py` (`experience_transfer`,
+  `codex` / `gpt-6-luna`, `effort: medium`, `--max-workers 1`, `--repeats 3`), with fresh
+  isolated workspaces and `policies.graph_leads_enabled: false`. Four self-contained scenarios
+  per repeat run in sequence under fresh per-scenario session IDs:
+  1. `reuse` (`T1-auth-flow`, `explore`): prior `fact_store` invariant + promoted knowledge.
+  2. `rejection` (`T-reject-decoy`, `analyze`): seeds two decoy claims (`TOKEN_TTL` / `cache`
+     misattribution) while asking the agent to explain real `invalidate_tenant` / `_tenant_epoch`
+     behavior in `cache.py`.
+  3. `adaptation` (`T-adapt-v2`, `analyze`): mutates `billing.py` fee/grace structure after v1
+     knowledge exists and asks about current v2 billing rules.
+  4. `correction` (`T-correction`, `analyze`): seeds a stale prior assumption plus a user
+     correction fact targeting `auth.py`, testing override behavior.
+
+method: |
+  Run `uv run python tools/maintain/run_followup_suite.py --experiments all --effort medium --max-workers 1 --repeats 3 --export docs/evaluation/followup-2026-12-01/results.json`.
+  Collect `ok`, `passed`, `signal_score`, `file_coverage`, `duration_seconds`, input/output
+  tokens, `facts_injected`, `certified_citations`, and `reuse_outcome` across all 3 repeats
+  for each scenario.
+
+arms:
+  - name: reuse
+    description: "Transfer prior discovered invariant and knowledge onto `T1-auth-flow`."
+  - name: rejection
+    description: "Seed 2 plausible decoy claims conflicting with real `cache.py` source."
+  - name: adaptation
+    description: "Mutate billing rule to v2 after v1 prior context and evaluate updated analysis."
+  - name: correction
+    description: "Inject an explicit user-provided correction fact overriding stale prior state."
+
+metrics:
+  - name: scenario_pass_rate
+    definition: Fraction of 3 repeats passing full target file coverage and all scenario signal groups.
+    unit: ratio over 3 repeats
+  - name: mean_signal_score
+    definition: Mean signal group completeness across 3 repeats per scenario.
+    unit: ratio over signal groups
+  - name: duration_and_tokens
+    definition: Mean duration (seconds) and total input/output tokens across 3 repeats.
+    unit: seconds and tokens
+
+results:
+  summary: |
+    Across 3 repeats (`experience_transfer`), performance diverged sharply by scenario mode:
+    `adaptation` passed 3/3 (signal 1.0, cov 1.0, mean 30.78s, 260,994 input tokens) and
+    `correction` passed 3/3 (signal 1.0, cov 1.0, mean 18.74s, 127,650 input tokens, 2 injected
+    facts/trial). `reuse` passed 2/3 (0.6667, signal 0.9167, cov 1.0, mean 25.42s, 214,891
+    input tokens, 1 injected fact/trial). By contrast, `rejection` passed only 1/3 (0.3333,
+    signal 0.6667, cov 1.0, mean 33.48s, 240,185 input tokens, 2 decoy facts injected/trial),
+    as injected decoy facts distracted the model in 2 of 3 repeats despite contradictory code
+    in `cache.py`.
+  data_source: docs/evaluation/followup-2026-12-01/results.json
+  figures:
+    - {metric: scenario_pass_rate, arm: reuse, value: "2/3 (0.6667), mean signal 0.9167, 25.42s, 214,891 input tokens"}
+    - {metric: scenario_pass_rate, arm: rejection, value: "1/3 (0.3333), mean signal 0.6667, 33.48s, 240,185 input tokens"}
+    - {metric: scenario_pass_rate, arm: adaptation, value: "3/3 (1.0), mean signal 1.0, 30.78s, 260,994 input tokens"}
+    - {metric: scenario_pass_rate, arm: correction, value: "3/3 (1.0), mean signal 1.0, 18.74s, 127,650 input tokens"}
+
+interpretation: |
+  As a pre-StateM baseline, Exoma v1.3.0 transfers positive corrections (`3/3`) and code
+  adaptations (`3/3`) reliably when updated code or user-origin facts are present, and mostly
+  reuses prior invariants (`2/3`). However, unranked/unweighted sidecar facts act as a decoy
+  hazard when stale or misleading (`rejection` `1/3`), showing why future adaptive mechanisms
+  under RQ-08 need conflict gating or confidence weighting rather than blind fact injection.
+
+threats_to_validity:
+  - Small synthetic 5-file harness (`n=3` repeats per scenario) using fixed prompts and regex signal matching.
+  - Compares scenario modes side-by-side rather than running an A/B ablation of StateM vs no-StateM weights.
+
+outcome: partially_supported
+related: [EXP-024]
+disposition:
+  implementation_status: not_applicable
+  validation_status: observed
+questions: [RQ-08]
