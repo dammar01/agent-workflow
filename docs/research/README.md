@@ -30,7 +30,7 @@ Exoma `1.3.0` runtime (`57933e9`) recorded in `pyproject.toml` and `uv.lock` (se
 ([headless ticket replays](../evaluation/headless-ticket-replays-2026-11-26/README.md)), and
 [CASE-036](real-cases/CASE-036-real-use-exoma.yaml) ([real-use benchmark](../evaluation/real-use-benchmark.md)). Historical
 staging receipts below are retained as bounded snapshots: Exoma `1.2.3` at `1c9d086`
-([downstream staging bundle](../evaluation/staging-1c9d086.zip)), `1.0.2` at `b39cc7a`
+(2026-11-25 snapshot; zip archive removed, preserved in git history), `1.0.2` at `b39cc7a`
 ([13 November staging receipt](../evaluation/exoma-staging-2026-11-13/README.md)),
 `38fb1df` ([12 November staging receipt](../evaluation/exoma-staging-2026-11-12/README.md)),
 [DEC-086](decisions/DEC-086-exoma-a965cf20-has-identity-specific-staging-evidence.yaml),

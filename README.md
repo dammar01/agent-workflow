@@ -155,7 +155,7 @@ passed on Windows (`2026-12-02`), while other providers (`opencode`, `agy`, `cla
 under `--full` here and interactive host approval/deployment remain separate ([RELEASE.md](RELEASE.md#what-pins-the-runtime)).
 
 Previous staging pins: `57933e9` (Exoma `1.3.0`: 9 default suites and `EXP-023`–`EXP-027`
-without live `e2e.py --full`), `1c9d086` (Exoma `1.2.3`, [downstream staging bundle](docs/evaluation/staging-1c9d086.zip)):
+without live `e2e.py --full`), `1c9d086` (Exoma `1.2.3`, historical 2026-11-25 staging snapshot, bundle removed from working tree and preserved in git history):
 all 26 Exoma CI jobs, 7 downstream suites at that snapshot, 137 research records, 11/11 Codex `gpt-6.1-sol`
 E2E checks, 6 Windows updater handoffs, and Chromium smoke passed on 2026-11-25, while
 interactive host approval and deployment remained outside CLI E2E coverage.

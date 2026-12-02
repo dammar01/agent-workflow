@@ -27,7 +27,7 @@ evaluate this pin; live full delegated staging (`tools/e2e/e2e.py --full`) has n
 
 Previous staging and evaluation snapshots remain bounded to their exact pins:
 
-- `1c9d086` (`1.2.3`): [2026-11-25 staging bundle](evaluation/staging-1c9d086.zip), [real-use cohort CASE-036](evaluation/real-use-benchmark.md), [verify continuity](evaluation/verify-continuity-2026-11-26/README.md), and [headless ticket replays](evaluation/headless-ticket-replays-2026-11-26/README.md).
+- `1c9d086` (`1.2.3`): 2026-11-25 staging snapshot (archive removed from working tree; preserved in git history), [real-use cohort CASE-036](evaluation/real-use-benchmark.md), [verify continuity](evaluation/verify-continuity-2026-11-26/README.md), and [headless ticket replays](evaluation/headless-ticket-replays-2026-11-26/README.md).
 - `b39cc7a` (`1.0.2`): Windows Codex CLI retry passed all 11 checks after an initial timeout; presence on `main` unverified in that receipt ([13 November staging receipt](evaluation/exoma-staging-2026-11-13/README.md)).
 - `38fb1df` (`1.0.2`): installed-host READY results and live Codex preflight/review observations, with full formal approval/execution lifecycle unverified ([12 November staging receipt](evaluation/exoma-staging-2026-11-12/README.md)).
 - `a965cf20`: [Exoma regression handoff](evaluation/exoma-handoff-2026-11-10/README.md) separating portable 16-test results and native suite outcomes from provider E2E and deployed hooks.

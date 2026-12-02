@@ -16,7 +16,7 @@ Current candidate: `9cb641a6bf10bc8668af60bbddfcdb335e6dc8c6` (Exoma `1.3.1` can
 All nine default suites (`tests/run.py --keep-going`, unsandboxed on Windows), research checks (`156` records), and live full Codex E2E staging (`gpt-6-luna`, `11/11` checks in [2026-12-02 staging receipt](docs/evaluation/exoma-staging-2026-12-02/README.md)) passed on `9cb641a`; other providers (`opencode`, `agy`, `claude`) were not run live under `--full` here, and interactive host approval/deployment remain separate.
 
 Previous candidates: `57933e9af3ad6d8d6d71f8b27aefcf23b177bfb3` (Exoma `1.3.0` `main`; local default suites and `EXP-023`–`EXP-027` ran on this pin without live `e2e.py --full`), `1c9d08609fc474dc1ee41f915f2d58a8057cfc90` (Exoma `1.2.3`;
-the [2026-11-25 staging bundle](docs/evaluation/staging-1c9d086.zip) records all 26
+its 2026-11-25 staging snapshot — archive removed from working tree and preserved in git history — recorded all 26
 Exoma CI jobs, seven downstream suites, 137 research records, 11/11 live Codex E2E
 (`gpt-6.1-sol`), six Windows updater handoffs, and Chromium smoke passing, while
 interactive host approval and deployment remained outside CLI E2E coverage),
