@@ -1,5 +1,6 @@
 """Real delegated calls. Opt-in: spends provider quota."""
 
+import json
 from pathlib import Path
 import tempfile
 
@@ -94,13 +95,29 @@ def delegated_checks(
                 report.stage(name, FAIL, exit_code=code, error_type="invalid_or_failed_payload")
                 continue
             content = payload.get("content")
+            reused = payload.get("evidence_ref")
+            if content is None and isinstance(payload.get("output_path"), str) and payload["output_path"]:
+                # Exoma 1.3.x prints a path-only pointer and keeps full content + evidence_ref in result.json.
+                try:
+                    stored = json.loads(Path(payload["output_path"]).read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    report.stage(name, FAIL, exit_code=code, error_type="result_unreadable")
+                    continue
+                if not isinstance(stored, dict):
+                    report.stage(name, FAIL, exit_code=code, error_type="result_unreadable")
+                    continue
+                if stored.get("ok") is not True:
+                    report.stage(name, FAIL, exit_code=code, error_type="invalid_or_failed_payload")
+                    continue
+                content = stored.get("content")
+                if reused is None:
+                    reused = stored.get("evidence_ref")
             if not isinstance(content, str):
                 report.stage(name, FAIL, exit_code=code, error_type="content_not_text")
                 continue
             content = content.lower()
             checks = []
             if contract == "evidence":
-                reused = payload.get("evidence_ref")
                 checks.append(report.check(
                     name + " is not reused evidence",
                     not (isinstance(reused, dict) and reused.get("reused") is True),

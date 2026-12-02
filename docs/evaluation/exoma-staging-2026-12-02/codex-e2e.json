@@ -1,0 +1,150 @@
+{
+  "schema_version": 1,
+  "timestamp": "2026-12-02T03:03:37.106379+00:00",
+  "verdict": "pass",
+  "mode": "full",
+  "requests": [
+    {
+      "provider": "codex",
+      "model": "gpt-6-luna"
+    }
+  ],
+  "identity": {
+    "interpreter": "<project>/.venv/Scripts/python.exe",
+    "verified": true,
+    "expected_pin": "9cb641a6bf10bc8668af60bbddfcdb335e6dc8c6",
+    "locked_pin": "9cb641a6bf10bc8668af60bbddfcdb335e6dc8c6",
+    "installed_pin": "9cb641a6bf10bc8668af60bbddfcdb335e6dc8c6",
+    "installed_version": "1.3.1",
+    "package_path": "<project>/.venv/Lib/site-packages/exoma/__init__.py",
+    "distribution_path": "<project>/.venv/Lib/site-packages/exoma"
+  },
+  "limits_seconds": {
+    "setup": 120.0,
+    "delegated": 300.0
+  },
+  "required_stages": [
+    "dependency identity",
+    "codex: git-init",
+    "codex: init",
+    "codex: provider",
+    "codex: explore",
+    "codex: sweep"
+  ],
+  "stages": {
+    "dependency identity": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": null,
+      "timed_out": false,
+      "error_type": ""
+    },
+    "codex: git-init": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "error_type": ""
+    },
+    "codex: init": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "error_type": ""
+    },
+    "codex: provider": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "error_type": ""
+    },
+    "codex: explore": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "error_type": ""
+    },
+    "codex: sweep": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "error_type": ""
+    }
+  },
+  "checks": [
+    {
+      "name": "dependency identity",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "codex: git-init",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "codex: init",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "codex: provider",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "codex: explore is not reused evidence",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "codex: explore carries evidence markers",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "codex: explore has required field 'entry_points'",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "codex: explore has required field 'uncertainties'",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "codex: explore",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "codex: sweep reports changed files",
+      "status": "PASS",
+      "detail": "local report; does not establish provider execution"
+    },
+    {
+      "name": "codex: sweep",
+      "status": "PASS",
+      "detail": ""
+    }
+  ],
+  "coverage": {
+    "delegated_commands": [
+      "explore"
+    ],
+    "local_commands": [
+      "sweep"
+    ],
+    "plan_approval_execute_verify": "not_run",
+    "deployed_hooks": "not_verified",
+    "scientific_validation": "not_assessed",
+    "command_lists": "Accepted stages only; failed or timed-out attempts remain in stages.",
+    "identity_limit": "Git pin and installed metadata, not byte-for-byte package or hook verification.",
+    "cleanup_limit": "Owned process tree only; detached runtime jobs are not independently verified."
+  },
+  "sanitization": "Absolute interpreter/package/distribution paths replaced with <project>; outcomes unchanged."
+}

@@ -215,6 +215,21 @@ class StagingTests(unittest.TestCase):
                 payload["content"] = []
             if scenario == "missing_fields":
                 payload["content"] = "[evidence]"
+            if command == "explore" and scenario in ("path_only", "path_only_reused", "missing_result", "bad_result_json", "non_dict_result", "stored_failed", "missing_ok"):
+                result_path = Path(kwargs["cwd"]) / "result.json"
+                if scenario == "path_only":
+                    result_path.write_text(json.dumps(payload), encoding="utf-8")
+                elif scenario == "path_only_reused":
+                    result_path.write_text(json.dumps(dict(payload, evidence_ref={"reused": True})), encoding="utf-8")
+                elif scenario == "stored_failed":
+                    result_path.write_text(json.dumps(dict(payload, ok=False)), encoding="utf-8")
+                elif scenario == "missing_ok":
+                    result_path.write_text(json.dumps({k: v for k, v in payload.items() if k != "ok"}), encoding="utf-8")
+                elif scenario == "non_dict_result":
+                    result_path.write_text("[]", encoding="utf-8")
+                elif scenario == "bad_result_json":
+                    result_path.write_text("{not-json", encoding="utf-8")
+                payload = {"ok": True, "output_path": str(result_path)}
             output = "[]" if scenario == "bad_json" else json.dumps(payload)
             code = None if scenario == "timeout" else (7 if scenario == "nonzero" else 0)
             return code, output, ""
@@ -227,14 +242,20 @@ class StagingTests(unittest.TestCase):
         return report, launched
 
     def test_delegation_requires_successful_process_and_contract(self):
-        report, launched = self.exercise_delegation()
-        self.assertEqual(report.failed, 0)
-        self.assertEqual(launched, ["explore", "sweep"])
-        for scenario in ("git_failure", "init_failure", "missing_runner", "provider_failure", "missing_bash", "bad_json", "nonzero", "failed_payload", "non_text", "missing_fields", "reused", "timeout"):
+        for ok_scenario in ("success", "path_only"):
+            with self.subTest(scenario=ok_scenario):
+                report, launched = self.exercise_delegation(ok_scenario)
+                self.assertEqual(report.failed, 0)
+                self.assertEqual(launched, ["explore", "sweep"])
+        for scenario in ("git_failure", "init_failure", "missing_runner", "provider_failure", "missing_bash", "bad_json", "nonzero", "failed_payload", "non_text", "missing_fields", "reused", "path_only_reused", "missing_result", "bad_result_json", "non_dict_result", "stored_failed", "missing_ok", "timeout"):
             with self.subTest(scenario=scenario):
                 report, _ = self.exercise_delegation(scenario)
                 self.assertGreater(report.failed, 0)
                 self.assertTrue(any(row["status"] != self.support.PASS for row in report.stages.values()))
+                if scenario in ("missing_result", "bad_result_json", "non_dict_result"):
+                    self.assertEqual(report.stages["codex: explore"]["error_type"], "result_unreadable")
+                if scenario in ("stored_failed", "missing_ok"):
+                    self.assertEqual(report.stages["codex: explore"]["error_type"], "invalid_or_failed_payload")
                 if scenario == "nonzero":
                     self.assertEqual(report.stages["codex: explore"]["exit_code"], 7)
                 if scenario == "timeout":
