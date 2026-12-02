@@ -22,10 +22,15 @@ from scientific disposition: existing outcomes, validation and maintainer decisi
 in the records. A structural check does not establish scientific completion.
 
 Recent experiments (`EXP-023`..`EXP-027`, `H-004`, `H-027`..`H-029`) evaluate the pinned
-Exoma `1.3.0` runtime recorded in `pyproject.toml` and `uv.lock` (see
-[follow-up evaluation results](../evaluation/followup-2026-12-01/results.json) and
-[EXP-023 results](../evaluation/exp023-knowledge-2026-11-30/results.json)). Historical
-staging receipts below are retained as bounded snapshots: Exoma `1.0.2` at `b39cc7a`
+Exoma `1.3.0` runtime (`57933e9`) recorded in `pyproject.toml` and `uv.lock` (see
+[follow-up evaluation summary](../evaluation/followup-2026-12-01/README.md) and
+[EXP-023 summary](../evaluation/exp023-knowledge-2026-11-30/README.md)). Prior `1.2.3`
+(`1c9d086`) and adjacent November studies are tracked in [EXP-022](experiments/EXP-022-first-failure-at-verification-boundaries.yaml)
+([verify continuity](../evaluation/verify-continuity-2026-11-26/README.md)), [CASE-035](real-cases/CASE-035-ticket-publication-and-held-out-replay-results.yaml)
+([headless ticket replays](../evaluation/headless-ticket-replays-2026-11-26/README.md)), and
+[CASE-036](real-cases/CASE-036-real-use-exoma.yaml) ([real-use benchmark](../evaluation/real-use-benchmark.md)). Historical
+staging receipts below are retained as bounded snapshots: Exoma `1.2.3` at `1c9d086`
+([downstream staging bundle](../evaluation/staging-1c9d086.zip)), `1.0.2` at `b39cc7a`
 ([13 November staging receipt](../evaluation/exoma-staging-2026-11-13/README.md)),
 `38fb1df` ([12 November staging receipt](../evaluation/exoma-staging-2026-11-12/README.md)),
 [DEC-086](decisions/DEC-086-exoma-a965cf20-has-identity-specific-staging-evidence.yaml),
@@ -98,7 +103,8 @@ engineering exploration of harness architecture, not a proven research result.
 
 Open questions: [questions.md](questions.md). Period summaries: [logs/](logs/).
 For the maintainer's November direction on reusing task experience in Exoma, see the
-[2026-11-22 research log](logs/2026-11-22.md).
+[2026-11-22 research log](logs/2026-11-22.md); for the `1.2.3` → `1.3.0` cohort and
+controlled-evaluation wave, see the [2026-12-02 research log](logs/2026-12-02.md).
 
 ## Research model
 
@@ -354,6 +360,7 @@ awaiting review, are kept in `docs/research-drafts/` (same subfolders). That dir
 git-ignored and exists only on the maintainer's machine; tracked records mention draft IDs as plain text, never as
 links. A draft moves back here only when it has been carried out and has a recorded result.
 Drafts held locally as of 2026-11-10 (subsequently promoted/added to tracked corpus:
+`H-027` + `EXP-022` + `CASE-035` on 2026-11-26, `CASE-036` on 2026-11-28,
 `H-004` + `EXP-023` on 2026-11-30, and `H-028..H-029` + `EXP-024..EXP-027` on 2026-12-01),
 all YAML:
 H-005, H-008..H-013, H-015..H-018,
@@ -415,6 +422,8 @@ investigated first when uncertain. Both routes can produce later research questi
 ## Relationship to other documentation
 
 - `docs/research/` is a human-readable research record. It is **not** read by the runtime.
+- `docs/research/logs/` holds dated period summaries ([2026-09-26](logs/2026-09-26.md), [2026-10-05](logs/2026-10-05.md), [2026-10-25](logs/2026-10-25.md), [2026-11-22](logs/2026-11-22.md), [2026-12-02](logs/2026-12-02.md)).
+- [docs/plans/verify-e2e-playwright-revised.md](../plans/verify-e2e-playwright-revised.md) preserves the frozen 2026-09-14 `verify_mode=e2e` design snapshot behind `DEC-001` and `DEC-004`–`DEC-010`.
 - `docs/project-knowledge/` is where `promote-write` stores verified operational knowledge,
   and the runtime injects it into exploration and reasoning prompts. Research records never go there
   directly; see "Knowledge promotion" in [CONTRACT.md](CONTRACT.md).

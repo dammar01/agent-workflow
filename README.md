@@ -90,6 +90,12 @@ Edit/Write/MultiEdit diffs across `246` coding tasks):
 | **L** | 111 | 93 (`83.8%` / `78.7%`) | 40 (`36.0%`) | `2,454` (`2,100`) | `+170,973 / -16,714` (`187,687`) | `20` / `1,238` | `19` / `83.8 s` |
 | **All** | **246** | **149 (`60.6%` / `76.4%`)** | **86 (`35.0%`)** | **`3,273` (`2,495`)** | **`+196,013 / -22,327` (`218,340`)** | **`11` / `489.5`** | **`14` / `71.0 s`** |
 
+- **Controlled Exoma `1.3.0` & continuity evaluations ([evaluation](docs/evaluation/README.md)):**
+  - [EXP-022](docs/research/experiments/EXP-022-first-failure-at-verification-boundaries.yaml) / [H-027](docs/research/hypotheses/H-027-first-failure-survives-verification-boundaries.yaml) ([verify-continuity](docs/evaluation/verify-continuity-2026-11-26/README.md)) and [EXP-025](docs/research/experiments/EXP-025-extended-verification-boundary-continuity.yaml): isolated deterministic continuity probes (`4/4` on `1.3.0`) after baseline `1.2.3` gaps (`0/2`).
+  - [EXP-023](docs/research/experiments/EXP-023-fact-evidence-knowledge-task-outcomes.yaml) / [EXP-024](docs/research/experiments/EXP-024-isolated-knowledge-provenance-and-reuse.yaml) / [H-004](docs/research/hypotheses/H-004-stored-knowledge-reduces-reexploration.yaml) ([EXP-023](docs/evaluation/exp023-knowledge-2026-11-30/README.md), [follow-up suite](docs/evaluation/followup-2026-12-01/README.md)): isolated per-task sessions lowered latency/tokens while `facts-only` regressed micro-corpus pass rate (`4/6` to `1/6`).
+  - [EXP-026](docs/research/experiments/EXP-026-experience-transfer-pre-statem-baseline.yaml) / [H-028](docs/research/hypotheses/H-028-experience-transfer-via-facts-and-knowledge.yaml) & [EXP-027](docs/research/experiments/EXP-027-decomposition-scaling-and-fanout-cost.yaml) / [H-029](docs/research/hypotheses/H-029-decomposition-scaling-curve-and-fanout.yaml) ([follow-up suite](docs/evaluation/followup-2026-12-01/README.md)): pre-StateM experience transfer (`adaptation`/`correction` `3/3`, decoy `rejection` `1/3`) and fixed-task scaling peaking at `N=2` serial (`2/3`) vs `N=1` (`0/3`) and `N=2+K=3` (`1/3`, `2.41x` input tokens).
+  - [CASE-035](docs/research/real-cases/CASE-035-ticket-publication-and-held-out-replay-results.yaml) ([headless ticket replays](docs/evaluation/headless-ticket-replays-2026-11-26/README.md)): two held-out ticket replay outcomes and write-control probes.
+
 - **Historical `agent-workflow` 3.6.0 / 3.7.3 (2026-09-15 .. 2026-10-03, [CASE-011](docs/research/real-cases/CASE-011-real-use-baseline-of-3-7-3.yaml) / [CASE-012](docs/research/real-cases/CASE-012-real-use-task-outcomes-on-nine-projects.yaml)):**
   97 coding tasks from 167 Claude Code sessions on nine private projects (Laravel, Next.js
   and Python codebases). A task is solved when the code its session left behind entered
@@ -142,8 +148,13 @@ against the pinned commit, spending no provider quota;
 agent. Full staging requires matching manifest/lock/installed Git metadata and completed
 required stages; skips, timeouts and failed processes cannot establish acceptance. Reports
 cover delegated exploration and local sweep, with host approval and deployment explicitly
-separate. This repository pins Exoma `1.2.3` at `1c9d086` ([downstream staging bundle](docs/evaluation/staging-1c9d086.zip)):
-all 26 Exoma CI jobs, 7 downstream suites, 137 research records, 11/11 Codex `gpt-6.1-sol`
+separate. This repository currently pins Exoma `1.3.0` at `57933e9` ([pyproject.toml](pyproject.toml)):
+the 9 default suites ([tests/run.py](tests/run.py), plus 1 opt-in suite) and 149 tracked research records
+apply to this pin, while live full delegated staging (`tools/e2e/e2e.py --full`) has not yet been run
+for `57933e9` ([RELEASE.md](RELEASE.md#what-pins-the-runtime)).
+
+Previous staging pin: `1c9d086` (Exoma `1.2.3`, [downstream staging bundle](docs/evaluation/staging-1c9d086.zip)):
+all 26 Exoma CI jobs, 7 downstream suites at that snapshot, 137 research records, 11/11 Codex `gpt-6.1-sol`
 E2E checks, 6 Windows updater handoffs, and Chromium smoke passed on 2026-11-25, while
 interactive host approval and deployment remained outside CLI E2E coverage.
 

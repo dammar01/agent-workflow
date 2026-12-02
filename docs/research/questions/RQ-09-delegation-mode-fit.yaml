@@ -12,7 +12,7 @@ notes: |
   Converted from the questions.md table on 2026-09-29 (DEC-017); the question was first
   recorded before 3.7.3.
 
-  Draft records: SYN-001 (archived draft). See also docs/team-guide/when-to-use.md.
+  Draft records: SYN-001 (archived draft). User guidance moved to Exoma documentation (https://github.com/dammar01/Exoma/tree/main/docs; previously docs/team-guide/when-to-use.md).
 
   Maintainer interview 2026-10-23 (critical_interview, sanitized summary; status unchanged): plans
   help but slow small work; for a small fix the maintainer prefers report-then-do, and asks for a

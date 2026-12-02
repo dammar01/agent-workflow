@@ -21,8 +21,9 @@ notes: |
   2026-09-27 it read zero (CASE-004).
 
   DEC-016 (tracked, commit f6edbef) treats proven browser selectors as reused knowledge.
-  H-004 (originally drafted 2026-09-29) was promoted on 2026-11-30 alongside EXP-023 with
-  `status: under_test` and `outcome: partially_supported`: under per-task session isolation,
+  H-004 (originally drafted 2026-09-29) was promoted on 2026-11-30 alongside EXP-023 and
+  closed on 2026-12-01 alongside EXP-024 with `status: closed` and `outcome: partially_supported`:
+  under per-task session isolation,
   paired `memory` and `full-knowledge` arms reduced latency (12.6%–22.5%) and input tokens
   (15.1%–42.1%) and improved synthetic pass rate (2/4 to 4/4 and 3/4) plus real `memory`
   file coverage (0.6111 to 0.9444), while real pass rate remained 0/9–1/9, evidence reuse

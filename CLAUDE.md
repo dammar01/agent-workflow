@@ -57,8 +57,9 @@ write there.
 
 Put content in the right layer (index: `docs/README.md`):
 
-- `docs/research/` — why: evidence, hypotheses, decisions, with provenance and status.
+- `docs/research/` — why: evidence, hypotheses, decisions, with provenance and status (plus period summaries in `docs/research/logs/`).
 - `docs/evaluation/` — the controlled benchmark and observed real use, kept apart.
+- `docs/plans/verify-e2e-playwright-revised.md` — frozen 2026-09-14 design snapshot for `verify_mode=e2e` (preserved as historical trail).
 - How the runtime behaves (reference, runtime contracts, architecture, installation, team
   guide) is Exoma's documentation. Link there; never restate command flags, config keys,
   provider security details, or storage layouts here.
@@ -68,9 +69,9 @@ Put content in the right layer (index: `docs/README.md`):
 - No releases, no version stamp, no manifest: `pyproject.toml` `version = "0"` is required
   by the `[project]` table and never bumped.
 - The runtime under study is the Exoma commit in `pyproject.toml`, resolved in `uv.lock`.
-  Moving it follows `RELEASE.md` (staging procedure); harnesses run through `uv run`.
+  Moving it follows `RELEASE.md` (staging procedure); harnesses run through `uv run` and the nine default suites in `tests/run.py`.
 - Harnesses import Exoma internals (`exoma.core.*`, `exoma.utils.*`). A new harness goes in
-  `tests/checks/harnesses.py` `HARNESSES`, so a moved pin that breaks it fails by name.
+  `tests/checks/harnesses.py` `HARNESSES` (which covers `tools/maintain/`, `tools/e2e/`, `tools/sim/install_matrix.py`, and `tools/sim/sim_flows.py`), so a moved pin that breaks it fails by name.
 - An experiment pins the Exoma version it ran against in `version_under_test`; records that
   ran before the move name an agent-workflow version and stay as they are.
 - `CHANGELOG.md` is the closed runtime history up to 3.9.0; it gains no rows. `prompt/` is a

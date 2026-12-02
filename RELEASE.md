@@ -123,7 +123,7 @@ records `observed` or `not_validated`, provided their disposition says so honest
 against the commit `uv.lock` records. The delegated run (`.github/workflows/e2e-full.yml`) is
 manual: it exists to spend quota deliberately, not on a schedule.
 
-The seven default suites include quota-free `e2e` staging regressions. The test entry point
+The nine default suites (see `tests/run.py`, plus the opt-in `research-closure-measure` suite) include quota-free `e2e` staging regressions, `knowledge-exp`, `followup-suite`, and the `harnesses` import gate covering `tools/maintain/`, `tools/e2e/`, `tools/sim/install_matrix.py`, and `tools/sim/sim_flows.py`. The test entry point
 restarts in isolated Python mode so a calling Exoma runtime's `PYTHONPATH` cannot substitute
 its global package for the project's installed dependency. Local passes do not establish
 remote CI outcomes or a real provider run.

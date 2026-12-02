@@ -12,7 +12,7 @@ what_exists: |
   Historical parser counterexamples are recorded in DEC-018. Identity-specific source
   regressions for newer pins do not retroactively change those results or prove independent
   review effectiveness; the current source staging boundary is documented through RQ-15.
-records: [CASE-009, DEC-018, CASE-014, DEC-022, DEC-025, DEC-029, CASE-017, DEC-033, CASE-023, DEC-062, CASE-032, CASE-033]
+records: [CASE-005, CASE-009, DEC-001, DEC-010, DEC-018, CASE-014, DEC-022, DEC-025, DEC-029, CASE-017, DEC-033, CASE-023, DEC-062, CASE-032, CASE-033]
 notes: |
   Converted from the questions.md table on 2026-09-29 (DEC-017); the question was first
   recorded before 3.7.3.
