@@ -43,4 +43,7 @@ notes: |
   era. The current Exoma runtime persists plan content, a plan_id and execution binding;
   the plan-linked intervention census consumes successful historical receipts. This corrects
   the recording inventory, not the unanswered claim that trajectories enable reliable
-  failure diagnosis. Objective linkage and comparative diagnosis evidence remain incomplete.
+  failure diagnosis. EXP-025 (2026-12-01, Exoma 1.3.0, Windows subprocess probes) verified
+  4/4 extended continuity boundary scenarios (post-diagnostic interruption, multi-cycle
+  recovery, corrupt markers/logs, stale checkpoints). Live host-transport failure diagnosis
+  and comparative diagnosis evidence remain incomplete.

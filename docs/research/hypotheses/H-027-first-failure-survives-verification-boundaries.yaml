@@ -2,7 +2,7 @@ schema_version: 3
 id: H-027
 title: A recorded fresh failure remains usable at the next verification boundary
 date: 2026-11-26
-status: under_test
+status: closed
 outcome: rejected
 provenance: {type: direct, confidence: high}
 statement: |

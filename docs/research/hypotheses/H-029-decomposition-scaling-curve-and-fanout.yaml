@@ -2,7 +2,7 @@ schema_version: 3
 id: H-029
 title: Two-agent serial decomposition improves cross-module signal over single-agent CLI while K-subagent fan-out degrades net efficiency on bounded repositories
 date: 2026-12-01
-status: under_test
+status: closed
 outcome: partially_supported
 provenance:
   type: synthesized

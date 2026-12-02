@@ -2,7 +2,7 @@ schema_version: 3
 id: H-004
 title: Stored repository knowledge reduces repeated exploration
 date: 2026-09-29
-status: under_test
+status: closed
 outcome: partially_supported
 provenance:
   type: synthesized
@@ -44,7 +44,7 @@ limitations:
   - Evidence reuse depends on identical request/context hashes and fresh anchors; warmup fact ingestion or knowledge context changes can produce `no_prior` misses even on identical prompts.
   - Provider input-token caching is controlled by the provider, not the runtime; it is recorded separately from runtime reuse (`evidence_ref.reused`).
   - Whether an injected fact or knowledge document caused a reasoning improvement vs a citation shortcut cannot be proven solely from token/latency totals without manual answer inspection.
-  - "Per-call longitudinal `usage.jsonl` tracking for facts/knowledge offers used remains separate from EXP-023's controlled 3-arm harness, keeping `status: under_test`."
+  - "Per-call longitudinal `usage.jsonl` tracking for facts/knowledge offers used remains separate from EXP-023 and EXP-024 controlled harnesses and is deferred to a future longitudinal hypothesis."
   - Real-project evaluation inputs (`PA`, `PB`, `PC`) are private to the maintainer machine and recountable only locally.
 related_decisions: [DEC-016]
 

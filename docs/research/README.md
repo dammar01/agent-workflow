@@ -21,18 +21,16 @@ decisions and deferred experiments are kept as local drafts. Publication scope i
 from scientific disposition: existing outcomes, validation and maintainer decisions remain
 in the records. A structural check does not establish scientific completion.
 
-The current runtime pin is Exoma `1.0.2` at `b39cc7a`. The Windows Codex CLI retry
-passed all 11 checks after the first attempt timed out. The receipt left the candidate's
-presence on Exoma `main` unverified. [13 November staging receipt](../evaluation/exoma-staging-2026-11-13/README.md).
-
-The installed-host READY checks and live observations of the Codex preflight hook
-and delegated documentation review belong to the previous pin, `38fb1df`. The complete
-formal plan/approval/execute/verify lifecycle remains unverified.
-[12 November staging receipt](../evaluation/exoma-staging-2026-11-12/README.md).
-[DEC-086](decisions/DEC-086-exoma-a965cf20-has-identity-specific-staging-evidence.yaml)
-and the [public source-check receipt](../evaluation/exoma-handoff-2026-11-10/README.md#current-runtime-and-source-results)
-preserve bounded source results for `a965cf20`. DEC-084 remains the historical
-staging record for `1071c2f`; no research disposition changes with the new pin.
+Recent experiments (`EXP-023`..`EXP-027`, `H-004`, `H-027`..`H-029`) evaluate the pinned
+Exoma `1.3.0` runtime recorded in `pyproject.toml` and `uv.lock` (see
+[follow-up evaluation results](../evaluation/followup-2026-12-01/results.json) and
+[EXP-023 results](../evaluation/exp023-knowledge-2026-11-30/results.json)). Historical
+staging receipts below are retained as bounded snapshots: Exoma `1.0.2` at `b39cc7a`
+([13 November staging receipt](../evaluation/exoma-staging-2026-11-13/README.md)),
+`38fb1df` ([12 November staging receipt](../evaluation/exoma-staging-2026-11-12/README.md)),
+[DEC-086](decisions/DEC-086-exoma-a965cf20-has-identity-specific-staging-evidence.yaml),
+[public source-check receipt](../evaluation/exoma-handoff-2026-11-10/README.md#current-runtime-and-source-results),
+and `DEC-084` (`1071c2f`); no historical closure disposition changes with newer pins.
 
 ## Current thesis and positioning
 
@@ -333,15 +331,15 @@ the check fails when it is stale. Research questions per record: [questions.md](
 | [EXP-025](experiments/EXP-025-extended-verification-boundary-continuity.yaml) | Extended deterministic continuity probes across post-diagnostic crash, multi-cycle recovery, corrupt artifacts, and stale checkpoints | completed | not_applicable | observed | — |
 | [EXP-026](experiments/EXP-026-experience-transfer-pre-statem-baseline.yaml) | Four-mode pre-StateM experience transfer baseline across reuse, decoy rejection, adaptation, and correction | completed | not_applicable | observed | — |
 | [EXP-027](experiments/EXP-027-decomposition-scaling-and-fanout-cost.yaml) | Fixed-task agent decomposition scaling across single-agent direct CLI (N=1), two-agent serial Exoma (N=2), and parallel sub-agent fan-out (N=2+K) | completed | not_applicable | observed | — |
-| [H-004](hypotheses/H-004-stored-knowledge-reduces-reexploration.yaml) | Stored repository knowledge reduces repeated exploration | under_test | not_applicable | observed | — |
+| [H-004](hypotheses/H-004-stored-knowledge-reduces-reexploration.yaml) | Stored repository knowledge reduces repeated exploration | closed | not_applicable | observed | — |
 | [H-014](hypotheses/H-014-work-accepted-on-main-is-mostly-correct.yaml) | Work that entered main in real use is mostly correct and of acceptable quality | closed | not_applicable | partially_validated | — |
 | [H-019](hypotheses/H-019-bash-launcher-no-slower-than-powershell-hooks.yaml) | On Windows, the bash launcher of a hook (Git Bash + Python) costs no more wall time than its PowerShell 5.1 flavour | closed | not_applicable | rejected | — |
 | [H-021](hypotheses/H-021-weighted-fact-retrieval-serves-what-the-task-needs.yaml) | Weighted, stopword-aware fact retrieval serves the facts a task needs and drops the rest | closed | not_applicable | rejected | — |
 | [H-022](hypotheses/H-022-runtime-gates-cut-execute-violations-without-false-blocks.yaml) | Runtime execute gates cut violations without false blocks that interrupt legitimate work | closed | not_applicable | not_validated | — |
 | [H-023](hypotheses/H-023-per-role-limit-explains-weighted-over-injection.yaml) | DEC-066's per-role limit, not its scoring, is why the weighted rule serves more facts than the one-token rule | closed | not_applicable | validated | — |
-| [H-027](hypotheses/H-027-first-failure-survives-verification-boundaries.yaml) | A recorded fresh failure remains usable at the next verification boundary | under_test | not_applicable | observed | — |
-| [H-028](hypotheses/H-028-experience-transfer-via-facts-and-knowledge.yaml) | Pre-StateM fact and knowledge injection transfers selectively across reuse, adaptation, and correction while remaining vulnerable to misleading decoy facts | under_test | not_applicable | observed | — |
-| [H-029](hypotheses/H-029-decomposition-scaling-curve-and-fanout.yaml) | Two-agent serial decomposition improves cross-module signal over single-agent CLI while K-subagent fan-out degrades net efficiency on bounded repositories | under_test | not_applicable | observed | — |
+| [H-027](hypotheses/H-027-first-failure-survives-verification-boundaries.yaml) | A recorded fresh failure remains usable at the next verification boundary | closed | not_applicable | observed | — |
+| [H-028](hypotheses/H-028-experience-transfer-via-facts-and-knowledge.yaml) | Pre-StateM fact and knowledge injection transfers selectively across reuse, adaptation, and correction while remaining vulnerable to misleading decoy facts | closed | not_applicable | observed | — |
+| [H-029](hypotheses/H-029-decomposition-scaling-curve-and-fanout.yaml) | Two-agent serial decomposition improves cross-module signal over single-agent CLI while K-subagent fan-out degrades net efficiency on bounded repositories | closed | not_applicable | observed | — |
 | [LIT-001](literature/LIT-001-raven-harness-of-harnesses.yaml) | Raven: The Harness of Harnesses for Composable Agentic Intelligence | — | not_applicable | not_validated | — |
 | [LIT-002](literature/LIT-002-the-extended-mind.yaml) | The Extended Mind | — | not_applicable | not_validated | — |
 <!-- research-inventory:end -->
@@ -355,7 +353,9 @@ Local working records, including proposals, experiment preparation, syntheses, a
 awaiting review, are kept in `docs/research-drafts/` (same subfolders). That directory is
 git-ignored and exists only on the maintainer's machine; tracked records mention draft IDs as plain text, never as
 links. A draft moves back here only when it has been carried out and has a recorded result.
-Drafts currently held (2026-11-10, with H-004 and EXP-023 promoted on 2026-11-30), all YAML:
+Drafts held locally as of 2026-11-10 (subsequently promoted/added to tracked corpus:
+`H-004` + `EXP-023` on 2026-11-30, and `H-028..H-029` + `EXP-024..EXP-027` on 2026-12-01),
+all YAML:
 H-005, H-008..H-013, H-015..H-018,
 H-020 and H-025 (each naming its research question; H-016 is the charter's CH1),
 EXP-004..EXP-007, EXP-009, EXP-010, EXP-012, EXP-015 and EXP-018..EXP-020,

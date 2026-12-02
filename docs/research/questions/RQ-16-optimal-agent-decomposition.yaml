@@ -8,10 +8,11 @@ what_exists: |
   duration, and its continuation rows in `.workflow/data/usage.jsonl`; task telemetry groups
   calls into tasks, and `tools/maintain/measure_real_use.py` / `measure_task_outcomes.py`
   count prompts, corrections and tasks that landed (CASE-011, CASE-012, metrics in
-  `docs/evaluation/metrics.md`). Those cover T, L and part of H and N for the workflow as it
-  runs today. Nothing varies the decomposition level on purpose: there is no arm with a
-  different number of delegated executions for the same task, coordination cost K is not
-  separated from agent computation, and quality is not measured against a target per task.
+  `docs/evaluation/metrics.md`). Those cover T, L and part of H and N for real use. A fixed-task
+  controlled baseline (EXP-027, H-029 on Exoma 1.3.0) compared N=1 direct CLI, N=2 serial
+  Exoma, and N=2+K=3 parallel fan-out across 3 repeats on a 5-file cross-module trace,
+  observing peak accuracy/cost efficiency at N=2 (`2/3`, signal 0.9167) while N=2+K=3 spent
+  2.41x input tokens for `1/3` pass rate. Multi-task and large-repository optimal ranges remain open.
 records: [H-029, EXP-027]
 notes: |
   The primary question of the research charter (docs/research/CHARTER.md, CQ1), adopted
@@ -37,3 +38,8 @@ notes: |
   2026-11-10 administrative consolidation: SYN-002 (draft) now describes secondary evidence gathering and initial reasoning, followed by main-agent deep reasoning, decisions and execution under two fixed roles. Historical DEC-002 and the original SYN-002 are archived with reasons in the local closure manifest. This closes description drift only; effectiveness, optimality, independent verification and learning remain separate research questions. No question status or validation authority is changed.
 
   2026-11-10 maintainer closure: the DEC-002/SYN-002 administrative alignment task is closed and leaves the active review backlog. SYN-002 remains the draft description of the accepted direction. This question remains unanswered; comparative effectiveness and optimality belong to a separate evaluation, not to reopening historical description alignment.
+
+  2026-12-01 update: EXP-027 / H-029 provides the first controlled fixed-task comparison (`N=1`
+  direct vs `N=2` serial vs `N=2+K=3` fan-out on one 5-file synthetic trace task, 3 repeats),
+  removing CASE-012 task-size confounding for that bounded benchmark; generalization across task
+  sizes and repositories remains open, keeping `status: unanswered`.

@@ -4,9 +4,11 @@ question: "Can an adaptive harness improve future coding-agent behavior without 
 date: 2026-09-29
 status: unanswered
 what_exists: |
-  Exoma stores selected browser-verification observations by origin and can retrieve
-  them for a later verification. Their effect on agent decisions and outcomes remains
-  unevaluated. General-purpose strategy learning remains open.
+  Exoma stores selected browser-verification observations by origin, fact claims with
+  recurrence, and promoted project knowledge, and retrieves them for later runs. A
+  controlled pre-StateM experience-transfer baseline (EXP-026, H-028 on Exoma 1.3.0)
+  measured `adaptation` 3/3, `correction` 3/3, `reuse` 2/3, and decoy `rejection` 1/3 on a
+  micro-corpus. General-purpose strategy learning and real-repository transfer remain open.
 records: [H-028, EXP-026]
 notes: |
   Converted from the questions.md table on 2026-09-29 (DEC-017); the question was first
@@ -22,3 +24,9 @@ notes: |
   Draft records: SYN-002 (draft).
 
   2026-11-10 administrative consolidation: SYN-002 (draft) now describes secondary evidence gathering and initial reasoning, followed by main-agent deep reasoning, decisions and execution under two fixed roles. Historical DEC-002 and the original SYN-002 are archived with reasons in the local closure manifest. This closes description drift only; effectiveness, optimality, independent verification and learning remain separate research questions. No question status or validation authority is changed.
+
+  2026-12-01 update: EXP-026 / H-028 established the four-mode pre-StateM baseline (`reuse`,
+  decoy `rejection`, `adaptation`, `correction`) on the 5-file micro-corpus (`adaptation` and
+  `correction` 3/3; decoy `rejection` 1/3), showing distraction susceptibility without
+  confidence-gated ranking. Question remains unanswered pending general adaptive learning and
+  maintainer validation.

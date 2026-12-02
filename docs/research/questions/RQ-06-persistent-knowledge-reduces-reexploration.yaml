@@ -4,9 +4,11 @@ question: "Does persistent repository knowledge reduce repeated exploration and 
 date: 2026-09-29
 status: unanswered
 what_exists: |
-  Fact store (recurrence and durable facts), anchored evidence reuse, graph leads, promoted
-  knowledge; facts and promoted knowledge are injected into exploration and reasoning prompts,
-  but there is no outcome to update loop and the effect is not measured.
+  Fact store (recurrence and durable facts), anchored evidence reuse, graph leads, and
+  promoted knowledge are injected into exploration and reasoning prompts. Controlled
+  measurements exist (EXP-023 paired 3-arm synthetic/masked real runs and EXP-024 factorial
+  isolation/drift/provenance checks on Exoma 1.3.0), while a live longitudinal outcome-to-update
+  loop and multi-project causal generalization remain open.
 records: [CASE-004, CASE-009, DEC-016, DEC-035, DEC-040, DEC-044, DEC-065, DEC-066, DEC-070, H-021, EXP-013, H-023, EXP-016, H-004, EXP-023, EXP-024]
 notes: |
   Converted from the questions.md table on 2026-09-29 (DEC-017); the question was first
@@ -26,6 +28,14 @@ notes: |
   file coverage (0.6111 to 0.9444), while real pass rate remained 0/9–1/9, evidence reuse
   remained partial (3/9 `memory`, 1/9 `full-knowledge`), and `PC` `full-knowledge` exhibited
   a citation-shortcut regression.
+
+  EXP-024 (2026-12-01, Exoma 1.3.0, micro-corpus, 3x repeats) isolated the factorial arms
+  and deterministic gates: `evidence_store` reuse hit 6/6 (`2.79s`, 0 tokens) under matching
+  context and invalidated on task/line changes; `knowledge_applicability` (`3/3`) and
+  `evidence_provenance` (`3/3`) refuted adjacent drift and poisoned claims; however,
+  `facts-only` regressed pass rate relative to `baseline` (`4/6` to `1/6`) and `full` fell
+  below `evidence+knowledge` (`3/6` to `2/6`). Longitudinal real-use evaluation remains open
+  under future hypotheses.
 
   Since 3.9.0 the fact lifecycle is counted per call (DEC-066, `runtime.fact_lifecycle@1`);
   H-021 and EXP-013 replayed the retrieval defaults against it (rejected: the weighted rule

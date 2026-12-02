@@ -2,7 +2,7 @@ schema_version: 3
 id: H-028
 title: Pre-StateM fact and knowledge injection transfers selectively across reuse, adaptation, and correction while remaining vulnerable to misleading decoy facts
 date: 2026-12-01
-status: under_test
+status: closed
 outcome: partially_supported
 provenance:
   type: synthesized

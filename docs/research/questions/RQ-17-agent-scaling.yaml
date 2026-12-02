@@ -7,8 +7,10 @@ what_exists: |
   The number of delegated executions per task can be counted after the fact from usage rows
   grouped by task telemetry, and task outcome from `tools/maintain/measure_task_outcomes.py`
   (reached main, needed a fix within 24 hours; CASE-012). In real use N is whatever the work
-  needed, so it is confounded with task difficulty and type; no run fixes the task and varies
-  N, which is what the question needs.
+  needed, so it is confounded with task difficulty and type. Controlled experiment EXP-027
+  (H-029 on Exoma 1.3.0) fixed one 5-file cross-module trace task and varied N (`N=1` direct
+  `0/3`, `N=2` serial `2/3`, `N=2+K=3` fan-out `1/3` at 2.41x input tokens), showing inverted-U
+  degradation beyond N=2 on that bounded scope; broader task-class scaling curves remain open.
 records: [H-029, EXP-027]
 notes: |
   The charter's CQ2 (docs/research/CHARTER.md), adopted 2026-10-05. The aim is a useful
@@ -29,3 +31,7 @@ notes: |
   Maintainer interview 2026-10-23 (critical_interview, sanitized summary; status unchanged): the
   maintainer expects more delegated agents to help up to a point and then stop helping, consistent
   with a saturating curve; no measurement backs it yet.
+
+  2026-12-01 update: EXP-027 / H-029 backs diminishing/negative marginal return beyond `N=2`
+  on a fixed 5-file synthetic trace task (`N=2` 2/3 vs `N=2+K=3` 1/3 with 2.41x input tokens);
+  cross-repository and multi-task scaling curves remain open (`status: unanswered`).
