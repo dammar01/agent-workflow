@@ -1,0 +1,63 @@
+schema_version: 3
+id: LIT-007
+title: "R2Orch: Recursive Self-Improvement for Agent Orchestration via Self-Play within a Skill-Internalization Loop"
+authors:
+  - Mingda Zhang
+  - Yun Huang
+  - Qiang Huang
+  - Yanjin Li
+  - Rui Qian
+  - Qichao Zhao
+  - Tiesunlong Shen
+  - Na Zhao
+  - Jian Wang
+  - Xiaoying Tang
+year: 2026
+source: "arXiv:2610.22740 (cs.AI)"
+relationship: conceptually_related
+implementation_relationship: not_implemented
+summary: |
+  Problem statement and core thesis: Agent orchestrators either depend permanently on brittle
+  hand-crafted prompt scaffolds/skills or suffer from advantage collapse during RL self-play.
+  R2Orch proposes dual-timescale self-play where an orchestrator learns via RL while
+  systematically testing and withdrawing external skill prompts once internalized.
+
+  Proposed mechanism and workflow: Uses a nested two-loop architecture over open-weight models
+  (e.g., Qwen3.5-9B with LoRA):
+  - Inner loop: Proposer-Director self-play with randomized rollout groups (G = 5) pairing
+    with-skill and without-skill contexts; **Recursive Learnability** rewards the proposer for
+    tasks whose rollouts maintain diverse outcomes as skills are selectively withheld.
+  - Outer loop: **Skill Withdrawal** applies statistical contrast evaluation (randomized blocks
+    and Bayesian-bootstrap posteriors comparing with-skill vs without-skill performance) to
+    permanently retire a skill prompt once the agent performs comparably without it.
+
+  Data, experimental setup, and empirical results (as reported in paper/indexed summaries):
+  Evaluated across 12 datasets covering QA, mathematical reasoning, code generation, and
+  interactive tasks, reporting gains over static curriculum RL and skill-evolution baselines
+  while converging toward zero-skill inference.
+relevant_claims:
+  - "Evaluates procedural/skill contribution via paired with-skill vs without-skill rollouts (`G = 5`) and statistical contrast testing (randomized blocks + Bayesian-bootstrap posteriors) before `Skill Withdrawal` (arXiv:2610.22740)."
+  - "Uses `Recursive Learnability` in task proposal to avoid outcome collapse when testing performance with skills selectively hidden (arXiv:2610.22740)."
+  - "Reports outperforming learned-orchestration and skill-evolution baselines across 12 QA, math, code, and interactive datasets while converging toward zero-skill deployment (arXiv:2610.22740)."
+relationship_notes: |
+  Relevant to RQ-06, RQ-08, and RQ-16 strictly for **contribution evaluation and withdrawal of
+  external procedures/facts**, NOT for RL self-play or multi-agent weight training. Exoma 1.3.0
+  accumulates up to 500 facts (`fact_store.py`) and uses usage-count eviction, but never tests
+  whether an injected fact or rule improves outcomes vs hurts them—a gap directly exposed by
+  EXP-024 (`facts-only` regressed 4/6 -> 1/6) and EXP-013/EXP-016 (weighted overlap gave no
+  citation advantage). Paired with/without ablation offers a non-parametric way to demote or
+  withdraw harmful/zero-value guidance.
+limitations:
+  - "Verified against the arXiv:2610.22740 abstract and indexed summaries via search_web on 2026-12-02; exact statistical thresholds and per-dataset tables in PDF were not read."
+  - "Core training paradigm requires open-weight RL/LoRA updates (`theta`), incompatible with Exoma's closed/frontier API model assumption."
+  - "Nested rollout simulation adds heavy compute overhead and depends on initial seed skill prompts; compositional skills resist rapid internalization."
+notes: |
+  Epistemic separation (handoff §2.4):
+  - Primary paper findings: Proposer-Director nested self-play, Recursive Learnability objective, paired with/without-skill Skill Withdrawal via Bayesian-bootstrap posteriors, and 12-dataset comparison.
+  - Authors' interpretation: Progressive withdrawal eliminates prompt-scaffold dependency once internalized in model weights.
+  - Secondary/AI synthesis boundary: Specific hyperparameter tables and code-benchmark breakdowns were not checked in PDF.
+  - Our interpretation (adapt vs reject): Adapt the *evaluation/withdrawal principle* (keep/promote procedures or facts only when paired ablation shows positive contribution; demote/withdraw distracting or redundant rules); REJECT RL/LoRA self-play orchestration and weight-internalization loops. Evidence strength: preprint RL/self-play study (2026).
+
+disposition:
+  implementation_status: not_applicable
+  validation_status: not_validated

@@ -1,0 +1,59 @@
+schema_version: 3
+id: LIT-009
+title: "Agora: Git as Shared Memory for Collective AutoResearch"
+authors:
+  - Yifan Zhang
+  - Yunheng Zou
+  - Shaokun Zhang
+  - Jian Hu
+  - Hao Zhang
+  - Binfeng Xu
+  - Jan Kautz
+  - Yi Dong
+year: 2026
+source: "arXiv:2609.18094 (cs.AI, cs.MA)"
+relationship: conceptually_related
+implementation_relationship: not_implemented
+summary: |
+  Problem statement and core thesis: Independent agent sessions waste effort repeating failed
+  explorations or building on unverified claims because they lack shared lineage and
+  verification status across sessions. Agora models shared memory as an append-only Git DAG.
+
+  Proposed mechanism and workflow: Every contribution (hypothesis, experiment, result, insight,
+  verification, report) is stored as an immutable Git commit with explicit parent edges ("builds
+  on"), indexed into a rebuildable SQLite view tracking frontiers, neglected branches, and
+  independent verification status. A diversity-aware UCB-style recommender balances
+  exploitation of leading branches against exploration of neglected hypotheses, while cross-
+  worker verification separates unverified hypotheses from reproduced findings.
+
+  Data, experimental setup, and empirical results (as reported in paper): In a ~12-day run
+  with 13 LLM workers and no central planner on a frozen 119.6M-parameter attention-SSM weight-
+  transfer task (141 donor models, no gradient updates), workers published 1,703 contributions,
+  cut development evaluator score from 3.39 to 1.899 bpb (closing 62% of the gap to trained
+  GPT-2 124M), and posted 165 independent cross-account verifications of 95 targets.
+relevant_claims:
+  - "Stores cross-session contributions (hypotheses, results, verifications) as an append-only Git DAG with explicit parent lineage and a rebuildable SQLite index (arXiv:2609.18094)."
+  - "Separates unverified hypotheses/claims from independently verified targets via cross-worker verification records (165 verifications over 95 targets in the reported run) (arXiv:2609.18094)."
+  - "Uses UCB-style diversity-aware recommendations to avoid premature monoculture and duplicated exploration across 13 uncoordinated LLM workers publishing 1,703 contributions over ~12 days (arXiv:2609.18094)."
+relationship_notes: |
+  Serves as a provenance and verification-status reference (RQ-06, RQ-07a, RQ-15) rather than
+  a target architecture for Exoma's coding harness. Notice `agent-workflow` already tracks
+  research provenance in Git (`docs/research/` YAML DAG via `supersedes`/`revises`/`related`).
+  For Exoma's per-repo problem solving, a multi-worker Git DAG + SQLite + UCB exploration
+  scheduler is over-engineered for sequential coding workflows, whereas distinguishing verified
+  vs unverified/hypothetical claims and linking superseding/contradicting records is directly
+  relevant to Exoma's Epistemic Infrastructure (P3).
+limitations:
+  - "Verified against the arXiv:2609.18094 abstract and indexed summary pages via search_web on 2026-12-02; full PDF methodology and failure analyses were not read."
+  - "Designed for open-ended multi-worker AutoResearch rather than single-task repository coding workflows; assumes high parallelism and benchmark-evaluable scalar metrics (bpb)."
+  - "Semantic conflict resolution across nearby or contradictory evidence branches remains challenging."
+notes: |
+  Epistemic separation (handoff §2.4):
+  - Primary paper findings: Append-only Git DAG + rebuildable SQLite index, UCB exploration/exploitation recommendation, cross-account verification counts (165/95), and 12-day 13-worker weight-transfer run (3.39 -> 1.899 bpb).
+  - Authors' interpretation: Explicit Git-backed provenance plus independent cross-worker verification enables cumulative collective progress without a central planner.
+  - Secondary/AI synthesis boundary: Detailed schema of commit payloads and failure/dead-end commit statistics require full-PDF inspection.
+  - Our interpretation (adapt vs reject): Adapt lightweight verification-status tagging (`verified` vs `hypothesis`/`unverified`) and explicit `supersedes`/`contradicts` links on stored knowledge/experience; REJECT transferring Git-DAG + SQLite + UCB multi-worker scheduling into Exoma's coding harness. Evidence strength: single 12-day multi-agent AutoResearch case study (preprint 2026).
+
+disposition:
+  implementation_status: not_applicable
+  validation_status: not_validated

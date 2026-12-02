@@ -1,0 +1,63 @@
+schema_version: 3
+id: LIT-003
+title: "Self-Improvements in Modern Agentic Systems: A Survey"
+authors:
+  - Zhe Ren
+  - Yimeng Chen
+  - Dandan Guo
+  - Guowei Rong
+  - Tonghui Li
+  - R.B. Xiong
+  - Qingfeng Lan
+  - Wenyi Wang
+  - Li Nanbo
+  - Yibo Yang
+  - Mingchen Zhuge
+  - Jurgen Schmidhuber
+year: 2026
+source: "arXiv:2607.13104 (cs.AI, cs.CL, cs.LG)"
+relationship: conceptually_related
+implementation_relationship: not_implemented
+summary: |
+  Problem statement and core thesis: Modern foundation-model (FM) agents struggle to convert
+  accumulated operational experience into durable capability gains without manual intervention.
+  The survey formalizes an agentic system at step t as A_t = (theta_t, Sigma_t), separating
+  parametric model weights (theta) from the non-parametric operational scaffold (Sigma:
+  prompts p_t, memory m_t, tools T_t, and control logic).
+
+  Proposed mechanism and taxonomy: A self-induced update operator U maps execution experience
+  (trajectories, environment feedback, critiques) onto either parameter updates (SFT/RL over
+  theta) or persistent scaffold updates (Sigma_t -> Sigma_{t+1}), including prompt evolution,
+  memory CRUD and procedural distillation, dynamic tool refinement/creation, and control-logic
+  adaptation. The taxonomy distinguishes declarative factual storage from procedural memory
+  (reusable workflows and debugging patterns) and frames evaluation around trajectory
+  tracking, budget constraints b_t, and safety boundaries.
+
+  Data, experimental setup, and empirical results: As a survey paper, it synthesizes existing
+  methods and benchmarking frameworks rather than reporting a single new model benchmark.
+relevant_claims:
+  - "Models an agentic system as a coupled configuration A_t = (theta_t, Sigma_t) separating foundation model weights (theta) from operational scaffolding (Sigma: prompts, memory, tools, control logic) (arXiv:2607.13104)."
+  - "Distinguishes parametric weight updates from non-parametric scaffolding updates across prompts, memory CRUD/procedural distillation, tool synthesis, and control logic (arXiv:2607.13104)."
+  - "Separates declarative memory (static facts) from procedural memory (reusable workflows and behavioral patterns distilled from execution traces) (arXiv:2607.13104)."
+  - "Identifies four systemic bottlenecks in self-improving agents: local distribution overfitting, credit assignment ambiguity across model/memory/tools/prompts, recursive collapse from flawed self-critiques, and safety/budget evaluation gaps (arXiv:2607.13104)."
+relationship_notes: |
+  Used strictly as a conceptual taxonomy (not an Exoma architecture blueprint) for RQ-06 and
+  RQ-08. Exoma operates entirely inside Sigma (external scaffold) without modifying theta.
+  Against this taxonomy, Exoma 1.3.0 (pin 57933e9) implements declarative storage (fact_store,
+  evidence_store, promoted project knowledge) and deterministic control gates, but lacks a
+  validated procedural-memory layer and automated update operator U. Full component mapping
+  to newer Exoma commits awaits a subsequent synthesis record.
+limitations:
+  - "Verified against the arXiv:2607.13104 abstract and indexed HTML/section summaries via search_web on 2026-12-02; full PDF pages were not read end-to-end."
+  - "Survey taxonomy does not prescribe concrete thresholds, conflict-resolution rules, or withdrawal criteria for coding harnesses."
+  - "Does not provide controlled empirical evidence on coding-agent net value under Exoma's resource-allocation charter (RQ-16)."
+notes: |
+  Epistemic separation (handoff §2.4):
+  - Primary paper claims/findings: A_t = (theta_t, Sigma_t) decomposition, non-parametric scaffold dimensions (prompts, memory, tools, control logic), and the four open challenges above.
+  - Authors' interpretation: Transitioning from static prototypes to autonomous self-improving agents requires closed-loop updates bounded by resource budgets and safety gates.
+  - Secondary/AI synthesis boundary: Section summaries beyond the abstract were retrieved via search_web grounding; page/equation numbers beyond A_t = (theta_t, Sigma_t) remain unchecked in PDF.
+  - Our interpretation (candidate adaptation vs non-transfer): Adopt taxonomy vocabulary (declarative vs procedural memory; credit assignment across m_t vs p_t vs T_t) to diagnose EXP-024/EXP-026 distraction; reject unsupervised auto-modification of prompts/control logic without paired validation; evidence strength is survey-level conceptual synthesis (preprint 2026).
+
+disposition:
+  implementation_status: not_applicable
+  validation_status: not_validated

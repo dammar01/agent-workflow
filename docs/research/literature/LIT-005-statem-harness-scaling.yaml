@@ -1,0 +1,57 @@
+schema_version: 3
+id: LIT-005
+title: "StateM: Reaching 95.3% Raw Accuracy, or a $15 Frontier Run, on Terminal-Bench 2.1 via Harness Scaling"
+authors:
+  - Ziheng Qin
+  - Yaxin Lu
+  - Zhangyang Wang
+  - Kai Wang
+year: 2026
+source: "arXiv:2608.15089 (cs.AI)"
+relationship: future_direction
+implementation_relationship: future
+summary: |
+  Problem statement and core thesis: Capable models frequently fail long-horizon tasks not from
+  weak local reasoning, but from losing mutable state, repeating failed actions, skipping
+  mandatory checks, or terminating prematurely. The paper proposes "harness scaling" via an
+  agent-native state machine runtime instead of model weight changes.
+
+  Proposed mechanism and workflow: StateM structures execution around declarative YAML runbooks
+  defining durable states, phase-local contexts, checked transitions, and versioned procedural
+  practices inspectable by both humans and agents:
+  - `in_hook`: loads clean phase-local context and preconditions when entering a state.
+  - `before_transfer`: blocking validation gate checking artifacts/tests before a transition
+    (`goto`) commits.
+  - Postmortem-to-practice loop: failure diagnoses are converted into persistent, versioned
+    procedural rules/preconditions, while explicitly warning against `control drift` when
+    case-by-case patches accumulate and degrade general workflow behavior.
+
+  Data, experimental setup, and empirical results (as reported in paper/indexed summaries):
+  Evaluated on Terminal-Bench 2.1 without changing model weights: GPT-5.5 xhigh improved from
+  83.1% baseline to 92.1%, GPT-5.6 Sol xhigh reached 95.3% raw accuracy across public trials,
+  and DeepSeek-V4 Flash rose from 82.7% to 88.1% at lower API cost.
+relevant_claims:
+  - "Separates durable control state and phase-local context inside human- and agent-inspectable YAML runbooks with checked transitions (`in_hook` on state entry and `before_transfer` blocking validation before `goto`) (arXiv:2608.15089)."
+  - "Converts postmortem failure diagnoses into versioned procedural practices and executable preconditions while explicitly identifying `control drift` as a risk of accumulating case-specific rules (arXiv:2608.15089)."
+  - "Reports Terminal-Bench 2.1 harness-scaling gains without weight updates: GPT-5.5 xhigh 83.1% to 92.1%, GPT-5.6 Sol xhigh 95.3% raw accuracy, and DeepSeek-V4 Flash 82.7% to 88.1% (arXiv:2608.15089)."
+relationship_notes: |
+  Selected by the maintainer on 2026-11-22 as an implementation reference for Exoma v1.3.x
+  (docs/research/logs/2026-11-22.md; RQ-08). Exoma 1.3.0 (57933e9) represents the pre-StateM
+  baseline (EXP-026, H-028): it enforces linear plan->execute->verify state and explicitly
+  forbids procedural lessons/runbooks in promoted knowledge (promote.md:83). Exoma needs
+  phase-local context scoping, checked transition gates, and anti-drift versioning rather than
+  replacing its existing execution lifecycle with a full general YAML state-machine engine.
+limitations:
+  - "Verified against the arXiv:2608.15089 abstract and indexed HTML/summary pages via search_web on 2026-12-02; full YAML runbook schema, failure taxonomy, and PDF appendices were not read."
+  - "Applicability assumptions: runbook rules and postmortem preconditions transfer best across structurally repetitive CLI/benchmark workflows and may over-constrain open-ended repo tasks."
+  - "Persistent flawed postmortem practices can cause negative transfer or policy drift across unrelated tasks unless scoped and gated."
+notes: |
+  Epistemic separation (handoff §2.4):
+  - Primary paper findings: declarative runbooks, `in_hook` / `before_transfer`, postmortem-derived versioned practices, control drift framing, and Terminal-Bench 2.1 numbers above.
+  - Authors' interpretation: Harness scaling via stateful control and inspectable practices unlocks frontier reliability and lower-cost open-model execution without training.
+  - Secondary/AI synthesis boundary: Specific runbook syntax and per-task postmortem failure counts remain unverified in full PDF.
+  - Our interpretation (adapt vs reject): Adapt phase-local context injection, pre-transition verification checks over `execution.py`, and scoped/versioned postmortem practices with drift limits; do NOT reimplement a standalone general YAML state-machine engine from scratch. Evidence strength: preprint benchmark study with public code (`henryqin1997/statem`, 2026).
+
+disposition:
+  implementation_status: not_applicable
+  validation_status: not_validated

@@ -348,6 +348,13 @@ the check fails when it is stale. Research questions per record: [questions.md](
 | [H-029](hypotheses/H-029-decomposition-scaling-curve-and-fanout.yaml) | Two-agent serial decomposition improves cross-module signal over single-agent CLI while K-subagent fan-out degrades net efficiency on bounded repositories | closed | not_applicable | observed | — |
 | [LIT-001](literature/LIT-001-raven-harness-of-harnesses.yaml) | Raven: The Harness of Harnesses for Composable Agentic Intelligence | — | not_applicable | not_validated | — |
 | [LIT-002](literature/LIT-002-the-extended-mind.yaml) | The Extended Mind | — | not_applicable | not_validated | — |
+| [LIT-003](literature/LIT-003-self-improvements-in-modern-agentic-systems.yaml) | Self-Improvements in Modern Agentic Systems: A Survey | — | not_applicable | not_validated | — |
+| [LIT-004](literature/LIT-004-longhorizon-harness.yaml) | LongHorizon-Harness: Advancing Long-Horizon Agents for Real-World Tasks | — | not_applicable | not_validated | — |
+| [LIT-005](literature/LIT-005-statem-harness-scaling.yaml) | StateM: Reaching 95.3% Raw Accuracy, or a $15 Frontier Run, on Terminal-Bench 2.1 via Harness Scaling | — | not_applicable | not_validated | — |
+| [LIT-006](literature/LIT-006-evolver.yaml) | Evolver: Turning Agent Exploration into Evolving Capabilities | — | not_applicable | not_validated | — |
+| [LIT-007](literature/LIT-007-r2-orch.yaml) | R2Orch: Recursive Self-Improvement for Agent Orchestration via Self-Play within a Skill-Internalization Loop | — | not_applicable | not_validated | — |
+| [LIT-008](literature/LIT-008-evoontology.yaml) | EvoOntology: A Self-Evolving Ontology Layer for Data Agents | — | not_applicable | not_validated | — |
+| [LIT-009](literature/LIT-009-agora.yaml) | Agora: Git as Shared Memory for Collective AutoResearch | — | not_applicable | not_validated | — |
 <!-- research-inventory:end -->
 
 `H-XXX` and `EXP-XXX` records are tracked once carried out with a recorded result (listed

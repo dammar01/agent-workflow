@@ -1,0 +1,57 @@
+schema_version: 3
+id: LIT-008
+title: "EvoOntology: A Self-Evolving Ontology Layer for Data Agents"
+authors:
+  - Meiduo Chong
+  - Shaolei Zhang
+  - Ju Fan
+  - Xiaoyong Du
+year: 2026
+source: "arXiv:2609.15779 (cs.AI)"
+relationship: conceptually_related
+implementation_relationship: not_implemented
+summary: |
+  Problem statement and core thesis: Data agents face an "agent-data gap" over large,
+  heterogeneous sources: raw schema browsing causes repetitive exploration loops, whereas
+  static semantic prompts bloat context and go stale. EvoOntology proposes an interactive,
+  self-evolving ontology exposed via MCP instead of static prompt dumps.
+
+  Proposed mechanism and workflow: Encapsulates three layers behind an MCP server—Schema
+  Layer (node/edge types), Content Layer (typed graph of Terms, Mappings, Constraints,
+  Evidence), and Tool Layer (query/resolution tools keeping context compact)—built initially
+  by an autonomous builder agent and refined via:
+  1. Trajectory attribution analysis to locate specific ontology gaps or failures.
+  2. Typed edits targeting Schema, Content, or Tool components.
+  3. Backbone-conditional paired validation against the parent ontology version before
+     accepting any edit.
+
+  Data, experimental setup, and empirical results (as reported in paper/indexed summaries):
+  Evaluated across DDR-Bench (ReAct 69.5 -> initial 81.8 -> evolved 89.5; +17.8 mean across
+  six backbones), BIRD (63.6 -> 72.4), and InsightBench (53.2 -> 54.2). Reports that Tool Layer
+  edits accounted for 57% of total self-evolution gains.
+relevant_claims:
+  - "Structures external system knowledge as an interactive MCP layer split into Schema, Content (Terms, Mappings, Constraints, Evidence), and Tool layers rather than static prompt injections (arXiv:2609.15779)."
+  - "Updates the ontology through trajectory attribution, typed edits, and backbone-conditional paired validation against the parent version before accepting changes (arXiv:2609.15779)."
+  - "Reports gains on DDR-Bench (69.5 to 89.5), BIRD (63.6 to 72.4), and InsightBench (53.2 to 54.2), with Tool Layer edits accounting for 57% of evolution gains (arXiv:2609.15779)."
+relationship_notes: |
+  Relevant to Exoma's `core/knowledge/` and `core/graph/` (RQ-06). Exoma already guards
+  against stale second-truth drift via its 4-rung freshness ladder (`verify.py`) and branch
+  applicability (`retrieve.py`), but still injects `facts.json`, `knowledge.json`, and
+  `leads.json` as static sidecar files—and showed citation shortcuts in EXP-023 (`PC`) while
+  leaving `graph_leads` untested in EXP-023..026. EvoOntology's paired validation gate and
+  trajectory attribution are directly adaptable; adding a new MCP ontology server is premature
+  until `graph_leads` effectiveness is measured.
+limitations:
+  - "Verified against the arXiv:2609.15779 abstract and indexed summaries via search_web on 2026-12-02; full PDF tables and edit-type definitions were not read."
+  - "Requires a representative validation workload for paired evaluation; cold-start deployments without traffic cannot safely drive evolution."
+  - "Yields diminishing returns on small schemas or short-horizon tasks (InsightBench +1.0 point) while adding per-backbone governance overhead."
+notes: |
+  Epistemic separation (handoff §2.4):
+  - Primary paper findings: Three-layer MCP ontology (Schema/Content/Tool), trajectory attribution -> typed edits -> backbone-conditional paired validation, and DDR-Bench/BIRD/InsightBench results.
+  - Authors' interpretation: Interactive tool-mediated semantics and paired validation close the agent-data gap without prompt bloat.
+  - Secondary/AI synthesis boundary: Exact typed-edit taxonomy and failure traces require reading full PDF/GitHub repo (`ruc-datalab/EvoOntology`).
+  - Our interpretation (adapt vs defer): Adapt trajectory attribution + typed edits + paired validation before accepting knowledge/procedure updates; DEFER building an interactive MCP ontology server until Exoma's existing `graph_leads` and `core/knowledge/` show whether retrieval structure is the bottleneck. Evidence strength: preprint benchmark study (2026).
+
+disposition:
+  implementation_status: not_applicable
+  validation_status: not_validated

@@ -1,0 +1,59 @@
+schema_version: 3
+id: LIT-006
+title: "Evolver: Turning Agent Exploration into Evolving Capabilities"
+authors:
+  - Haoyang Zhang
+  - Qumeng Sun
+  - Xiao Zhang
+  - Xiang Liu
+  - Zhidong Fan
+  - Junjie Wang
+year: 2026
+source: "arXiv:2611.07595 (cs.SE, cs.AI)"
+relationship: conceptually_related
+implementation_relationship: not_implemented
+summary: |
+  Problem statement and core thesis: Coding and exploration agents discard hard-won procedural
+  knowledge in transient traces, repeating identical exploratory dead-ends. Evolver externalizes
+  procedural experience into structured, reviewable assets without updating model weights.
+
+  Proposed mechanism and workflow: Organizes experience into three asset types injected via
+  hooks, prompt context, or MCP channels (e.g., into Claude Code and Codex):
+  - `Gene`: compact, control-oriented reusable strategy/procedure with preconditions and
+    validation checks.
+  - `Capsule`: concrete execution episode linking a `Gene` to environment context and traces.
+  - `AntiGene`: negative procedural guidance capturing known failure patterns/actions to avoid.
+  Assets carry provenance (`Events`), undergo review/feedback evaluation, and are filtered or
+  withdrawn when failing or obsolete to limit interference.
+
+  Data, experimental setup, and empirical results (as reported in paper/indexed summaries):
+  Evaluated across Terminal-Bench 2.1, SWE-bench Multilingual, SWE-rebench, and GAIA. Across
+  320 paired executions, task success rate rose from 83.13% to 87.50% (+4.38 pp) while token
+  consumption fell 24.24% (1,641.1K to 1,243.3K); across 265 mutually successful pairs, token
+  usage fell 17.57% (1,278.2K to 1,053.6K).
+relevant_claims:
+  - "Separates reusable procedural strategies (`Gene`), concrete execution episodes (`Capsule`), and negative failure-avoidance guidance (`AntiGene`) with provenance (`Events`) and review/withdrawal lifecycles (arXiv:2611.07595)."
+  - "Conditions asset retrieval on explicit applicability preconditions (tools, runtime, problem patterns) rather than unconditional prompt injection (arXiv:2611.07595)."
+  - "Reports across 320 paired tasks (Terminal-Bench 2.1, SWE-bench Multilingual, SWE-rebench, GAIA) a success increase from 83.13% to 87.50% and a 24.24% token reduction (17.57% across 265 mutually successful pairs) (arXiv:2611.07595)."
+relationship_notes: |
+  Directly informs RQ-06 and RQ-08 on how concrete execution outcomes could become bounded
+  procedural guidance without duplicating Exoma's existing descriptive stores (`fact_store`,
+  `evidence_store`, `core/knowledge/`). Exoma 1.3.0 has concrete artifact provenance
+  (`evidence.jsonl`), factual claims (`facts.jsonl`), and descriptive docs (`core/knowledge/`),
+  but no procedural/negative-guidance layer and no outcome-driven review/withdrawal loop.
+  EXP-024 (`facts-only` 4/6 -> 1/6) and EXP-026 (decoy `rejection` 1/3) already illustrate the
+  interference risk Evolver warns against when unconditioned claims are injected.
+limitations:
+  - "Verified against the arXiv:2611.07595 abstract and indexed HTML/summary pages via search_web on 2026-12-02; exact withdrawal thresholds and per-benchmark breakdowns in PDF were not read."
+  - "Curation, indexing, review, and withdrawal introduce maintenance overhead that must be weighed against reuse savings."
+  - "Negative guidance (`AntiGene`) without strict preconditions/expiry risks over-avoidance of valid actions when repository conditions change."
+notes: |
+  Epistemic separation (handoff §2.4):
+  - Primary paper findings: Gene/Capsule/AntiGene separation, precondition-gated injection, review/withdrawal lifecycle, and 320-pair success/token results.
+  - Authors' interpretation: Structured procedural experience beats raw trace retention and improves both success rate and token efficiency.
+  - Secondary/AI synthesis boundary: Per-benchmark split across Terminal-Bench/SWE-bench/GAIA and exact withdrawal algorithms require full-PDF check.
+  - Our interpretation (adapt vs do not transfer): Adapt explicit episode provenance, strict applicability preconditions, and bounded/expiring negative failure warnings; do NOT copy the three-type Gene/Capsule/AntiGene data model on top of Exoma's `facts`/`evidence`/`knowledge` without deduplicating responsibilities. Evidence strength: preprint empirical evaluation (2026).
+
+disposition:
+  implementation_status: not_applicable
+  validation_status: not_validated

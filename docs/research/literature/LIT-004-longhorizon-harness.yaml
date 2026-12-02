@@ -1,0 +1,61 @@
+schema_version: 3
+id: LIT-004
+title: "LongHorizon-Harness: Advancing Long-Horizon Agents for Real-World Tasks"
+authors:
+  - Ziyu Ma
+  - Hailang Huang
+  - Shun Zou
+  - Yong Wang
+  - Shidong Yang
+  - Yiming Hu
+  - Fei Wei
+  - Xiangxiang Chu
+year: 2026
+source: "arXiv:2608.01964 (cs.AI, cs.CV)"
+relationship: conceptually_related
+implementation_relationship: not_implemented
+summary: |
+  Problem statement and core thesis: Long-horizon LLM agents degrade when execution history,
+  mutable task state, and self-assessment share a single growing context window, causing context
+  rot, premature completion claims, and propagation of unverified errors across steps. The
+  paper reformulates long-horizon execution as an explicit externalized task-state management
+  problem.
+
+  Proposed mechanism and workflow: Introduces the Manage-Execute-Audit (MEA) loop plus a
+  lightweight AgentAdapter layer compatible with CLI and desktop harnesses (e.g., Claude Code,
+  Codex, OpenClaw):
+  1. Manager maintains master task state outside execution context and issues bounded subtask
+     contracts with objective acceptance criteria.
+  2. Fresh-Context Executor runs each subtask in a clean context window without prior clutter.
+  3. Read-Only Auditor independently checks environment state (files, outputs, tests, ports)
+     against acceptance criteria before allowing master state transitions.
+
+  Data, experimental setup, and empirical results (as reported in paper/indexed summaries):
+  Evaluated on WeaveBench (Qwen 3.7-Plus: 51.8% to 80.7%), Terminal-Bench 2.1 (Qwen 3.7-Plus:
+  69.7% to 77.2%), and OSWorld 2.0 (Qwen 3.7-Plus: 2.8% to 8.3%; Claude Opus 4.7 subset:
+  20.0% to 34.3%).
+relevant_claims:
+  - "Decouples long-horizon execution into Manage (externalized master state + subtask contracts), Execute (fresh-context worker), and Audit (read-only environment verification) before state updates (arXiv:2608.01964)."
+  - "Requires acceptance criteria verifiable against external environment state rather than unverified LLM self-assessment to prevent error propagation across stages (arXiv:2608.01964)."
+  - "Reports benchmark improvements on WeaveBench (51.8% to 80.7% on Qwen 3.7-Plus), Terminal-Bench 2.1 (69.7% to 77.2%), and OSWorld 2.0 (2.8% to 8.3%; 20.0% to 34.3% on an Opus 4.7 subset) (arXiv:2608.01964)."
+relationship_notes: |
+  Conceptually aligned with Exoma's split between deterministic runtime state, main-agent
+  orchestration, and read-only delegated inspection/verification (RQ-10, RQ-11). Unlike MEA's
+  fresh-context Executor, Exoma 1.3.0 keeps implementation inside a persistent main-agent
+  session (CASE-028: 258k median final context) and derives `incomplete` verify verdicts
+  whenever read-only reviewers list `not_verified` gaps even with passing runtime tests
+  (CASE-032). Full architecture mapping to newer Exoma revisions is deferred to synthesis.
+limitations:
+  - "Verified against the arXiv:2608.01964 abstract and indexed HTML/summary pages via search_web on 2026-12-02; full PDF tables, ablation details, and per-task cost breakdowns were not read."
+  - "Applicability assumes subtasks admit objective environment-verifiable acceptance criteria; semantic/design judgment tasks still require human or independent review."
+  - "Does not address cross-task historical knowledge reuse or negative-transfer filtering (RQ-06, RQ-08)."
+notes: |
+  Epistemic separation (handoff §2.4):
+  - Primary paper findings: MEA three-role loop, externalized task contracts, AgentAdapter, and reported WeaveBench/Terminal-Bench 2.1/OSWorld 2.0 scores.
+  - Authors' interpretation: Separating execution context from state tracking and independent auditing removes context rot and error propagation.
+  - Secondary/AI synthesis boundary: Benchmark figures match indexed arXiv summaries but were not cross-checked against PDF appendix tables or failure logs.
+  - Our interpretation (adapt vs do not transfer): Candidate mechanisms worth adapting are explicit task contracts with objective acceptance criteria at plan/verify boundaries and blocking audit-before-transition checks; do NOT force fresh-context resets for every small edit in normal coding workflows without measuring token/latency overhead (cf. EXP-027). Evidence strength: preprint empirical evaluation (2026).
+
+disposition:
+  implementation_status: not_applicable
+  validation_status: not_validated
