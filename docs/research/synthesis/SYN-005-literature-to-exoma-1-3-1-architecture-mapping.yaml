@@ -1,0 +1,152 @@
+schema_version: 3
+id: SYN-005
+title: Literature-to-architecture-to-evidence mapping for Exoma 1.3.1 problem-solving and knowledge utilization
+date: 2026-12-03
+status: final
+question: |
+  Which mechanisms from primary agent-harness and memory literature (LIT-003 through LIT-009 plus
+  six supporting references) are already implemented in Exoma 1.3.1 (9cb641a), where genuine
+  capability, observability, effectiveness, or applicability gaps remain across Selection,
+  Judgment, Application, and Feedback, and which engineering or validation actions follow without
+  adding unnecessary orchestration complexity?
+sources:
+  - LIT-003
+  - LIT-004
+  - LIT-005
+  - LIT-006
+  - LIT-007
+  - LIT-008
+  - LIT-009
+  - H-004
+  - H-027
+  - H-028
+  - H-029
+  - EXP-022
+  - EXP-023
+  - EXP-024
+  - EXP-025
+  - EXP-026
+  - EXP-027
+external_sources:
+  - "Metis: Memory Foundation Model (arXiv:2607.26760) — supporting contrast: native foundation-model memory vs Exoma external memory boundary"
+  - "Memory in the Age of AI Agents (arXiv:2512.13564) — supporting taxonomy for factual, experiential, and procedural agent memory"
+  - "Human-Inspired Perspectives: A Survey on AI Long-Term Memory (arXiv:2411.00489) — supporting long-term memory organization and forgetting/consolidation trade-offs"
+  - "Trajectory2Gym (arXiv:2610.33568) — supporting trajectory quality and learning strictly from observable execution records"
+  - "Scaling Agentic Data for Long-Horizon Terminal Intelligence (arXiv:2610.13166; handoff label TerminalHorizon) — supporting long-horizon task design and robustness measurement boundaries"
+  - "How AI Impacts Skill Formation (arXiv:2601.20245) — supporting human oversight and comprehension-debt risks under automation"
+  - "Installed Exoma 1.3.1 (9cb641a6bf10bc8668af60bbddfcdb335e6dc8c6) source audit under agent-workflow .venv"
+shared_ideas:
+  - "External scaffolding — separating task state, control state, epistemic verification, and reasoning roles — can evolve agent reliability without altering foundation model weights (LIT-003, LIT-004, LIT-005, arXiv:2607.26760 contrast)."
+  - "Storing facts or procedures does not guarantee net benefit: unranked or unverified historical context causes distraction, negative transfer, and citation shortcuts (LIT-005, LIT-006, LIT-007, EXP-023, EXP-024, EXP-026)."
+  - "Freshness checks against current repository state, paired provenance/reconciliation, and explicit withdrawal rules are required to keep historical artifacts from overriding direct code inspection (LIT-006, LIT-007, LIT-008, LIT-009)."
+differences:
+  - "LongHorizon-Harness (LIT-004) and StateM (LIT-005) center on declarative phase runbooks and in_hook/before_transfer procedural injection, whereas Evolver (LIT-006) and R2Orch (LIT-007) formalize experience assets (Gene/Capsule/AntiGene) and active skill withdrawal."
+  - "EvoOntology (LIT-008) focuses on typed schema/ontology edits with paired validation and AGORA (LIT-009) models shared multi-contributor research DAGs, whereas Exoma keeps promoted knowledge lightweight and descriptive alongside raw repository source truth."
+  - "Metis (arXiv:2607.26760) internalizes memory inside model weights and representation layers, falling outside Exoma's Cognitive Extension (P2) and External Memory (P1) architecture."
+synthesis: |
+  1. Literature Coverage
+  Primary taxonomy and harness works establish three distinct design layers around coding agents
+  without weight updates (LIT-003, arXiv:2512.13564, arXiv:2411.00489): (a) structural execution
+  control separating Manager/Executor/Auditor roles with checked transitions and phase-local
+  procedures (LIT-004, LIT-005, arXiv:2610.13166); (b) experiential memory separating concrete
+  capsules from reusable procedural guidance and failure warnings with evaluation and withdrawal
+  gates (LIT-006, LIT-007, arXiv:2610.33568); and (c) epistemically grounded representation and
+  Git-backed provenance linking claims to verifiable artifacts (LIT-008, LIT-009). Human oversight
+  evidence (arXiv:2601.20245) and native-memory work (arXiv:2607.26760) bound scope: Exoma
+  targets external problem-solving and human accountability, not weight-level memory or autonomous
+  multi-agent swarms.
+
+  2. Exoma 1.3.1 Architecture Mapping (Full-Knowledge Utilization)
+  Inspection of installed Exoma 1.3.1 (pin 9cb641a) shows substantial external infrastructure is
+  already implemented across separate modules and injected via explicit epistemic framing rather than
+  merged uncritically:
+  - Selection & Context Acquisition: `exoma/core/evidence/fact_store.py:940-986` (`load_relevant`)
+    filters unplaceable/stale anchors before relevance scoring (floor `fact_min_relevance`), deduplicates,
+    and sorts deterministically; `exoma/core/knowledge/retrieve.py:25-54` defines applicability
+    constants and `DEFAULT_LIMIT=3` (lines 25-32) alongside `_score` mirroring lexical+path scoring
+    (lines 35-54); `exoma/core/prompt/prompt_builder.py:225-285`
+    points delegated workers to separate `leads.json`, `facts.json`, `knowledge.json`, and `e2e_knowledge.json`
+    sidecars labeled explicitly as weak hints, unverified leads, or descriptive data only.
+  - Judgment & Continuity: `exoma/core/knowledge/verify.py:35-70` (`verify_source`) implements a
+    5-rung freshness ladder (`SOURCE_MISSING`..`FRESH_COMMIT`), treating user-sourced clarifications as
+    intent-preserving; `exoma/core/knowledge/reconcile.py:1-60` separates `NEW`/`UNVERIFIED`/`UNCHANGED`/
+    `UPDATE`/`CONFLICT` during promotion; `exoma/core/evidence/evidence_store.py:420-460`
+    (`find_fresh_with_reason`) tracks exact-query `hit`/`stale`/`no_prior` reuse; `exoma/core/evidence/verify_followup.py:1-60`
+    pins execution-scoped continuity and finding history across verification rounds.
+  - Application: `exoma/core/runtime/execution.py:302-395` (`record_plan`, `approval_binding`,
+    `begin_execution`) validates and stores schema-checked plan `files` scope, binds approval
+    snapshots, and consumes single-use human `-y` tokens before execution opens.
+  - Feedback & Telemetry: `exoma/core/audit/task_telemetry.py:57-91` (`record_skill`) and
+    `exoma/core/audit/audit.py:26-70` (`load_audit`, `report`) record append-only fail-open usage,
+    skill, verdict, edit, and commit trails.
+
+  3. Identified Gaps (Selection, Judgment, Application, Feedback)
+  Cross-referencing architecture against EXP-022..027 and literature isolates targeted gaps while
+  avoiding duplicate subsystems:
+  - Gap 1 — Effectiveness & Negative Transfer in Fact Selection (Effectiveness / Applicability Gap):
+    Even with `fact_store.py` anchor checks, `EXP-024` showed `facts-only` regressed pass rate
+    (`4/6` to `1/6`) vs `baseline`, `EXP-026` showed pre-StateM decoy `rejection` at only `1/3`, and
+    `EXP-023` observed `PC` `full-knowledge` citation shortcuts (`H-004` `partially_supported`).
+    Lexical+path relevance alone cannot distinguish helpful constraints from plausible distractors.
+  - Gap 2 — Procedural & Postmortem Experience Representation (Capability Gap, bounded):
+    Exoma holds declarative project knowledge (`knowledge/`) and anchored facts (`fact_store.py`),
+    plus execution continuity (`verify_followup.py`), but lacks phase-local procedural applicability
+    metadata or structured failure/anti-pattern withdrawal like StateM postmortem practices
+    (LIT-005) or Evolver/R2Orch lifecycle evaluation (LIT-006, LIT-007).
+  - Gap 3 — Outcome-Driven Knowledge Feedback & Demotion (Implementation / Observability Gap):
+    Across inspected knowledge, evidence, runtime execution, and telemetry modules (`fact_store.py`,
+    `knowledge/reconcile.py`, `task_telemetry.py`, `audit.py`), recording is append-only/read-time
+    pruned (`fact_store.prune`), with no automated verification-failure or rework feedback loop that
+    demotes misleading facts/procedures or measures per-injection causal impact in production.
+    (Note: non-inspected CLI callers across other providers remain unverified.)
+  - Gap 4 — Longitudinal Real-Repo Effectiveness & Host Acceptance (Effectiveness Gap):
+    Micro-corpus gains in `EXP-024`, `EXP-025`, `EXP-026`, `EXP-027` (`H-004`, `H-027`, `H-028`,
+    `H-029`) establish bounded mechanisms on 5-file tasks, whereas multi-project causal generalization
+    and full live host approval/execution trials remain unvalidated (`EXP-023` real tasks `0/9` -> `1/9`).
+  - Gap 5 — Literature-to-System Mismatches (Explicitly Rejected Scope):
+    Native weight-level memory (arXiv:2607.26760), full recursive self-play multi-agent swarms
+    (LIT-007 full architecture), standalone external ontology servers (LIT-008 heavy layer), and
+    multi-contributor DAG engines (LIT-009 swarm scope) conflict with Exoma's deterministic control
+    plane and two-role human-in-the-loop architecture.
+
+  4. Decision Recommendations & Priorities
+  - Adopt: keep four-sidecar epistemic separation (`prompt_builder.py:225-285`), 5-rung source
+    freshness (`verify.py:35-70`), `reconcile_claim` conflict escalation (`reconcile.py:1-60`),
+    execution-scoped verification continuity (`EXP-022`/`EXP-025`, `H-027`), and `N=2` serial
+    decomposition default over uncalibrated `K`-subagent fan-out (`EXP-027`, `H-029`).
+  - Adapt: (Priority 1) tighten fact/knowledge ranking and anti-distractor gating — e.g. confidence/utility
+    or postmortem applicability tags informed by `LIT-005`/`LIT-006` without cloning `Gene/Capsule`
+    schemas; (Priority 2) connect telemetry outcomes (`task_telemetry.py`) to lightweight demotion or
+    withdrawal audits (`LIT-007` withdrawal signal); (Priority 3) selective phase-local guard/practice
+    hints informed by StateM `before_transfer` semantics inside existing lifecycle gates (`execution.py`).
+  - Validate: before introducing any new procedural store, validate distraction suppression and
+    outcome-backed demotion against paired/adversarial counterfactual comparisons anchored to
+    `EXP-026` (`adaptation`, `correction`, `reuse`, `decoy rejection`) and real multi-file repositories.
+  - Defer: `LIT-008` graph-ontology servers and `LIT-009` shared Git research DAGs for internal
+    runtime state until single-agent knowledge feedback proves measurable value.
+  - Reject: native foundation-model memory changes (`arXiv:2607.26760`) and unbounded multi-agent
+    decomposition (`EXP-027` showed `2.41x` token cost with lower pass rate at `N=2+K=3`).
+implication: |
+  SYN-005 completes the documentation-side Phase 2 deliverables of the 2026-12-02 Exoma mapping
+  handoff without adding duplicate hypotheses/experiments or touching Exoma runtime code: existing
+  evidence in `EXP-022..027` (`H-004`, `H-027..029`) already resolves verification continuity and
+  pre-StateM decomposition/transfer baselines, isolating Distractor Filtering (`Gap 1`), Bounded
+  Procedural Applicability (`Gap 2`), and Outcome-Driven Knowledge Demotion/Feedback (`Gap 3`) as
+  the only high-priority engineering/validation targets for Exoma post-1.3.1.
+hypotheses_generated: []
+confidence:
+  level: medium
+  reason: |
+    Directly grounded in installed Exoma 1.3.1 (`9cb641a`) source inspection, tracked `LIT-003..009`,
+    and controlled `EXP-022..027` results; limited to medium because longitudinal real-repository
+    generalization and telemetry callers outside inspected core modules were not executed live.
+open_questions:
+  - "Which lightweight applicability/demotion signal (task-outcome correlation vs explicit postmortem invalidation) lowers decoy distraction (`EXP-026` 1/3 -> target) without blocking valid exploration (`EXP-024` regression)?"
+  - "Does `EXP-023`-style knowledge reuse improve real multi-file repository task success once distraction suppression and outcome demotion are active?"
+disposition:
+  implementation_status: not_applicable
+  validation_status: not_validated
+questions:
+  - RQ-06
+  - RQ-07a
+  - RQ-08

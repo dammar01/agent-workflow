@@ -9,7 +9,7 @@ what_exists: |
   controlled pre-StateM experience-transfer baseline (EXP-026, H-028 on Exoma 1.3.0)
   measured `adaptation` 3/3, `correction` 3/3, `reuse` 2/3, and decoy `rejection` 1/3 on a
   micro-corpus. General-purpose strategy learning and real-repository transfer remain open.
-records: [H-028, EXP-026]
+records: [H-028, EXP-026, SYN-005]
 notes: |
   Converted from the questions.md table on 2026-09-29 (DEC-017); the question was first
   recorded before agent-workflow 3.7.3.

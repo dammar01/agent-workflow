@@ -346,6 +346,7 @@ the check fails when it is stale. Research questions per record: [questions.md](
 | [H-027](hypotheses/H-027-first-failure-survives-verification-boundaries.yaml) | A recorded fresh failure remains usable at the next verification boundary | closed | not_applicable | observed | — |
 | [H-028](hypotheses/H-028-experience-transfer-via-facts-and-knowledge.yaml) | Pre-StateM fact and knowledge injection transfers selectively across reuse, adaptation, and correction while remaining vulnerable to misleading decoy facts | closed | not_applicable | observed | — |
 | [H-029](hypotheses/H-029-decomposition-scaling-curve-and-fanout.yaml) | Two-agent serial decomposition improves cross-module signal over single-agent CLI while K-subagent fan-out degrades net efficiency on bounded repositories | closed | not_applicable | observed | — |
+| [SYN-005](synthesis/SYN-005-literature-to-exoma-1-3-1-architecture-mapping.yaml) | Literature-to-architecture-to-evidence mapping for Exoma 1.3.1 problem-solving and knowledge utilization | final | not_applicable | not_validated | — |
 | [LIT-001](literature/LIT-001-raven-harness-of-harnesses.yaml) | Raven: The Harness of Harnesses for Composable Agentic Intelligence | — | not_applicable | not_validated | — |
 | [LIT-002](literature/LIT-002-the-extended-mind.yaml) | The Extended Mind | — | not_applicable | not_validated | — |
 | [LIT-003](literature/LIT-003-self-improvements-in-modern-agentic-systems.yaml) | Self-Improvements in Modern Agentic Systems: A Survey | — | not_applicable | not_validated | — |
@@ -357,8 +358,7 @@ the check fails when it is stale. Research questions per record: [questions.md](
 | [LIT-009](literature/LIT-009-agora.yaml) | Agora: Git as Shared Memory for Collective AutoResearch | — | not_applicable | not_validated | — |
 <!-- research-inventory:end -->
 
-`H-XXX` and `EXP-XXX` records are tracked once carried out with a recorded result (listed
-above); no `SYN-XXX` record is tracked yet.
+`H-XXX` and `EXP-XXX` records are tracked once carried out with a recorded result, and `SYN-XXX` records once finalized (`SYN-005` tracked above; `SYN-002`–`SYN-004` remain drafts).
 
 ### Drafts
 
