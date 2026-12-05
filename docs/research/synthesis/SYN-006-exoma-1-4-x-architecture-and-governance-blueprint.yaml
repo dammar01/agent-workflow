@@ -1,0 +1,106 @@
+schema_version: 3
+id: SYN-006
+title: Empirical Stage 0-2 findings on Exoma 1.3.3 and architecture blueprint for v1.4.x epistemic governance
+date: 2026-12-06
+status: final
+question: |
+  What do Stage 0 offline attribution/replay (538 calls), Stage 1 pinned Exoma 1.3.3
+  re-baselines (post-8aefc1c), and Stage 2 non-blocking probes (graph leads, distractor/bad-cache
+  stress, progressive disclosure) establish as verified gaps vs micro-corpus artifacts, and
+  which four runtime contracts must Exoma v1.4.x implement while preserving bounded two-role
+  epistemic governance?
+sources:
+  - DEC-066
+  - DEC-070
+  - H-004
+  - H-028
+  - H-029
+  - EXP-023
+  - EXP-024
+  - EXP-026
+  - EXP-027
+  - SYN-005
+external_sources:
+  - "Stage 0 & Stage 2 offline audit (`tools/maintain/audit_knowledge_lifecycle.py`, `docs/evaluation/stage2-probes/lifecycle_calibration.json`, 538 calls, 323 placeable facts)"
+  - "Stage 1 Exoma 1.3.3 (`3f9c73ad`, post-`8aefc1c`) re-baseline (`docs/evaluation/followup-1.3.3-rebaseline/experience_transfer.json` & `exp023b.json`)"
+  - "Stage 2 Exoma 1.3.3 live probes (`tools/maintain/run_stage2_suite.py`, `docs/evaluation/stage2-probes/results.json`, `codex/gpt-6-luna`, repeats=3)"
+  - "Installed Exoma 1.3.3 source audit (`fact_store.py`, `evidence_store.py`, `prompt_builder.py`, `task_telemetry.py`, `e2e/knowledge.py`, `executor.py`)"
+shared_ideas:
+  - "Exoma's moat is epistemic and execution governance (`CHARTER.md`, two fixed roles, anchor certification), not ungrounded general-assistant skill accumulation."
+  - "Harness defects explained part of EXP-024/026 regression (Stage 1 recovered decoy rejection 1/3 -> 3/3 and facts-only 1/6 -> 5/6 on Exoma 1.3.3), but real-repo offline data exposes deeper runtime gaps hidden by saturated micro-corpora."
+  - "Soft demotion of uncited facts must remain strictly separated from hard quarantine on verified failures so sparse valid repository facts are not evicted by exploratory `incomplete` calls."
+differences:
+  - "Time-based decay (`stale_days=14`, `archive_days=30`) cut false evictions (`11.58%` vs `75.79%` in `outcome_anchor_k2`) but removed almost no distractors (`0.53%`), whereas fail-only quarantine plus clean uncited decay (`soft_demotion`) raised citation precision to `0.1252` (`+11.4%` relative to `anchor_only` `0.1124`) while cutting quarantine skips by `88.8%` (`20086 -> 2247`)."
+  - "Semantic cache reuse (`evidence_store._is_fresh`) gates strictly on line-anchor integrity, not output completeness or outcome utility (`EXP-A2b bad-cache-warmup` reused an incomplete stub 3/3 times at `2.96s`, `0` tokens, `signal_score=0.0`)."
+  - "Compact pointer facts (`120` chars) vs verbose claims (`400` chars) reached parity (`0.8333` signal, `1/3` pass) on a 2-fact micro-corpus (`EXP-B2`), showing progressive disclosure saves mainly when candidate fan-out or four-sidecar bloat scales past micro-corpus size."
+synthesis: |
+  1. Consolidated Empirical Baseline (Stage 0 -> Stage 2 on Exoma 1.3.3 / 3f9c73ad)
+  - Stage 0 offline attribution & counterfactual replay (`538` archived calls, `323` placeable facts):
+    `131` calls carry recorded `served_facts` (`484` served, `117` cited, `367` ignored = `24.17%`
+    citation rate; `253` uncited on failed/incomplete calls). Over `200` `evidence.jsonl` rows,
+    `32` had `anchors_complete=True` (`1` zero-citation bad-cache candidate, `3.12%`).
+    Replaying curator policies (`audit_knowledge_lifecycle.py`) after separating `stale_days=14`
+    (`7810` skips) from `archive_days=30` (`1512` skips) yielded:
+      * `anchor_only`: `845` served, `95` cited, precision `0.1124`, `0` false evictions.
+      * `time_decay`: `842` served, `96` cited, precision `0.1140`, false eviction `0.1158`, distractor reduction `0.0053`.
+      * `outcome_anchor_k2`: `552` served, `67` cited, precision `0.1214`, false eviction `0.7579` (`20086` quarantined skips; exacerbated because `264/538` calls have verdict `incomplete`).
+      * `soft_demotion` (clean/incomplete uncited lowers rank, drops below `2.0` only at `>=3` uncited serves; quarantine only on explicit `fail`): `647` served, `81` cited, precision `0.1252`, `2247` quarantined skips, distractor reduction `0.2453`, false eviction `0.5684`.
+  - Stage 1 re-baseline (post-`8aefc1c`, `repeats=3`, `codex/gpt-6-luna`):
+    `experience_transfer` hit `reuse 2/3` (`0.9167` signal), `rejection 3/3`, `adaptation 3/3`,
+    `correction 3/3`; `EXP-023b` hit `baseline 5/6`, `facts-only 5/6`, `evidence-only 5/6` (`2.87s`,
+    `0` tokens), `knowledge-only 6/6`, `evidence+knowledge 6/6` (`2.86s`, `0` tokens), `full 5/6`
+    (reusing a flawed `2/3` cached warmup).
+  - Stage 2 live & deterministic probes (`run_stage2_suite.py`, `repeats=3`):
+    * Tier-0 (`4/4` pass, `0` tokens): `stale_archive_separation`, `evidence_incomplete_anchor_gate`,
+      `telemetry_partial_stream`, and `e2e_knowledge_lifecycle` all pass and stay locked by CI.
+    * `EXP-A3` (`graph_leads_enabled`): `leads-on` raised pass rate `1/3 -> 2/3` and mean signal
+      `0.8667 -> 0.9333` (`file_coverage=1.0`) for `+10.8%` input tokens (`363450` vs `328036`).
+    * `EXP-A2b` (distractors + polluted cache): `distractor-heavy` held `3/3` (`1.0` signal) on
+      `MICRO_CORPUS`, whereas `bad-cache-warmup` reproduced Exoma's semantic blind spot `3/3`
+      times (`0/3` pass, `0.0` signal, `2.96s`, `0` tokens, `reuse_outcome=hit`).
+    * `EXP-B2` (`pointer-compact` `120` chars vs `full-claim` `400` chars): parity at `1/3`
+      (`0.8333` signal), confirming micro-corpus saturation for small stores.
+
+  2. Stage 3 Architecture Blueprint for Exoma v1.4.x (Target Runtime Changes Upstream)
+  Because `pyproject.toml` pins Exoma externally, `v1.4.x` changes target four core Exoma modules
+  staged against `tests/checks/v14x_contracts.py`:
+  - Pillar 1 (`exoma.core.evidence.fact_store`): mirror `e2e/knowledge.py`'s outcome feedback into
+    code facts using separated counters: `soft_demotes` decays rank cleanly on uncited passing
+    serves (`_record_usage` + `served_fact_refs`), reserving hard quarantine strictly for explicit
+    verification/execution failures or refutations (never `incomplete` explore runs).
+  - Pillar 2 (`exoma.core.evidence.evidence_store`): extend `evidence_store.record` & `_is_fresh`
+    with output quality/completeness metadata (`verdict`, `signal`/`citation` sufficiency, optional
+    invalidation on subsequent verify fail) so incomplete warmups cannot lock sessions into `2.96s`
+    zero-token wrong answers (`bad-cache-warmup` mitigation).
+  - Pillar 3 (`exoma.core.prompt.prompt_builder` & `executor.py`): keep graph leads enabled
+    (`EXP-A3` gain), unify the four prompt sidecars (`facts`, `leads`, `knowledge`, `e2e`) under
+    a shared token-budget allocator, and support compact pointer-first entries when candidate
+    volume grows beyond `MICRO_CORPUS`.
+  - Pillar 4 (`exoma.core.audit.task_telemetry`): link `served_facts` -> cited vs ignored ->
+    verified outcome (`pass`/`fail`/`refuted`) in telemetry so ongoing lifecycle calibration needs
+    no ad-hoc call-folder reconstruction.
+implication: |
+  Stage 3 architectural specifications and offline regression contracts (`tests/checks/v14x_contracts.py`,
+  `tests/checks/stage2_suite.py`) are ready in `agent-workflow`. Upstream Exoma `v1.4.x` patches
+  should target Pillars 1-4 in order (`evidence_store` cache quality gate and `fact_store` soft
+  demotion first) and re-run `stage2-suite` (strict mode) + `v14x-contracts` once `pyproject.toml`
+  bumps past `3f9c73ad`.
+hypotheses_generated: []
+confidence:
+  level: high
+  reason: |
+    Grounded directly in Stage 0/2 offline audits (`538` real calls), Stage 1 `1.3.3` baselines,
+    Stage 2 (`r=3`) subscription measurements (`results.json`), and direct inspection of pinned
+    Exoma `1.3.3` sources and callers (`executor.py`, `fact_store.py`, `evidence_store.py`,
+    `prompt_builder.py`, `task_telemetry.py`).
+open_questions:
+  - "At what exact `soft_demotes` cap should uncited facts rank below new candidates without dropping sparse valid facts below `fact_min_relevance`?"
+  - "Which lightweight completeness signal best guards `evidence_store.record` against incomplete warmups without rejecting valid concise answers?"
+disposition:
+  implementation_status: not_implemented
+  validation_status: observed
+questions:
+  - RQ-06
+  - RQ-07a
+  - RQ-08
+  - RQ-16

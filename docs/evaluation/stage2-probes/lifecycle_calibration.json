@@ -1,0 +1,261 @@
+{
+  "export": {
+    "schema": 1,
+    "recount": "on the machine holding the inputs only: inputs are private transcripts, usage streams and git history; the method is public, the data is not"
+  },
+  "provenance": {
+    "metrics_version": 2,
+    "metrics": {},
+    "producer": "tools.maintain.audit_knowledge_lifecycle",
+    "tool_commit": null,
+    "params": {
+      "stale_days": 14,
+      "archive_days": 30,
+      "fail_thresholds": [
+        2,
+        3
+      ],
+      "excluded": 0
+    },
+    "inputs": {
+      "files": 1618,
+      "bytes": 12738470,
+      "sha256": "7ec6f9d2184fca594865e12f21942d82520293ee23f821cdf9dfed7853f3d385"
+    },
+    "generated_at": "2026-12-05T17:42:21+00:00",
+    "recount": "on the machine holding the inputs only: inputs are private transcripts, usage streams and git history; the method is public, the data is not"
+  },
+  "stage": "stage0-offline-audit",
+  "projects": 1,
+  "skipped": {},
+  "aggregate": {
+    "exp_a4_attribution": {
+      "total_calls": 538,
+      "calls_with_recorded_served": 131,
+      "recorded_served": 484,
+      "recorded_cited": 117,
+      "recorded_ignored": 367,
+      "served_on_failed_or_incomplete": 341,
+      "uncited_on_failed_or_incomplete": 253,
+      "distinct_served_facts": 129,
+      "recorded_citation_rate": 0.2417
+    },
+    "exp_a4_evidence_cache": {
+      "total_entries": 200,
+      "anchors_complete_true": 32,
+      "anchors_complete_false": 168,
+      "bad_cache_candidates": 1,
+      "bad_cache_rate_among_complete": 0.0312,
+      "bad_reasons": {
+        "zero_citations": 1
+      }
+    },
+    "exp_b1_curator_replay": {
+      "anchor_only": {
+        "calls": 538,
+        "candidates_total": 25284,
+        "served": 845,
+        "cited": 95,
+        "uncited_distractors": 750,
+        "false_evictions": 0,
+        "stale_skipped": 0,
+        "archived_skipped": 0,
+        "stale_or_archived_skipped": 0,
+        "quarantined_skipped": 0,
+        "soft_demoted_below_floor": 0,
+        "citation_precision": 0.1124,
+        "false_eviction_rate_vs_anchor": 0.0,
+        "distractor_reduction_vs_anchor": 0.0
+      },
+      "time_decay": {
+        "calls": 538,
+        "candidates_total": 15962,
+        "served": 842,
+        "cited": 96,
+        "uncited_distractors": 746,
+        "false_evictions": 11,
+        "stale_skipped": 7810,
+        "archived_skipped": 1512,
+        "stale_or_archived_skipped": 9322,
+        "quarantined_skipped": 0,
+        "soft_demoted_below_floor": 0,
+        "citation_precision": 0.114,
+        "false_eviction_rate_vs_anchor": 0.1158,
+        "distractor_reduction_vs_anchor": 0.0053
+      },
+      "outcome_anchor_k2": {
+        "calls": 538,
+        "candidates_total": 5198,
+        "served": 552,
+        "cited": 67,
+        "uncited_distractors": 485,
+        "false_evictions": 72,
+        "stale_skipped": 0,
+        "archived_skipped": 0,
+        "stale_or_archived_skipped": 0,
+        "quarantined_skipped": 20086,
+        "soft_demoted_below_floor": 0,
+        "citation_precision": 0.1214,
+        "false_eviction_rate_vs_anchor": 0.7579,
+        "distractor_reduction_vs_anchor": 0.3533
+      },
+      "outcome_anchor_k3": {
+        "calls": 538,
+        "candidates_total": 11823,
+        "served": 590,
+        "cited": 70,
+        "uncited_distractors": 520,
+        "false_evictions": 67,
+        "stale_skipped": 0,
+        "archived_skipped": 0,
+        "stale_or_archived_skipped": 0,
+        "quarantined_skipped": 13461,
+        "soft_demoted_below_floor": 0,
+        "citation_precision": 0.1186,
+        "false_eviction_rate_vs_anchor": 0.7053,
+        "distractor_reduction_vs_anchor": 0.3067
+      },
+      "soft_demotion": {
+        "calls": 538,
+        "candidates_total": 23037,
+        "served": 647,
+        "cited": 81,
+        "uncited_distractors": 566,
+        "false_evictions": 54,
+        "stale_skipped": 0,
+        "archived_skipped": 0,
+        "stale_or_archived_skipped": 0,
+        "quarantined_skipped": 2247,
+        "soft_demoted_below_floor": 3774,
+        "citation_precision": 0.1252,
+        "false_eviction_rate_vs_anchor": 0.5684,
+        "distractor_reduction_vs_anchor": 0.2453
+      }
+    }
+  },
+  "per_project": {
+    "PA": {
+      "placeable_facts": 323,
+      "calls_replayed": 538,
+      "exp_a4_attribution": {
+        "total_calls": 538,
+        "outcome_counts": {
+          "unknown": 197,
+          "incomplete": 264,
+          "fail": 74,
+          "pass": 3
+        },
+        "calls_with_recorded_served": 131,
+        "recorded_served": 484,
+        "recorded_cited": 117,
+        "recorded_ignored": 367,
+        "recorded_citation_rate": 0.2417,
+        "served_on_failed_or_incomplete": 341,
+        "uncited_on_failed_or_incomplete": 253,
+        "distinct_served_facts": 129,
+        "threshold_stats": {
+          "k2": {
+            "facts_with_fail_cooccurrence_ge_k": 61,
+            "facts_with_uncited_or_fail_ge_k": 77
+          },
+          "k3": {
+            "facts_with_fail_cooccurrence_ge_k": 36,
+            "facts_with_uncited_or_fail_ge_k": 50
+          }
+        }
+      },
+      "exp_a4_evidence_cache": {
+        "total_entries": 200,
+        "anchors_complete_true": 32,
+        "anchors_complete_false": 168,
+        "bad_cache_candidates": 1,
+        "bad_cache_rate_among_complete": 0.0312,
+        "bad_reasons": {
+          "zero_citations": 1
+        }
+      },
+      "exp_b1_curator_replay": {
+        "anchor_only": {
+          "calls": 538,
+          "candidates_total": 25284,
+          "served": 845,
+          "cited": 95,
+          "uncited_distractors": 750,
+          "false_evictions": 0,
+          "stale_skipped": 0,
+          "archived_skipped": 0,
+          "stale_or_archived_skipped": 0,
+          "quarantined_skipped": 0,
+          "soft_demoted_below_floor": 0,
+          "citation_precision": 0.1124,
+          "false_eviction_rate_vs_anchor": 0.0,
+          "distractor_reduction_vs_anchor": 0.0
+        },
+        "time_decay": {
+          "calls": 538,
+          "candidates_total": 15962,
+          "served": 842,
+          "cited": 96,
+          "uncited_distractors": 746,
+          "false_evictions": 11,
+          "stale_skipped": 7810,
+          "archived_skipped": 1512,
+          "stale_or_archived_skipped": 9322,
+          "quarantined_skipped": 0,
+          "soft_demoted_below_floor": 0,
+          "citation_precision": 0.114,
+          "false_eviction_rate_vs_anchor": 0.1158,
+          "distractor_reduction_vs_anchor": 0.0053
+        },
+        "outcome_anchor_k2": {
+          "calls": 538,
+          "candidates_total": 5198,
+          "served": 552,
+          "cited": 67,
+          "uncited_distractors": 485,
+          "false_evictions": 72,
+          "stale_skipped": 0,
+          "archived_skipped": 0,
+          "stale_or_archived_skipped": 0,
+          "quarantined_skipped": 20086,
+          "soft_demoted_below_floor": 0,
+          "citation_precision": 0.1214,
+          "false_eviction_rate_vs_anchor": 0.7579,
+          "distractor_reduction_vs_anchor": 0.3533
+        },
+        "outcome_anchor_k3": {
+          "calls": 538,
+          "candidates_total": 11823,
+          "served": 590,
+          "cited": 70,
+          "uncited_distractors": 520,
+          "false_evictions": 67,
+          "stale_skipped": 0,
+          "archived_skipped": 0,
+          "stale_or_archived_skipped": 0,
+          "quarantined_skipped": 13461,
+          "soft_demoted_below_floor": 0,
+          "citation_precision": 0.1186,
+          "false_eviction_rate_vs_anchor": 0.7053,
+          "distractor_reduction_vs_anchor": 0.3067
+        },
+        "soft_demotion": {
+          "calls": 538,
+          "candidates_total": 23037,
+          "served": 647,
+          "cited": 81,
+          "uncited_distractors": 566,
+          "false_evictions": 54,
+          "stale_skipped": 0,
+          "archived_skipped": 0,
+          "stale_or_archived_skipped": 0,
+          "quarantined_skipped": 2247,
+          "soft_demoted_below_floor": 3774,
+          "citation_precision": 0.1252,
+          "false_eviction_rate_vs_anchor": 0.5684,
+          "distractor_reduction_vs_anchor": 0.2453
+        }
+      }
+    }
+  }
+}

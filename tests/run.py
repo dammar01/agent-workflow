@@ -32,10 +32,13 @@ from tests.checks.e2e import _test_e2e_staging  # noqa: E402
 from tests.checks.followup_suite import _test_followup_suite  # noqa: E402
 from tests.checks.harnesses import _test_harnesses_import_against_the_pin  # noqa: E402
 from tests.checks.knowledge_exp import _test_knowledge_exp_harness  # noqa: E402
+from tests.checks.lifecycle_audit import _test_lifecycle_audit  # noqa: E402
 from tests.checks.real_use import _test_real_use_verify_tests  # noqa: E402
 from tests.checks.replay import _test_fact_replay  # noqa: E402
 from tests.checks.research import _test_research_records_follow_the_schema  # noqa: E402
 from tests.checks.research_closure import _test_research_closure_harness, _measure_research_closure  # noqa: E402
+from tests.checks.stage2_suite import _test_stage2_suite  # noqa: E402
+from tests.checks.v14x_contracts import _test_v14x_contracts  # noqa: E402
 
 
 SUITES: dict[str, tuple] = {
@@ -48,6 +51,9 @@ SUITES: dict[str, tuple] = {
     "blind-sample": (_test_blind_sample,"blind-judge export: gate blocks read from transcripts, EXP-008 strata, the key kept apart, category labels merged"),
     "knowledge-exp": (_test_knowledge_exp_harness, "EXP-023 runner: 3-arm workspace setup, promoted knowledge retrieval, deterministic grader and summary"),
     "followup-suite": (_test_followup_suite, "follow-up experiments: Tier-0 0-token probes, EXP-022b continuity, isolation, shortcut check, and graph leads"),
+    "lifecycle-audit": (_test_lifecycle_audit, "EXP-A4/EXP-B1 offline audit: sidecar attribution, bad-cache candidates, soft demotion, and curator replay"),
+    "stage2-suite": (_test_stage2_suite, "Stage 2 non-blocking probes: stale/archive split, evidence anchor gate, telemetry recovery, E2E knowledge, and Tier-1 gating"),
+    "v14x-contracts": (_test_v14x_contracts, "Stage 3 v1.4.x staging acceptance contracts across fact_store, evidence_store, prompt_builder, and telemetry"),
 }
 
 # Measurements launch a local browser and helper processes; keep these explicit too.
