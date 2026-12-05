@@ -46,15 +46,16 @@ relationship_notes: |
   whenever read-only reviewers list `not_verified` gaps even with passing runtime tests
   (CASE-032). Full architecture mapping to newer Exoma revisions is deferred to synthesis.
 limitations:
-  - "Verified against the arXiv:2608.01964 abstract and indexed HTML/summary pages via search_web on 2026-12-02; full PDF tables, ablation details, and per-task cost breakdowns were not read."
+  - "Targeted verification against arXiv:2608.01964v1 HTML full text (§3.3 Analysis, Fig. 4–5, Table 4) on 2026-12-05 confirmed role token shares and cost–performance multipliers; full Appendix B–C case logs were not read end-to-end."
+  - "Token cost is task/backbone-dependent rather than a fixed saving: §3.3 reports Manager takes 2.8% (WeaveBench), 2.0% (OSWorld 2.0), and 8.1% (Terminal-Bench 2.1), whereas Auditor verification adds 19.4%, 24.8%, and 38.1%, yielding 2.3x baseline tokens on WeaveBench and 3.6x output tokens on OSWorld 2.0 (28.9K to 104K on Qwen 3.7-Plus) vs 24% fewer tokens on Terminal-Bench 2.1."
   - "Applicability assumes subtasks admit objective environment-verifiable acceptance criteria; semantic/design judgment tasks still require human or independent review."
   - "Does not address cross-task historical knowledge reuse or negative-transfer filtering (RQ-06, RQ-08)."
 notes: |
   Epistemic separation (handoff §2.4):
-  - Primary paper findings: MEA three-role loop, externalized task contracts, AgentAdapter, and reported WeaveBench/Terminal-Bench 2.1/OSWorld 2.0 scores.
-  - Authors' interpretation: Separating execution context from state tracking and independent auditing removes context rot and error propagation.
-  - Secondary/AI synthesis boundary: Benchmark figures match indexed arXiv summaries but were not cross-checked against PDF appendix tables or failure logs.
-  - Our interpretation (adapt vs do not transfer): Candidate mechanisms worth adapting are explicit task contracts with objective acceptance criteria at plan/verify boundaries and blocking audit-before-transition checks; do NOT force fresh-context resets for every small edit in normal coding workflows without measuring token/latency overhead (cf. EXP-027). Evidence strength: preprint empirical evaluation (2026).
+  - Primary paper findings (checked against arXiv:2608.01964v1 HTML on 2026-12-05): MEA three-role loop, externalized task contracts, AgentAdapter, reported WeaveBench/Terminal-Bench 2.1/OSWorld 2.0 scores, and §3.3 role token breakdown (Manager 2.0%–8.1%, Auditor 19.4%–38.1%, total/output token multipliers 2.3x WeaveBench, 3.6x OSWorld 2.0, -24% Terminal-Bench 2.1).
+  - Authors' interpretation: Separating execution context from state tracking and independent auditing removes context rot and error propagation, with Auditor cost offset only when it eliminates recovery loops.
+  - Secondary/AI synthesis boundary: Initial abstract/summary check on 2026-12-02 supplemented by targeted §3.3 HTML verification on 2026-12-05; full Appendix B–C per-task tables remain unread.
+  - Our interpretation (adapt vs do not transfer): Candidate mechanisms worth adapting are explicit task contracts with objective acceptance criteria at plan/verify boundaries and blocking audit-before-transition checks; do NOT force fresh-context resets for every small edit in normal coding workflows given the 2.3x–3.6x token overhead seen outside Terminal-Bench (cf. EXP-027). Evidence strength: preprint empirical evaluation (2026).
 
 disposition:
   implementation_status: not_applicable

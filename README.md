@@ -148,13 +148,13 @@ against the pinned commit, spending no provider quota;
 agent. Full staging requires matching manifest/lock/installed Git metadata and completed
 required stages; skips, timeouts and failed processes cannot establish acceptance. Reports
 cover delegated exploration and local sweep, with [host approval](RELEASE.md#separate-host-acceptance) and deployment explicitly
-separate. This repository currently pins Exoma `1.3.1` candidate `9cb641a` ([pyproject.toml](pyproject.toml)):
-the 9 default suites ([tests/run.py](tests/run.py), plus 1 opt-in suite), `156` tracked research records,
-and `11/11` live Codex `gpt-6-luna` E2E checks ([2026-12-02 staging receipt](docs/evaluation/exoma-staging-2026-12-02/README.md))
-passed on Windows (`2026-12-02`), while other providers (`opencode`, `agy`, `claude`) were not run live
+separate. This repository currently pins Exoma `1.3.3` candidate `3f9c73ad` ([pyproject.toml](pyproject.toml)):
+the 9 default suites ([tests/run.py](tests/run.py), plus 1 opt-in suite), `157` tracked research records,
+and `11/11` live Codex `gpt-6-luna` E2E checks ([2026-12-05 staging receipt](docs/evaluation/exoma-staging-2026-12-05/README.md))
+passed on Windows (`2026-12-05`), while other providers (`opencode`, `agy`, `claude`) were not run live
 under `--full` here and interactive host approval/deployment remain separate ([RELEASE.md](RELEASE.md#what-pins-the-runtime)).
 
-Previous staging pins: `57933e9` (Exoma `1.3.0`: 9 default suites and `EXP-023`–`EXP-027`
+Previous staging pins: `9cb641a` (Exoma `1.3.1`: 9 default suites, `156` records, and `11/11` Codex `gpt-6-luna` E2E in [2026-12-02 staging receipt](docs/evaluation/exoma-staging-2026-12-02/README.md)), `57933e9` (Exoma `1.3.0`: 9 default suites and `EXP-023`–`EXP-027`
 without live `e2e.py --full`), `1c9d086` (Exoma `1.2.3`, historical 2026-11-25 staging snapshot, bundle removed from working tree and preserved in git history):
 all 26 Exoma CI jobs, 7 downstream suites at that snapshot, 137 research records, 11/11 Codex `gpt-6.1-sol`
 E2E checks, 6 Windows updater handoffs, and Chromium smoke passed on 2026-11-25, while

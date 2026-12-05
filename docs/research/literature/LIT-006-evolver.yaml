@@ -44,15 +44,16 @@ relationship_notes: |
   EXP-024 (`facts-only` 4/6 -> 1/6) and EXP-026 (decoy `rejection` 1/3) already illustrate the
   interference risk Evolver warns against when unconditioned claims are injected.
 limitations:
-  - "Verified against the arXiv:2611.07595 abstract and indexed HTML/summary pages via search_web on 2026-12-02; exact withdrawal thresholds and per-benchmark breakdowns in PDF were not read."
-  - "Curation, indexing, review, and withdrawal introduce maintenance overhead that must be weighed against reuse savings."
-  - "Negative guidance (`AntiGene`) without strict preconditions/expiry risks over-avoidance of valid actions when repository conditions change."
+  - "Targeted verification against arXiv:2611.07595v1 HTML full text (§3.2–§3.5, §4.1) on 2026-12-05 confirmed asset lifecycle (quarantine -> probation -> approval/rejection/revocation) and experimental design; per-benchmark tables beyond §4.1 setup were not read end-to-end."
+  - "Evaluation selection caveat (§4.1): evaluates first 20 tasks per benchmark across 4 benchmarks x 2 harnesses (Claude Code, Codex) x 2 models (`deepseek-v4.1-flash`, `gpt-5.6-sol`) = 320 paired executions, sequentially replacing tasks with malformed/empty/timed-out outputs with subsequent tasks."
+  - "Pathway-dependent enforcement caveat (§3.5 'Trust-Aware Evolution'): authors note that admission checks and trust/probation enforcement vary by retrieval interface, and some direct retrieval pathways bypass those restrictions."
+  - "Curation, indexing, review, and withdrawal introduce maintenance overhead; negative guidance (`AntiGene`) without strict preconditions/expiry risks over-avoidance when repository conditions change."
 notes: |
   Epistemic separation (handoff §2.4):
-  - Primary paper findings: Gene/Capsule/AntiGene separation, precondition-gated injection, review/withdrawal lifecycle, and 320-pair success/token results.
-  - Authors' interpretation: Structured procedural experience beats raw trace retention and improves both success rate and token efficiency.
-  - Secondary/AI synthesis boundary: Per-benchmark split across Terminal-Bench/SWE-bench/GAIA and exact withdrawal algorithms require full-PDF check.
-  - Our interpretation (adapt vs do not transfer): Adapt explicit episode provenance, strict applicability preconditions, and bounded/expiring negative failure warnings; do NOT copy the three-type Gene/Capsule/AntiGene data model on top of Exoma's `facts`/`evidence`/`knowledge` without deduplicating responsibilities. Evidence strength: preprint empirical evaluation (2026).
+  - Primary paper findings (checked against arXiv:2611.07595v1 HTML on 2026-12-05): content-addressed append-only Gene/Capsule/AntiGene assets separated from mutable review/provenance records (quarantine, probation, rejection, revocation), auto-drafted hints tagged unproven, 320-pair design (first 20 tasks x 4 benchmarks x 4 harness-model configs with sequential replacement of empty/timeout tasks), and 83.13% -> 87.50% / -24.24% tokens (-17.57% on 265 mutual successes).
+  - Authors' interpretation: Separating asset identity from lifecycle trust state lets procedural knowledge evolve without weight updates, though pathway-uniform trust enforcement remains incomplete.
+  - Secondary/AI synthesis boundary: Initial abstract/summary check on 2026-12-02 supplemented by targeted §3.2–§4.1 HTML verification on 2026-12-05; per-benchmark sub-tables remain unread.
+  - Our interpretation (adapt vs do not transfer): Adapt separate mutable trust/probation/revocation metadata over existing `fact_store.py` (`facts-usage.json`), quarantine/unproven tagging for auto-ingested claims, and bounded/expiring negative failure warnings; do NOT copy the three-type Gene/Capsule/AntiGene data model or EvoMap network layer on top of Exoma's `facts`/`evidence`/`knowledge`. Evidence strength: preprint empirical evaluation (2026).
 
 disposition:
   implementation_status: not_applicable

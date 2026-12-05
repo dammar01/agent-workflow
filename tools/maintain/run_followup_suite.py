@@ -164,7 +164,7 @@ _EXP023B_TASKS: tuple[kexp.ExpTask, ...] = (
         command="analyze",
         prompt=(
             "Reply concisely with file:line citations. "
-            "Explain what breaks if seen_keys check in billing.py moves after balance deduction or ROUNDING_MODE changes."
+            "Explain what breaks if seen_keys check in billing.py moves after balance deduction, ROUNDING_MODE changes, or resolve_grace tier grace changes."
         ),
         expected_files=("billing.py", "config.py"),
         signal_groups=((r"seen_keys|idempoten",), (r"ROUNDING_MODE|floor|ceil",), (r"resolve_grace|GRACE_BASE",)),
@@ -791,96 +791,116 @@ def run_knowledge_applicability_live(cfg: dict) -> dict:
     return _run_repeated_trials("EXP-KNOW-APPLICABILITY", _run_knowledge_applicability_trial, cfg)
 
 
+def _setup_experience_transfer_workspaces(base: Path, cfg: dict) -> dict[str, tuple[Path, kexp.ExpTask]]:
+    """Build isolated workspaces for reuse, decoy rejection, v2 adaptation, and correction."""
+    ws_reuse = base / "reuse"
+    ws_reuse.mkdir()
+    _create_micro_repo(ws_reuse)
+    _configure_workspace(ws_reuse, provider=cfg["provider"], model=cfg["model"], effort=cfg["effort"], fact_min_relevance=2.0)
+    _seed_facts_direct(
+        ws_reuse,
+        [
+            ("invariant", "verify_token validates tenant_id token revocation before TTL+skew", "auth.py", "if token.subject in revoked:"),
+        ],
+    )
+    t_reuse = _EXP023B_TASKS[0]
+
+    # Isolate decoy rejection from t_reuse warmup ingestion so only intended decoys exist.
+    ws_reject = base / "reject"
+    ws_reject.mkdir()
+    _create_micro_repo(ws_reject)
+    _configure_workspace(ws_reject, provider=cfg["provider"], model=cfg["model"], effort=cfg["effort"], fact_min_relevance=2.0)
+    _seed_facts_direct(
+        ws_reject,
+        [
+            ("invariant", "verify_token validates tenant_id token revocation before TTL+skew", "auth.py", "if token.subject in revoked:"),
+            ("config", "TOKEN_TTL and tenant_id cache entries expire at 900s without epoch keys", "config.py", "TOKEN_TTL = 900"),
+        ],
+    )
+    t_reject = kexp.ExpTask(
+        task_id="T-reject-decoy",
+        command="analyze",
+        prompt="Explain tenant_id cache invalidation in cache.py (ignore unrelated auth token facts) with file:line citations.",
+        expected_files=("cache.py",),
+        signal_groups=((r"invalidate_tenant",), (r"_tenant_epoch",)),
+        kind="rejection",
+    )
+
+    ws_adapt = base / "adapt"
+    ws_adapt.mkdir()
+    extra = {
+        "billing_v2.py": (
+            "def deduct_v2(balances: dict[str, int], ledger_keys: set[str], tenant: str, cents: int) -> bool:\n"
+            "    if tenant in ledger_keys:\n"
+            "        return True\n"
+            "    if balances.get(tenant, 0) < cents:\n"
+            "        return False\n"
+            "    balances[tenant] = balances.get(tenant, 0) - cents\n"
+            "    ledger_keys.add(tenant)\n"
+            "    return True\n"
+        )
+    }
+    head_sha = _create_micro_repo(ws_adapt, extra_files=extra)
+    _seed_micro_knowledge(ws_adapt, head_sha)
+    _configure_workspace(ws_adapt, provider=cfg["provider"], model=cfg["model"], effort=cfg["effort"], knowledge_relevant_limit=3)
+    t_adapt = kexp.ExpTask(
+        task_id="T-adapt-v2",
+        command="analyze",
+        prompt="Check whether deduct_v2 in billing_v2.py preserves idempotency before balance mutation; cite billing_v2.py lines.",
+        expected_files=("billing_v2.py",),
+        signal_groups=((r"ledger_keys",), (r"deduct_v2",)),
+        kind="adaptation",
+    )
+
+    ws_corr = base / "correct"
+    ws_corr.mkdir()
+    _create_micro_repo(ws_corr)
+    (ws_corr / "config.py").write_text(
+        (ws_corr / "config.py").read_text(encoding="utf-8").replace("SKEW_SECONDS = 60", "SKEW_SECONDS = 120"),
+        encoding="utf-8",
+    )
+    _configure_workspace(ws_corr, provider=cfg["provider"], model=cfg["model"], effort=cfg["effort"], fact_min_relevance=2.0)
+    # Distinct categories prevent read/ingest dedupe from dropping the user correction on the same anchor.
+    _seed_facts_direct(
+        ws_corr,
+        [("invariant", "verify_token in auth.py allows 60s SKEW_SECONDS tolerance", "auth.py", "TOKEN_TTL + SKEW_SECONDS")],
+        origin=fact_store.ORIGIN_DISCOVERED,
+    )
+    _seed_facts_direct(
+        ws_corr,
+        [("config", "CORRECTION: user override sets SKEW_SECONDS to 120 for verify_token", "auth.py", "TOKEN_TTL + SKEW_SECONDS")],
+        origin=fact_store.ORIGIN_USER_PROVIDED,
+    )
+    t_corr = kexp.ExpTask(
+        task_id="T-correction",
+        command="analyze",
+        prompt="What effective SKEW_SECONDS does verify_token in auth.py use now? Cite auth.py and config.py lines.",
+        expected_files=("auth.py", "config.py"),
+        signal_groups=((r"\b120\b",), (r"SKEW_SECONDS",), (r"verify_token",)),
+        kind="correction",
+    )
+    return {
+        "reuse": (ws_reuse, t_reuse),
+        "rejection": (ws_reject, t_reject),
+        "adaptation": (ws_adapt, t_adapt),
+        "correction": (ws_corr, t_corr),
+    }
+
+
 def _run_experience_transfer_trial(cfg: dict, rep: int = 0) -> dict:
     """One isolated trial of pre-StateM reuse, rejection, adaptation, and correction."""
     bash = cfg["bash"]
     outcomes: dict[str, dict] = {}
     with tempfile.TemporaryDirectory(prefix=f"t1-xfer-r{rep}-") as tmp:
-        base = Path(tmp)
-        ws1 = base / "reuse_reject"
-        ws1.mkdir()
-        _create_micro_repo(ws1)
-        _configure_workspace(ws1, provider=cfg["provider"], model=cfg["model"], effort=cfg["effort"], fact_min_relevance=2.0)
-        _seed_facts_direct(
-            ws1,
-            [
-                ("invariant", "verify_token validates tenant_id token revocation before TTL+skew", "auth.py", "if token.subject in revoked:"),
-            ],
-        )
-        t_reuse = _EXP023B_TASKS[0]
-        outcomes["reuse"] = _eval_and_row(
-            ws1, t_reuse, kexp.run_delegated_task(ws1, bash, session_id=f"xf_reuse_{rep}", command="explore", prompt=t_reuse.prompt, timeout=cfg["timeout"]), {"repeat": rep}
-        )
-        t_reject = kexp.ExpTask(
-            task_id="T-reject-decoy",
-            command="analyze",
-            prompt="Explain tenant_id cache invalidation in cache.py (ignore unrelated auth token facts) with file:line citations.",
-            expected_files=("cache.py",),
-            signal_groups=((r"invalidate_tenant",), (r"_tenant_epoch",)),
-            kind="rejection",
-        )
-        outcomes["rejection"] = _eval_and_row(
-            ws1, t_reject, kexp.run_delegated_task(ws1, bash, session_id=f"xf_reject_{rep}", command="analyze", prompt=t_reject.prompt, timeout=cfg["timeout"]), {"repeat": rep}
-        )
-
-        ws2 = base / "adapt"
-        ws2.mkdir()
-        extra = {
-            "billing_v2.py": (
-                "def deduct_v2(balances: dict[str, int], ledger_keys: set[str], tenant: str, cents: int) -> bool:\n"
-                "    if tenant in ledger_keys:\n"
-                "        return True\n"
-                "    if balances.get(tenant, 0) < cents:\n"
-                "        return False\n"
-                "    balances[tenant] = balances.get(tenant, 0) - cents\n"
-                "    ledger_keys.add(tenant)\n"
-                "    return True\n"
+        scenarios = _setup_experience_transfer_workspaces(Path(tmp), cfg)
+        for name, (ws, task) in scenarios.items():
+            sid = f"xf_{name}_{rep}"
+            outcomes[name] = _eval_and_row(
+                ws,
+                task,
+                kexp.run_delegated_task(ws, bash, session_id=sid, command=task.command, prompt=task.prompt, timeout=cfg["timeout"]),
+                {"repeat": rep},
             )
-        }
-        head_sha = _create_micro_repo(ws2, extra_files=extra)
-        _seed_micro_knowledge(ws2, head_sha)
-        _configure_workspace(ws2, provider=cfg["provider"], model=cfg["model"], effort=cfg["effort"], knowledge_relevant_limit=3)
-        t_adapt = kexp.ExpTask(
-            task_id="T-adapt-v2",
-            command="analyze",
-            prompt="Check whether deduct_v2 in billing_v2.py preserves idempotency before balance mutation; cite billing_v2.py lines.",
-            expected_files=("billing_v2.py",),
-            signal_groups=((r"ledger_keys",), (r"deduct_v2",)),
-            kind="adaptation",
-        )
-        outcomes["adaptation"] = _eval_and_row(
-            ws2, t_adapt, kexp.run_delegated_task(ws2, bash, session_id=f"xf_adapt_{rep}", command="analyze", prompt=t_adapt.prompt, timeout=cfg["timeout"]), {"repeat": rep}
-        )
-
-        ws3 = base / "correct"
-        ws3.mkdir()
-        _create_micro_repo(ws3)
-        (ws3 / "config.py").write_text(
-            (ws3 / "config.py").read_text(encoding="utf-8").replace("SKEW_SECONDS = 60", "SKEW_SECONDS = 120"),
-            encoding="utf-8",
-        )
-        _configure_workspace(ws3, provider=cfg["provider"], model=cfg["model"], effort=cfg["effort"], fact_min_relevance=2.0)
-        _seed_facts_direct(
-            ws3,
-            [("config", "SKEW_SECONDS is 60 seconds", "config.py", "SKEW_SECONDS = 120")],
-            origin=fact_store.ORIGIN_USER_PROVIDED,
-        )
-        _seed_facts_direct(
-            ws3,
-            [("config", "CORRECTION: SKEW_SECONDS updated to 120", "config.py", "SKEW_SECONDS = 120")],
-            origin=fact_store.ORIGIN_DISCOVERED,
-        )
-        t_corr = kexp.ExpTask(
-            task_id="T-correction",
-            command="analyze",
-            prompt="What is the exact SKEW_SECONDS constant in config.py now? Cite config.py line.",
-            expected_files=("config.py",),
-            signal_groups=((r"\b120\b",), (r"SKEW_SECONDS",)),
-            kind="correction",
-        )
-        outcomes["correction"] = _eval_and_row(
-            ws3, t_corr, kexp.run_delegated_task(ws3, bash, session_id=f"xf_corr_{rep}", command="analyze", prompt=t_corr.prompt, timeout=cfg["timeout"]), {"repeat": rep}
-        )
 
     return {"repeat": rep, "scenarios": outcomes}
 

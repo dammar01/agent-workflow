@@ -10,7 +10,7 @@ requires-python = ">=3.11"
 # The runtime under study. Staging a candidate means moving this pin to its commit
 # (RELEASE.md); a failure found here is fixed in Exoma, never patched in this repository.
 dependencies = [
-    "exoma @ git+https://github.com/dammar01/Exoma.git@9cb641a6bf10bc8668af60bbddfcdb335e6dc8c6",
+    "exoma @ git+https://github.com/dammar01/Exoma.git@3f9c73ad306e1c5c954c4a2540b98a0237b2360b",
 ]
 
 [dependency-groups]

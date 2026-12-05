@@ -48,15 +48,16 @@ relationship_notes: |
   citation advantage). Paired with/without ablation offers a non-parametric way to demote or
   withdraw harmful/zero-value guidance.
 limitations:
-  - "Verified against the arXiv:2610.22740 abstract and indexed summaries via search_web on 2026-12-02; exact statistical thresholds and per-dataset tables in PDF were not read."
-  - "Core training paradigm requires open-weight RL/LoRA updates (`theta`), incompatible with Exoma's closed/frontier API model assumption."
-  - "Nested rollout simulation adds heavy compute overhead and depends on initial seed skill prompts; compositional skills resist rapid internalization."
+  - "Targeted verification against arXiv:2610.22740v1 HTML full text (§4.1–§4.3 Eq. 11–14, Table 1/3, Appendix A.7) on 2026-12-05 confirmed exact withdrawal/admission equations and benchmark splits; Appendix D hyperparameter/ablation prose was not read end-to-end."
+  - "Exact Skill Withdrawal rule (§4.3, Eq. 11–14): estimates randomized-block contrast z_x = mean(visible) - mean(hidden) removing curriculum baseline, forms Bayesian-bootstrap posterior Pi_k (Dirichlet weights), and withdraws skill k when n_k >= n_min and E_{Delta ~ Pi_k}[max(Delta, 0)] <= epsilon (with Thompson sampling prioritizing skills nearest withdrawal)."
+  - "Core training paradigm requires open-weight RL/LoRA updates (`theta` via GRPO) and G = n_h + n_v rollouts per group, incompatible with Exoma's closed/frontier API model assumption and per-task token budget."
+  - "Compositional skills resist rapid internalization, and non-parametric harnesses cannot internalize withdrawn procedures into `theta`—making withdrawal strictly a pruning/anti-distraction filter for zero-value or harmful context."
 notes: |
   Epistemic separation (handoff §2.4):
-  - Primary paper findings: Proposer-Director nested self-play, Recursive Learnability objective, paired with/without-skill Skill Withdrawal via Bayesian-bootstrap posteriors, and 12-dataset comparison.
-  - Authors' interpretation: Progressive withdrawal eliminates prompt-scaffold dependency once internalized in model weights.
-  - Secondary/AI synthesis boundary: Specific hyperparameter tables and code-benchmark breakdowns were not checked in PDF.
-  - Our interpretation (adapt vs reject): Adapt the *evaluation/withdrawal principle* (keep/promote procedures or facts only when paired ablation shows positive contribution; demote/withdraw distracting or redundant rules); REJECT RL/LoRA self-play orchestration and weight-internalization loops. Evidence strength: preprint RL/self-play study (2026).
+  - Primary paper findings (checked against arXiv:2610.22740v1 HTML on 2026-12-05): Proposer-Director nested self-play, Recursive Learnability 4p(1-p) at p^-, randomized-block contrast Eq. (11)-(12), Bayesian-bootstrap withdrawal/admission rules Eq. (13)-(14), and 12-dataset Table 1 (including MBPP+ IID and SWE-Bench OOD).
+  - Authors' interpretation: Progressive withdrawal eliminates prompt-scaffold dependency once internalized in model weights while randomized contrasts prevent curriculum confounding.
+  - Secondary/AI synthesis boundary: Initial abstract/summary check on 2026-12-02 supplemented by targeted §4.1–§4.3 HTML verification on 2026-12-05; Appendix B/D numeric hyperparameters (`epsilon`, `alpha`, `n_min`) remain unchecked.
+  - Our interpretation (adapt vs reject): Adapt the *non-parametric paired evaluation/withdrawal principle* (track outcomes with vs without an injected fact/practice and demote/withdraw items whose posterior/empirical benefit <= 0, avoiding curriculum confounding); REJECT RL/LoRA self-play orchestration, GRPO rollouts, and weight-internalization loops. Evidence strength: preprint RL/self-play study (2026).
 
 disposition:
   implementation_status: not_applicable

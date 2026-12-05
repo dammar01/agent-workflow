@@ -217,3 +217,31 @@ def _test_followup_suite() -> None:
             {"ok": True, "content": f"revoked [auth.py:{line}] SKEW_SECONDS [config.py:5] verify_token -> compute_charge [routes.py:12]"},
         )
         assert_true(g_t1["passed"] is True, f"T1-auth-flow must accept compute_charge/billing phrasing: {g_t1}")
+
+    # T2-billing-impact prompt must explicitly ask every graded signal group (including resolve_grace).
+    t2 = suite._EXP023B_TASKS[1]
+    assert_true(
+        "seen_keys" in t2.prompt and "ROUNDING_MODE" in t2.prompt and "resolve_grace" in t2.prompt,
+        f"T2-billing-impact prompt must match all graded signals: {t2.prompt}",
+    )
+
+    # Experience-transfer workspaces keep rejection isolated from reuse and preserve user correction + stale fact.
+    with tempfile.TemporaryDirectory(prefix="chk-xfer-ws-") as tmp_xfer:
+        xfer = suite._setup_experience_transfer_workspaces(
+            Path(tmp_xfer), {"provider": "codex", "model": "gpt-6-luna", "effort": "medium"}
+        )
+        ws_reuse, _ = xfer["reuse"]
+        ws_reject, t_reject = xfer["rejection"]
+        ws_corr, t_corr = xfer["correction"]
+        assert_true(ws_reject.resolve() != ws_reuse.resolve(), "rejection workspace must be isolated from reuse")
+        reject_served = fact_store.load_relevant(ws_reject, t_reject.prompt, role="reasoning")
+        assert_true(len(reject_served) == 2, f"rejection workspace must serve both decoy facts, got {len(reject_served)}")
+        corr_facts = fact_store._load_facts(ws_corr)
+        corr_origins = {f.get("origin") for f in corr_facts}
+        corr_served = fact_store.load_relevant(ws_corr, t_corr.prompt, role="reasoning")
+        assert_true(
+            corr_origins == {fact_store.ORIGIN_DISCOVERED, fact_store.ORIGIN_USER_PROVIDED}
+            and len(corr_served) == 2
+            and t_corr.expected_files == ("auth.py", "config.py"),
+            f"correction workspace must retain both stale discovered and user correction facts on auth.py: {corr_facts}",
+        )

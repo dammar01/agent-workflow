@@ -16,15 +16,15 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "exoma", git = "https://github.com/dammar01/Exoma.git?rev=9cb641a6bf10bc8668af60bbddfcdb335e6dc8c6" }]
+requires-dist = [{ name = "exoma", git = "https://github.com/dammar01/Exoma.git?rev=3f9c73ad306e1c5c954c4a2540b98a0237b2360b" }]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pyyaml", specifier = "==6.0.3" }]
 
 [[package]]
 name = "exoma"
-version = "1.3.1"
-source = { git = "https://github.com/dammar01/Exoma.git?rev=9cb641a6bf10bc8668af60bbddfcdb335e6dc8c6#9cb641a6bf10bc8668af60bbddfcdb335e6dc8c6" }
+version = "1.3.3"
+source = { git = "https://github.com/dammar01/Exoma.git?rev=3f9c73ad306e1c5c954c4a2540b98a0237b2360b#3f9c73ad306e1c5c954c4a2540b98a0237b2360b" }
 
 [[package]]
 name = "pyyaml"

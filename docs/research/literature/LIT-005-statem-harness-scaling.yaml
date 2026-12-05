@@ -42,15 +42,16 @@ relationship_notes: |
   phase-local context scoping, checked transition gates, and anti-drift versioning rather than
   replacing its existing execution lifecycle with a full general YAML state-machine engine.
 limitations:
-  - "Verified against the arXiv:2608.15089 abstract and indexed HTML/summary pages via search_web on 2026-12-02; full YAML runbook schema, failure taxonomy, and PDF appendices were not read."
-  - "Applicability assumptions: runbook rules and postmortem preconditions transfer best across structurally repetitive CLI/benchmark workflows and may over-constrain open-ended repo tasks."
+  - "Targeted verification against arXiv:2608.15089v1 PDF (Fig. 2, §4 Footnote 3, Table 1, pp. 11 & 17–18) on 2026-12-05 confirmed node lifecycle (`in_hook`, state body, `out_hook`, `before_transfer`), BusinessBench abstention/control-drift findings, and Terminal-Bench 2.1 comparison caveats; full YAML schema appendices were not read end-to-end."
+  - "Baseline comparison caveat (Footnote 3, p. 11): the 83.15% GPT-5.5 reference (445 trials, Codex 0.125.0) and 91.9% Sol ultra reference are public numeric references rather than agent-version-matched A/B controls; GPT-5.6 Sol xhigh + StateM achieved 424/445 = 95.28% (reported 95.3%) vs 84.9% reference."
+  - "Selectivity & abstention boundary (Table 1 & pp. 17–18): BusinessBench abstained completely on `attendance-payroll` (72/477 instances excluded, leaving 405 treated across 6 families), and authors warn that one-at-a-time postmortem repairs cause `control drift` ('more remembered procedure is not better memory'), requiring thin shared runbooks and late state-local activation."
   - "Persistent flawed postmortem practices can cause negative transfer or policy drift across unrelated tasks unless scoped and gated."
 notes: |
   Epistemic separation (handoff §2.4):
-  - Primary paper findings: declarative runbooks, `in_hook` / `before_transfer`, postmortem-derived versioned practices, control drift framing, and Terminal-Bench 2.1 numbers above.
-  - Authors' interpretation: Harness scaling via stateful control and inspectable practices unlocks frontier reliability and lower-cost open-model execution without training.
-  - Secondary/AI synthesis boundary: Specific runbook syntax and per-task postmortem failure counts remain unverified in full PDF.
-  - Our interpretation (adapt vs reject): Adapt phase-local context injection, pre-transition verification checks over `execution.py`, and scoped/versioned postmortem practices with drift limits; do NOT reimplement a standalone general YAML state-machine engine from scratch. Evidence strength: preprint benchmark study with public code (`henryqin1997/statem`, 2026).
+  - Primary paper findings (checked against arXiv:2608.15089v1 PDF on 2026-12-05): four-part node surface (`in_hook`, state body, `out_hook`, `before_transfer` blocking check), postmortem-to-practice loop, `control drift` / selective BusinessBench abstention (405 treated, 72 abstained), and Terminal-Bench 2.1 counts (`424/445 = 95.28%` on GPT-5.6 Sol xhigh) with Footnote 3 baseline caveat.
+  - Authors' interpretation: Harness scaling via stateful control and inspectable, selective practices unlocks frontier reliability without training, provided hyper-agent/human review filters instance-specific rules into generalizable family rules.
+  - Secondary/AI synthesis boundary: Initial abstract/summary check on 2026-12-02 supplemented by targeted PDF verification on 2026-12-05; exact YAML runbook grammar in external GitHub repo (`henryqin1997/statem`) was not audited.
+  - Our interpretation (adapt vs reject): Adapt phase-local context injection (`in_hook`), pre-transition verification checks (`before_transfer`) over `execution.py`, and scoped/versioned postmortem practices with explicit anti-drift pruning/expiry; do NOT reimplement a standalone general YAML state-machine engine from scratch. Evidence strength: preprint benchmark study with public code (`henryqin1997/statem`, 2026).
 
 disposition:
   implementation_status: not_applicable

@@ -56,58 +56,79 @@ synthesis: |
   targets external problem-solving and human accountability, not weight-level memory or autonomous
   multi-agent swarms.
 
-  2. Exoma 1.3.1 Architecture Mapping (Full-Knowledge Utilization)
-  Inspection of installed Exoma 1.3.1 (pin 9cb641a) shows substantial external infrastructure is
-  already implemented across separate modules and injected via explicit epistemic framing rather than
-  merged uncritically:
-  - Selection & Context Acquisition: `exoma/core/evidence/fact_store.py:940-986` (`load_relevant`)
-    filters unplaceable/stale anchors before relevance scoring (floor `fact_min_relevance`), deduplicates,
-    and sorts deterministically; `exoma/core/knowledge/retrieve.py:25-54` defines applicability
-    constants and `DEFAULT_LIMIT=3` (lines 25-32) alongside `_score` mirroring lexical+path scoring
-    (lines 35-54); `exoma/core/prompt/prompt_builder.py:225-285`
-    points delegated workers to separate `leads.json`, `facts.json`, `knowledge.json`, and `e2e_knowledge.json`
-    sidecars labeled explicitly as weak hints, unverified leads, or descriptive data only.
-  - Judgment & Continuity: `exoma/core/knowledge/verify.py:35-70` (`verify_source`) implements a
-    5-rung freshness ladder (`SOURCE_MISSING`..`FRESH_COMMIT`), treating user-sourced clarifications as
-    intent-preserving; `exoma/core/knowledge/reconcile.py:1-60` separates `NEW`/`UNVERIFIED`/`UNCHANGED`/
-    `UPDATE`/`CONFLICT` during promotion; `exoma/core/evidence/evidence_store.py:420-460`
-    (`find_fresh_with_reason`) tracks exact-query `hit`/`stale`/`no_prior` reuse; `exoma/core/evidence/verify_followup.py:1-60`
-    pins execution-scoped continuity and finding history across verification rounds.
-  - Application: `exoma/core/runtime/execution.py:302-395` (`record_plan`, `approval_binding`,
-    `begin_execution`) validates and stores schema-checked plan `files` scope, binds approval
-    snapshots, and consumes single-use human `-y` tokens before execution opens.
-  - Feedback & Telemetry: `exoma/core/audit/task_telemetry.py:57-91` (`record_skill`) and
-    `exoma/core/audit/audit.py:26-70` (`load_audit`, `report`) record append-only fail-open usage,
-    skill, verdict, edit, and commit trails.
+  2. Exoma Architecture Mapping (10 Source Areas & Full-Knowledge Utilization)
+  Inspection of installed Exoma 1.3.1 (pin 9cb641a) shows strong control/freshness primitives
+  alongside an internal feedback asymmetry (browser E2E already demotes failures, code facts do not):
+  - Execution State [Implemented]: `exoma/core/runtime/execution.py:302-541` (`record_plan`,
+    `approval_binding`, `begin_execution`, `end_execution`, `selection_error`) enforces schema-checked
+    plan `files` scope, single-use `-y` approval, and tree snapshots (`tests/checks/e2e.py`,
+    `verify_continuity_probe.py`), but lacks phase-local procedural pre-hooks (`LIT-005` `in_hook`).
+  - Facts [Implemented / Ineffective]: `exoma/core/evidence/fact_store.py:183-307,616-636,749-1019`
+    enforces anchor placeability, echo-suppression (`injected` set), and `MAX_FACTS=500` eviction by
+    read `hits`, yet lexical+path `relevance` (`2.0` floor) admits keyword-matching decoys (`EXP-026`
+    1/3) and `facts-usage.json` records zero failure/non-citation penalties.
+  - Evidence [Implemented]: `exoma/core/evidence/evidence_store.py:113-460` (`scan_anchors`,
+    `certify_claim_refs`, `find_fresh_with_reason`) provides deterministic `hit`/`stale`/`no_prior`
+    exact-hash reuse (`EXP-024` 6/6 hits, 0 tokens), but caches incomplete warmup outputs whenever
+    anchors certify (`T2-billing-impact` in `EXP-024`).
+  - Project Knowledge [Implemented]: `exoma/core/knowledge/schema.py:18-55`, `verify.py:35-174`
+    (5-rung freshness `SOURCE_MISSING..FRESH_COMMIT`), `reconcile.py:1-179` (`NEW/UNCHANGED/UPDATE/
+    CONFLICT/UNVERIFIED`, preserving user-intent conflicts), `retrieve.py:25-224` (`DEFAULT_LIMIT=3`,
+    branch exclusion), and `skills/promote.md:82-86` (explicitly descriptive-only, banning runbooks).
+  - Graph [Unverified]: `exoma/core/graph/graph_index.py:434-662` (`top_files`, `subgraph`, `leads`,
+    `_edge_confidence_mix`) emits `leads.json` + staleness/confidence metadata, but `graph_leads_enabled`
+    was `false` in `EXP-023`, `EXP-024`, and `EXP-026`, leaving causal problem-solving impact unmeasured.
+  - Prompt Construction [Implemented]: `exoma/core/prompt/prompt_builder.py:223-285` and
+    `exoma/core/provider/executor.py:1780-1836` inject four separate sidecars (`leads.json`,
+    `facts.json`, `knowledge.json`, `e2e_knowledge.json`) framed as weak hints / descriptive data,
+    without cross-sidecar conflict resolution or utility ranking.
+  - Runtime / Hooks [Implemented]: `hooks/execution-gate.py` enforces plan scope on Edit/Write,
+    single-use `-y`, and commit gates; shell script writes stay unchecked by hooks (`skills/execute.md:33`).
+  - Verification [Implemented]: `exoma/core/evidence/verify_followup.py:33-141` and
+    `execution.py:586-679` enforce 3-dimension routing, pinned follow-up rounds, and assertion
+    baselines (`EXP-022`/`EXP-025` 4/4), yet findings stay locked inside one `execution_id`.
+  - Task Telemetry [Partial]: `exoma/core/audit/task_telemetry.py:57-216`, `audit.py:26-94`, and
+    `executor.py:1257-1258` (`served_facts`) log skill sequences, edits, derived verdicts, and served
+    fact refs, without tracking whether the agent cited, verified, adapted, or refuted each sidecar item.
+  - Persistence / Experience [Partial]: `exoma/core/evidence/e2e/knowledge.py:49-55,282-360` already
+    implements outcome-driven demotion & retirement (`STALE_AFTER_FAILS=2`, `PROMOTE_AFTER_PASSES=3`,
+    `failure_hint`), whereas code-side `fact_store.py` and `knowledge/` lack equivalent cross-task feedback.
 
-  3. Identified Gaps (Selection, Judgment, Application, Feedback)
-  Cross-referencing architecture against EXP-022..027 and literature isolates targeted gaps while
-  avoiding duplicate subsystems:
-  - Gap 1 — Effectiveness & Negative Transfer in Fact Selection (Effectiveness / Applicability Gap):
-    Even with `fact_store.py` anchor checks, `EXP-024` showed `facts-only` regressed pass rate
-    (`4/6` to `1/6`) vs `baseline`, `EXP-026` showed pre-StateM decoy `rejection` at only `1/3`, and
-    `EXP-023` observed `PC` `full-knowledge` citation shortcuts (`H-004` `partially_supported`).
-    Lexical+path relevance alone cannot distinguish helpful constraints from plausible distractors.
-  - Gap 2 — Procedural & Postmortem Experience Representation (Capability Gap, bounded):
-    Exoma holds declarative project knowledge (`knowledge/`) and anchored facts (`fact_store.py`),
-    plus execution continuity (`verify_followup.py`), but lacks phase-local procedural applicability
-    metadata or structured failure/anti-pattern withdrawal like StateM postmortem practices
-    (LIT-005) or Evolver/R2Orch lifecycle evaluation (LIT-006, LIT-007).
-  - Gap 3 — Outcome-Driven Knowledge Feedback & Demotion (Implementation / Observability Gap):
-    Across inspected knowledge, evidence, runtime execution, and telemetry modules (`fact_store.py`,
-    `knowledge/reconcile.py`, `task_telemetry.py`, `audit.py`), recording is append-only/read-time
-    pruned (`fact_store.prune`), with no automated verification-failure or rework feedback loop that
-    demotes misleading facts/procedures or measures per-injection causal impact in production.
-    (Note: non-inspected CLI callers across other providers remain unverified.)
-  - Gap 4 — Longitudinal Real-Repo Effectiveness & Host Acceptance (Effectiveness Gap):
-    Micro-corpus gains in `EXP-024`, `EXP-025`, `EXP-026`, `EXP-027` (`H-004`, `H-027`, `H-028`,
-    `H-029`) establish bounded mechanisms on 5-file tasks, whereas multi-project causal generalization
-    and full live host approval/execution trials remain unvalidated (`EXP-023` real tasks `0/9` -> `1/9`).
+  Full-Knowledge Utilization Flow (Steps 1–10):
+  Steps 1–4 (`Understand -> Acquire -> Retrieve -> Judge`) emit 4 unlinked sidecars ranked only by
+  lexical+path overlap and anchor existence; Steps 5–7 (`Investigate -> Reason -> Implement`) depend
+  on `second_agent`/`main_agent` reading code (`EXP-023 PC` showed zero-citation shortcuts under
+  `full-knowledge`); Steps 8–10 (`Verify -> Evaluate -> Consolidate`) settle `verify_followup` within
+  one execution without updating `fact_store` confidence or emitting scoped postmortem warnings.
+
+  3. Identified Gaps & Experiment Harness Audit (Selection, Judgment, Application, Feedback)
+  Cross-referencing architecture against EXP-022..027, primary LIT-004..007 checks, and harness code:
+  - Gap 1 — Effectiveness & Negative Transfer in Fact Selection (Confirmed Effectiveness / Applicability Gap):
+    `EXP-024` showed `facts-only` regressed pass rate (`4/6` to `1/6`; `T1-auth-flow` dropped `3/3 -> 1/3`),
+    `EXP-026` showed decoy `rejection` at `1/3`, and `EXP-023` saw `PC` citation shortcuts (`H-004`).
+    Targeted `LIT-006`/`LIT-007` review confirms lexical+path matching without quarantine/probation or
+    paired-contrast pruning admits plausible distractors.
+  - Gap 2 — Procedural & Postmortem Experience Representation (Confirmed Bounded Capability Gap):
+    Exoma separates descriptive knowledge (`knowledge/`) and anchored facts (`fact_store.py`), plus
+    within-execution continuity (`verify_followup.py`), but lacks phase-local procedural preconditions
+    and bounded anti-pattern warnings (`LIT-005` `in_hook`/postmortem practices with anti-drift limits,
+    `LIT-006` `AntiGene` with expiry).
+  - Gap 3 — Outcome-Driven Knowledge Feedback & Observability (Confirmed Implementation / Observability Gap):
+    Unlike `e2e/knowledge.py`, code-side `fact_store.py` and `task_telemetry.py` lack a verification-failure
+    or non-citation demotion loop, and `evidence_store.py` does not invalidate cached warmup outputs that
+    miss task intent (`EXP-024` `T2-billing-impact` locked 6/6 incomplete hits).
+  - Gap 4 — Longitudinal Real-Repo Effectiveness, Graph Leads, & Harness Calibration (Evidence Gap):
+    `graph_leads` was disabled in `EXP-023/024/026`; `EXP-023` real tasks (`0/9 -> 1/9`) used auto-regex
+    signals; and forensic audit of `tools/maintain/run_followup_suite.py` found three 1.3.0 harness defects
+    requiring repair before new live runs: (a) `T2-billing-impact` (`163-172`) graded `resolve_grace|GRACE_BASE`
+    unasked in prompt (`14/15` failures); (b) `EXP-026` `ws1` (`800-824`) let `t_reuse` warmup pollute
+    `facts.jsonl` before `t_reject`; (c) `EXP-026` `ws3` `correction` (`855-884`) mutated `config.py`
+    instead of `auth.py` and swapped `ORIGIN_USER_PROVIDED`/`ORIGIN_DISCOVERED` while code already read `120`.
   - Gap 5 — Literature-to-System Mismatches (Explicitly Rejected Scope):
-    Native weight-level memory (arXiv:2607.26760), full recursive self-play multi-agent swarms
-    (LIT-007 full architecture), standalone external ontology servers (LIT-008 heavy layer), and
-    multi-contributor DAG engines (LIT-009 swarm scope) conflict with Exoma's deterministic control
-    plane and two-role human-in-the-loop architecture.
+    Native weight-level memory (`arXiv:2607.26760`), RL/LoRA self-play (`LIT-007` inner loop), mandatory
+    fresh-context resets on every edit (`LIT-004` §3.3 showed `2.3x–3.6x` token cost outside Terminal-Bench),
+    standalone YAML state-machine rewrites (`LIT-005`), external ontology servers (`LIT-008`), multi-worker
+    Git DAG schedulers (`LIT-009`), and unbounded fan-out (`EXP-027` `2.41x` tokens at `N=2+K=3`).
 
   4. Decision Recommendations & Priorities
   - Adopt: keep four-sidecar epistemic separation (`prompt_builder.py:225-285`), 5-rung source
