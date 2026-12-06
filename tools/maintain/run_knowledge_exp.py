@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+import contextlib
 import json
 import os
 import re
@@ -28,6 +29,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -883,7 +885,195 @@ def _read_usage_rows(repo: Path) -> list[dict]:
     return rows
 
 
+class BudgetExceeded(RuntimeError):
+    """Raised before a delegated call when the call/token/throttle budget is exhausted."""
+
+
+_THROTTLE_PATTERN = re.compile(r"rate[ _-]?limit|too many requests|\b429\b|quota|usage limit|overloaded", re.I)
+
+
+class CallBudget:
+    """Per-run guard for subscription-backed delegated calls with an append-only JSONL checkpoint.
+
+    Stops before a call once `max_calls`/`max_tokens` is reached, after a throttle-looking
+    failure, or after `max_consecutive_failures` failed calls in a row. Each finished call is
+    appended to `checkpoint` (one JSON row per call) so partial runs keep mergeable data.
+    """
+
+    def __init__(
+        self,
+        *,
+        max_calls: int | None = None,
+        max_tokens: int | None = None,
+        max_consecutive_failures: int = 3,
+        checkpoint: Path | None = None,
+        run_id: str = "",
+    ) -> None:
+        self.max_calls = max_calls
+        self.max_tokens = max_tokens
+        self.max_consecutive_failures = max(1, int(max_consecutive_failures))
+        self.checkpoint = checkpoint
+        self.run_id = run_id or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        self.calls = 0
+        self.in_flight = 0
+        self.tokens = 0
+        self.consecutive_failures = 0
+        self.stop_reason: str | None = None
+        self._lock = threading.Lock()
+        self._token_gate = threading.Lock()
+
+    def token_gate(self):
+        """Serialize calls only when a token cap is active so usage is accounted before next admission."""
+        return self._token_gate if self.max_tokens is not None else contextlib.nullcontext()
+
+    def before_call(self) -> None:
+        with self._lock:
+            reason = self.stop_reason
+            if reason is None and self.max_calls is not None and (self.calls + self.in_flight) >= self.max_calls:
+                reason = f"max_calls={self.max_calls} reached"
+            if reason is None and self.max_tokens is not None and self.tokens >= self.max_tokens:
+                reason = f"max_tokens={self.max_tokens} reached ({self.tokens} used)"
+            if reason is None and self.consecutive_failures >= self.max_consecutive_failures:
+                reason = f"{self.consecutive_failures} consecutive failed calls (throttle suspected)"
+            if reason is not None:
+                self.stop_reason = reason
+                raise BudgetExceeded(reason)
+            self.in_flight += 1
+
+    def release(self) -> None:
+        with self._lock:
+            self.in_flight = max(0, self.in_flight - 1)
+
+    def record(self, *, session_id: str, command: str, payload: dict) -> None:
+        usage = payload.get("usage") or {}
+        used = int(usage.get("actual_input_tokens") or 0) + int(usage.get("actual_output_tokens") or 0)
+        ok = bool(payload.get("ok"))
+        with self._lock:
+            self.in_flight = max(0, self.in_flight - 1)
+            self.calls += 1
+            self.tokens += used
+            self.consecutive_failures = 0 if ok else self.consecutive_failures + 1
+            if not ok and _THROTTLE_PATTERN.search(str(payload.get("error") or "")):
+                self.stop_reason = "throttle detected in provider error"
+            row = {
+                "run_id": self.run_id,
+                "seq": self.calls,
+                "session_id": session_id,
+                "command": command,
+                "ok": ok,
+                "wall_seconds": float(payload.get("wall_seconds") or 0.0),
+                "input_tokens": int(usage.get("actual_input_tokens") or 0),
+                "cached_input_tokens": int(usage.get("actual_cached_input_tokens") or 0),
+                "output_tokens": int(usage.get("actual_output_tokens") or 0),
+                "reasoning_tokens": int(usage.get("actual_reasoning_tokens") or 0),
+                "reuse_outcome": str(usage.get("reuse_outcome") or "unknown"),
+            }
+            if self.checkpoint is not None:
+                self.checkpoint.parent.mkdir(parents=True, exist_ok=True)
+                with self.checkpoint.open("a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(row, sort_keys=True) + "\n")
+
+    def summary(self) -> dict:
+        return {
+            "run_id": self.run_id,
+            "calls": self.calls,
+            "tokens": self.tokens,
+            "max_calls": self.max_calls,
+            "max_tokens": self.max_tokens,
+            "stop_reason": self.stop_reason,
+        }
+
+
+_ACTIVE_BUDGET: CallBudget | None = None
+
+
+def set_active_budget(budget: CallBudget | None) -> None:
+    global _ACTIVE_BUDGET
+    _ACTIVE_BUDGET = budget
+
+
+def add_budget_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--max-calls", type=int, default=None, help="stop before exceeding this many delegated calls (default: unlimited)")
+    parser.add_argument("--max-tokens", type=int, default=None, help="stop once input+output tokens reach this total (default: unlimited)")
+    parser.add_argument("--max-consecutive-failures", type=int, default=3, help="stop after N failed calls in a row (throttle guard, default: 3)")
+    parser.add_argument("--checkpoint", type=Path, default=None, help="append one JSONL row per delegated call (local only, never export)")
+
+
+def configure_budget_from_args(args: argparse.Namespace) -> CallBudget | None:
+    """Install a budget when any budget flag is set; otherwise leave behaviour unchanged."""
+    if args.max_calls is None and args.max_tokens is None and args.checkpoint is None and args.max_consecutive_failures == 3:
+        set_active_budget(None)
+        return None
+    budget = CallBudget(
+        max_calls=args.max_calls,
+        max_tokens=args.max_tokens,
+        max_consecutive_failures=args.max_consecutive_failures,
+        checkpoint=args.checkpoint,
+    )
+    set_active_budget(budget)
+    return budget
+
+
+def estimate_real_calls(
+    *,
+    projects: int,
+    tasks_per_project: int,
+    arms: list[str],
+    tasks_total: int | None = None,
+) -> int:
+    """Planning estimate: one call per task per arm, plus one warmup per non-baseline arm per project."""
+    warmups = max(0, projects) * sum(1 for a in arms if a != "baseline")
+    if tasks_total is not None:
+        return len(arms) * max(0, tasks_total) + warmups
+    return max(0, projects) * (len(arms) * max(0, tasks_per_project)) + warmups
+
+
+def wilson_interval(passed: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    """Wilson score interval for a pass rate; (0.0, 0.0) when n == 0."""
+    if n <= 0:
+        return 0.0, 0.0
+    p = passed / n
+    denom = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / denom
+    half = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / denom
+    return round(max(0.0, centre - half), 4), round(min(1.0, centre + half), 4)
+
+
 def run_delegated_task(
+    repo: Path,
+    bash: str,
+    *,
+    session_id: str,
+    command: str,
+    prompt: str,
+    timeout: float,
+) -> dict:
+    """Budget-guarded wrapper: reserves capacity atomically, runs one call, records it."""
+    budget = _ACTIVE_BUDGET
+    if budget is None:
+        return _run_delegated_task_raw(
+            repo, bash, session_id=session_id, command=command, prompt=prompt, timeout=timeout
+        )
+    with budget.token_gate():
+        budget.before_call()
+        recorded = False
+        try:
+            payload = _run_delegated_task_raw(
+                repo, bash, session_id=session_id, command=command, prompt=prompt, timeout=timeout
+            )
+            budget.record(session_id=session_id, command=command, payload=payload)
+            recorded = True
+            return payload
+        except RuntimeError as exc:
+            budget.record(session_id=session_id, command=command, payload={"ok": False, "error": str(exc)})
+            recorded = True
+            raise
+        finally:
+            if not recorded:
+                budget.release()
+
+
+def _run_delegated_task_raw(
     repo: Path,
     bash: str,
     *,
@@ -1051,6 +1241,7 @@ def _aggregate_rows(rows: list[dict], *, include_breakdown: bool = False) -> dic
         "tasks": len(rows),
         "passed": sum(1 for r in rows if r.get("passed")),
         "pass_rate": round(sum(1 for r in rows if r.get("passed")) / n, 4),
+        "pass_rate_ci95": list(wilson_interval(sum(1 for r in rows if r.get("passed")), len(rows))),
         "mean_signal_score": round(statistics.mean(float(r.get("signal_score") or 0.0) for r in rows), 4) if rows else 0.0,
         "mean_file_coverage": round(statistics.mean(float(r.get("file_coverage") or 0.0) for r in rows), 4) if rows else 0.0,
         "mean_duration_seconds": round(statistics.mean(float(r.get("duration_seconds") or 0.0) for r in rows), 2) if rows else 0.0,
@@ -1102,6 +1293,153 @@ def format_summary_table(summary: dict[str, dict]) -> str:
     return "\n".join(lines)
 
 
+def _pool_summary_buckets(buckets: list[dict], *, include_breakdown: bool = True) -> dict:
+    """Pool already-aggregated `_aggregate_rows` dicts across projects or batches."""
+    tasks = sum(int(b.get("tasks") or 0) for b in buckets)
+    passed = sum(int(b.get("passed") or 0) for b in buckets)
+    denom = tasks or 1
+    total_dur = round(sum(float(b.get("total_duration_seconds") or 0.0) for b in buckets), 2)
+    outcomes: Counter[str] = Counter()
+    for b in buckets:
+        outcomes.update({str(k): int(v) for k, v in (b.get("reuse_outcomes") or {}).items()})
+
+    out: dict = {
+        "tasks": tasks,
+        "passed": passed,
+        "pass_rate": round(passed / denom, 4),
+        "pass_rate_ci95": list(wilson_interval(passed, tasks)),
+        "mean_signal_score": round(
+            sum(float(b.get("mean_signal_score") or 0.0) * int(b.get("tasks") or 0) for b in buckets) / denom, 4
+        ) if tasks else 0.0,
+        "mean_file_coverage": round(
+            sum(float(b.get("mean_file_coverage") or 0.0) * int(b.get("tasks") or 0) for b in buckets) / denom, 4
+        ) if tasks else 0.0,
+        "mean_duration_seconds": round(total_dur / denom, 2) if tasks else 0.0,
+        "total_duration_seconds": total_dur,
+        "total_input_tokens": sum(int(b.get("total_input_tokens") or 0) for b in buckets),
+        "total_cached_input_tokens": sum(int(b.get("total_cached_input_tokens") or 0) for b in buckets),
+        "total_output_tokens": sum(int(b.get("total_output_tokens") or 0) for b in buckets),
+        "total_reasoning_tokens": sum(int(b.get("total_reasoning_tokens") or 0) for b in buckets),
+        "facts_injected_total": sum(int(b.get("facts_injected_total") or 0) for b in buckets),
+        "evidence_reused_count": sum(int(b.get("evidence_reused_count") or 0) for b in buckets),
+        "provider_resumed_count": sum(int(b.get("provider_resumed_count") or 0) for b in buckets),
+        "certified_citations_total": sum(int(b.get("certified_citations_total") or 0) for b in buckets),
+        "total_citations_total": sum(int(b.get("total_citations_total") or 0) for b in buckets),
+        "reuse_outcomes": dict(sorted(outcomes.items())),
+    }
+    if include_breakdown:
+        kinds: dict[str, list[dict]] = {}
+        for b in buckets:
+            for kind, km in (b.get("by_kind") or {}).items():
+                if isinstance(km, dict):
+                    kinds.setdefault(str(kind), []).append(km)
+        if kinds:
+            out["by_kind"] = {
+                kind: _pool_summary_buckets(kind_buckets, include_breakdown=False)
+                for kind, kind_buckets in sorted(kinds.items())
+            }
+    return out
+
+
+def summarize_checkpoint(checkpoint_path: Path, *, arms: list[str] | tuple[str, ...] = ARMS) -> dict:
+    """Summarize call-level JSONL telemetry without exposing session IDs, error text, or project names."""
+    rows = [
+        json.loads(line)
+        for line in checkpoint_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    by_arm: dict[str, dict] = {}
+    for arm in arms:
+        eval_rows = [
+            r for r in rows
+            if f"_{arm}_" in str(r.get("session_id") or "") and "_warm" not in str(r.get("session_id") or "")
+        ]
+        warm_rows = [r for r in rows if f"_{arm}_warm" in str(r.get("session_id") or "")]
+        by_arm[arm] = {
+            "eval": {
+                "calls": len(eval_rows),
+                "ok": sum(1 for r in eval_rows if r.get("ok")),
+                "failed": sum(1 for r in eval_rows if not r.get("ok")),
+            },
+            "warmup": {
+                "calls": len(warm_rows),
+                "ok": sum(1 for r in warm_rows if r.get("ok")),
+                "failed": sum(1 for r in warm_rows if not r.get("ok")),
+            },
+        }
+    return {
+        "total_calls": len(rows),
+        "ok_calls": sum(1 for r in rows if r.get("ok")),
+        "failed_calls": sum(1 for r in rows if not r.get("ok")),
+        "total_wall_seconds": round(sum(float(r.get("wall_seconds") or 0.0) for r in rows), 2),
+        "total_input_tokens": sum(int(r.get("input_tokens") or 0) for r in rows),
+        "total_cached_input_tokens": sum(int(r.get("cached_input_tokens") or 0) for r in rows),
+        "total_output_tokens": sum(int(r.get("output_tokens") or 0) for r in rows),
+        "total_reasoning_tokens": sum(int(r.get("reasoning_tokens") or 0) for r in rows),
+        "failed_by_command": dict(
+            sorted(Counter(str(r.get("command") or "unknown") for r in rows if not r.get("ok")).items())
+        ),
+        "by_arm": by_arm,
+    }
+
+
+def merge_real_reports(report_paths: list[Path], *, checkpoint_path: Path | None = None) -> dict:
+    """Merge multiple masked real-mode EXP-023 reports into one pooled report with `PA`..`PN` labels."""
+    if not report_paths:
+        raise ValueError("at least one report path is required for --merge")
+
+    loaded = [json.loads(Path(p).read_text(encoding="utf-8")) for p in report_paths]
+    ref_meta = {
+        k: loaded[0].get(k)
+        for k in ("experiment_id", "mode", "provider", "model", "effort")
+    }
+    if ref_meta["mode"] != "real":
+        raise ValueError(f"--merge only supports real-mode reports, got mode={ref_meta['mode']!r}")
+
+    arm_order: list[str] = list((loaded[0].get("summary") or {}).keys())
+    per_project: dict[str, dict] = {}
+    arm_buckets: dict[str, list[dict]] = {arm: [] for arm in arm_order}
+    proj_idx = 0
+
+    for idx, rep in enumerate(loaded):
+        for k in ("experiment_id", "mode", "provider", "model", "effort"):
+            if rep.get(k) != ref_meta[k]:
+                raise ValueError(
+                    f"incompatible {k} in report #{idx + 1}: {rep.get(k)!r} != {ref_meta[k]!r}"
+                )
+        proj_map = rep.get("per_project")
+        if not isinstance(proj_map, dict) or not proj_map:
+            raise ValueError(f"report #{idx + 1} has no per_project summaries")
+        if list((rep.get("summary") or {}).keys()) != arm_order:
+            raise ValueError(f"report #{idx + 1} has mismatched arms: {list((rep.get('summary') or {}).keys())}")
+
+        for _old_label, proj_entry in proj_map.items():
+            proj_summary = proj_entry.get("summary") if isinstance(proj_entry, dict) and "summary" in proj_entry else proj_entry
+            if not isinstance(proj_summary, dict):
+                raise ValueError(f"report #{idx + 1} has invalid per_project summary")
+            new_label = f"P{metrics.project_letters(proj_idx)}"
+            proj_idx += 1
+            per_project[new_label] = {"summary": proj_summary}
+            for arm in arm_order:
+                arm_buckets[arm].append(proj_summary[arm])
+
+    merged_summary = {arm: _pool_summary_buckets(buckets, include_breakdown=True) for arm, buckets in arm_buckets.items()}
+    merged: dict = {
+        "experiment_id": str(ref_meta["experiment_id"] or "EXP-023"),
+        "mode": "real",
+        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "provider": str(ref_meta["provider"] or "unknown"),
+        "model": str(ref_meta["model"] or "unknown"),
+        "effort": str(ref_meta["effort"] or "default"),
+        "projects_count": proj_idx,
+        "per_project": per_project,
+        "summary": merged_summary,
+    }
+    if checkpoint_path is not None:
+        merged["call_accounting"] = summarize_checkpoint(checkpoint_path, arms=arm_order)
+    return merged
+
+
 def build_export_report(report: dict) -> dict:
     """Return a sanitized, path-free, identifier-safe view suitable for `metrics.write_export`."""
     out: dict = {
@@ -1119,6 +1457,8 @@ def build_export_report(report: dict) -> dict:
             label: proj.get("summary") or {}
             for label, proj in report["per_project"].items()
         }
+    if isinstance(report.get("call_accounting"), dict):
+        out["call_accounting"] = report["call_accounting"]
     return out
 
 
@@ -1454,7 +1794,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tasks", default="", help="optional comma-separated task ids for synthetic mode")
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_SECONDS, help="seconds per delegated call")
     parser.add_argument("--keep-workspaces", action="store_true", help="keep temp workspaces for inspection")
+    add_budget_args(parser)
     parser.add_argument("--dry-run", action="store_true", help="verify setup/knowledge/grader locally without provider calls")
+    parser.add_argument("--merge", nargs="+", type=Path, default=None, help="merge real-mode JSON reports offline without provider calls")
+    parser.add_argument("--forbidden-names", default="", help="comma-separated raw project names refused by write_export during --merge")
     parser.add_argument("--show-names", action="store_true", help="print local masked-label mapping on stdout (refused with --export)")
     parser.add_argument("--export", type=Path, default=None, help="write sanitized, shareable report checked by metrics.write_export")
     parser.add_argument("--output-json", type=Path, default=None, help="local output report path (still masked for real mode)")
@@ -1493,10 +1836,65 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report, indent=2))
         return 0
 
+    if args.merge:
+        forbidden = [
+            name.strip()
+            for name in (args.forbidden_names.split(",") if args.forbidden_names else [])
+            if name.strip()
+        ]
+        if selected_projects:
+            forbidden.extend(p for p in selected_projects if p not in forbidden)
+        report = merge_real_reports(args.merge, checkpoint_path=args.checkpoint)
+        out_path = args.output_json or args.export or (
+            REPO_ROOT / ".workflow" / "data" / "reports" / f"knowledge-exp-merged-{datetime.now().strftime('%Y%m%d-%H%M%S')}.json"
+        )
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        metrics.write_export(build_export_report(report), out_path, forbidden=forbidden)
+        if args.export and args.export != out_path:
+            args.export.parent.mkdir(parents=True, exist_ok=True)
+            metrics.write_export(build_export_report(report), args.export, forbidden=forbidden)
+        print(format_summary_table(report["summary"]))
+        if isinstance(report.get("call_accounting"), dict):
+            ca = report["call_accounting"]
+            print(f"\nCall accounting: {ca['ok_calls']}/{ca['total_calls']} ok ({ca['failed_calls']} failed)")
+        print(f"\nMerged report written to: {out_path}")
+        return 0
+
     cli_name = defaults["command"] if args.provider == defaults["provider"] else args.provider
     if not shutil.which(str(cli_name)):
         print(f"ERROR: provider CLI {cli_name!r} not found on PATH", file=sys.stderr)
         return 2
+
+    budget = configure_budget_from_args(args)
+    if chosen_mode == "real":
+        est_projects = len(selected_projects) if selected_projects else args.max_projects
+        tasks_total: int | None = None
+        if args.tasks_file is not None and args.tasks_file.is_file():
+            try:
+                discovered = discover_real_projects(
+                    projects_root,
+                    names=selected_projects,
+                    max_projects=args.max_projects,
+                    require_knowledge=False,
+                )
+                tf_data = json.loads(args.tasks_file.read_text(encoding="utf-8"))
+                if isinstance(tf_data, dict):
+                    est_projects = len(discovered)
+                    tasks_total = sum(
+                        len((tf_data.get(path.name) or tf_data.get(label) or {}).get("tasks") or [])
+                        for label, path in discovered
+                    )
+            except (OSError, ValueError):
+                tasks_total = None
+        est = estimate_real_calls(
+            projects=est_projects,
+            tasks_per_project=args.tasks_per_project,
+            arms=chosen_arms,
+            tasks_total=tasks_total,
+        )
+        print(f"[EXP-023] preflight estimate: ~{est} delegated calls (upper bound; projects={est_projects})", file=sys.stderr, flush=True)
+        if args.max_calls is not None and est > args.max_calls:
+            print(f"[EXP-023] WARNING: estimate {est} exceeds --max-calls {args.max_calls}; run will stop early", file=sys.stderr, flush=True)
 
     raw_names: list[str] = []
     label_map: dict[str, str] = {}
@@ -1558,5 +1956,18 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
+def run_guarded(main_fn, argv: list[str] | None = None) -> int:
+    """Run a CLI main; turn a budget stop into a clear message and exit code 3."""
+    try:
+        return main_fn(argv)
+    except BudgetExceeded as exc:
+        budget = _ACTIVE_BUDGET
+        detail = json.dumps(budget.summary()) if budget is not None else ""
+        print(f"STOPPED by budget guard: {exc}. {detail}", file=sys.stderr)
+        if budget is not None and budget.checkpoint is not None:
+            print(f"Completed calls are preserved in {budget.checkpoint}", file=sys.stderr)
+        return 3
+
+
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(run_guarded(main))

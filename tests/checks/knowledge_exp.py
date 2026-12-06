@@ -1,9 +1,11 @@
-"""Offline checks for the 3-arm knowledge experiment harness (EXP-023)."""
+﻿"""Offline checks for the 3-arm knowledge experiment harness (EXP-023)."""
 
 import json
 import re
 import subprocess
 import tempfile
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from exoma.core.audit import metrics
@@ -372,3 +374,211 @@ def _test_knowledge_exp_harness() -> None:
             pass
         else:
             raise AssertionError("write_export must refuse leaked raw project name")
+    _test_budget_guard_and_ci(kexp)
+
+
+def _test_budget_guard_and_ci(kexp) -> None:
+    """Budget guard, throttle stop, JSONL checkpoint, call estimate, and Wilson CI (offline, no provider)."""
+    assert_true(kexp.wilson_interval(0, 0) == (0.0, 0.0), "wilson interval is empty for n=0")
+    lo, hi = kexp.wilson_interval(5, 10)
+    assert_true(0.0 < lo < 0.5 < hi < 1.0, f"wilson interval brackets 0.5 for 5/10: {(lo, hi)}")
+    lo9, hi9 = kexp.wilson_interval(9, 9)
+    assert_true(hi9 == 1.0 and lo9 < 1.0, f"wilson interval stays below 1.0 at the lower bound for 9/9: {(lo9, hi9)}")
+
+    summary = kexp.summarize_results({"a": [{"passed": True}, {"passed": False}]})
+    ci = summary["a"]["pass_rate_ci95"]
+    assert_true(len(ci) == 2 and ci[0] < 0.5 < ci[1], f"aggregate includes pass_rate_ci95: {ci}")
+
+    assert_true(
+        kexp.estimate_real_calls(projects=2, tasks_per_project=3, arms=["baseline", "memory", "full-knowledge"]) == 2 * (9 + 2),
+        "estimate = projects x (arms x tasks + warmups for non-baseline arms)",
+    )
+    assert_true(
+        kexp.estimate_real_calls(projects=2, tasks_per_project=3, arms=["baseline", "memory"], tasks_total=10) == 2 * 10 + 2,
+        "estimate uses tasks_total when custom tasks file count is provided",
+    )
+
+    with tempfile.TemporaryDirectory(prefix="aw-budget-test-") as tmp:
+        ckpt = Path(tmp) / "calls.jsonl"
+        budget = kexp.CallBudget(max_calls=2, checkpoint=ckpt, run_id="t1")
+        ok_payload = {"ok": True, "usage": {"actual_input_tokens": 10, "actual_output_tokens": 5}, "wall_seconds": 1.0}
+        for idx in range(2):
+            budget.before_call()
+            budget.record(session_id=f"s{idx}", command="explore", payload=ok_payload)
+        try:
+            budget.before_call()
+        except kexp.BudgetExceeded as exc:
+            assert_true("max_calls=2" in str(exc), f"max_calls stop reason: {exc}")
+        else:
+            raise AssertionError("budget must stop after max_calls")
+        rows = [json.loads(line) for line in ckpt.read_text(encoding="utf-8").splitlines()]
+        assert_true(len(rows) == 2 and rows[0]["run_id"] == "t1" and rows[1]["seq"] == 2, f"checkpoint rows: {rows}")
+        assert_true(budget.tokens == 30, f"token total tracked: {budget.tokens}")
+
+        throttled = kexp.CallBudget()
+        throttled.before_call()
+        throttled.record(session_id="s", command="explore", payload={"ok": False, "error": "HTTP 429 rate limit"})
+        try:
+            throttled.before_call()
+        except kexp.BudgetExceeded:
+            pass
+        else:
+            raise AssertionError("throttle-looking failure must stop the run")
+
+        streak = kexp.CallBudget(max_consecutive_failures=2)
+        for _ in range(2):
+            streak.before_call()
+            streak.record(session_id="s", command="explore", payload={"ok": False, "error": "boom"})
+        try:
+            streak.before_call()
+        except kexp.BudgetExceeded:
+            pass
+        else:
+            raise AssertionError("consecutive failures must stop the run")
+
+        token_cap = kexp.CallBudget(max_tokens=15)
+        token_cap.before_call()
+        token_cap.record(session_id="s", command="explore", payload=ok_payload)
+        try:
+            token_cap.before_call()
+        except kexp.BudgetExceeded:
+            pass
+        else:
+            raise AssertionError("budget must stop once max_tokens is reached")
+
+        # Concurrent reservation prevents --max-workers > 1 from overrunning max_calls or max_tokens.
+        orig_raw = kexp._run_delegated_task_raw
+        try:
+            dispatched = 0
+            count_lock = threading.Lock()
+            barrier = threading.Barrier(2)
+
+            def _fake_raw(repo, bash, *, session_id, command, prompt, timeout):
+                nonlocal dispatched
+                with count_lock:
+                    dispatched += 1
+                try:
+                    barrier.wait(timeout=1.0)
+                except threading.BrokenBarrierError:
+                    pass
+                return ok_payload
+
+            kexp._run_delegated_task_raw = _fake_raw
+            kexp.set_active_budget(kexp.CallBudget(max_calls=2, checkpoint=ckpt))
+
+            def _invoke(idx: int) -> str:
+                try:
+                    kexp.run_delegated_task(Path(tmp), "bash", session_id=f"c{idx}", command="explore", prompt="p", timeout=1.0)
+                    return "ok"
+                except kexp.BudgetExceeded:
+                    return "stopped"
+
+            with ThreadPoolExecutor(max_workers=5) as pool:
+                outcomes = list(pool.map(_invoke, range(5)))
+            assert_true(
+                dispatched == 2 and outcomes.count("ok") == 2 and outcomes.count("stopped") == 3,
+                f"concurrent max_calls=2 must admit exactly 2 calls: dispatched={dispatched}, outcomes={outcomes}",
+            )
+
+            dispatched_tok = 0
+
+            def _fake_tok_raw(repo, bash, *, session_id, command, prompt, timeout):
+                nonlocal dispatched_tok
+                with count_lock:
+                    dispatched_tok += 1
+                return ok_payload
+
+            kexp._run_delegated_task_raw = _fake_tok_raw
+            kexp.set_active_budget(kexp.CallBudget(max_tokens=15))
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                tok_outcomes = list(pool.map(_invoke, range(4)))
+            assert_true(
+                dispatched_tok == 1 and tok_outcomes.count("ok") == 1 and tok_outcomes.count("stopped") == 3,
+                f"concurrent max_tokens=15 must serialize and stop after 1 call: dispatched={dispatched_tok}, outcomes={tok_outcomes}",
+            )
+            assert_true(kexp.run_guarded(lambda _argv: kexp._ACTIVE_BUDGET.before_call()) == 3, "run_guarded returns exit 3 on BudgetExceeded")
+
+            # Non-RuntimeError exceptions must still release the in_flight slot via finally.
+            def _fake_os_err(*_a, **_kw):
+                raise OSError("boom")
+
+            kexp._run_delegated_task_raw = _fake_os_err
+            rel_budget = kexp.CallBudget(max_calls=1)
+            kexp.set_active_budget(rel_budget)
+            try:
+                kexp.run_delegated_task(Path(tmp), "bash", session_id="oserr", command="explore", prompt="p", timeout=1.0)
+            except OSError:
+                pass
+            else:
+                raise AssertionError("expected OSError to propagate")
+            assert_true(rel_budget.in_flight == 0 and rel_budget.calls == 0, f"release() must clear in_flight on non-RuntimeError: {rel_budget.in_flight}")
+        finally:
+            kexp._run_delegated_task_raw = orig_raw
+
+    kexp.set_active_budget(None)
+    _test_merge_real_reports(kexp)
+
+
+def _test_merge_real_reports(kexp) -> None:
+    """Offline check for merge_real_reports, checkpoint call_accounting, and write_export sanitization."""
+    r1 = kexp.summarize_results({
+        "baseline": [{"kind": "diagnosis", "passed": True, "signal_score": 1.0, "file_coverage": 1.0, "duration_seconds": 10.0, "input_tokens": 100, "reuse_outcome": "no_prior"}],
+        "memory": [{"kind": "diagnosis", "passed": False, "signal_score": 0.5, "file_coverage": 0.5, "duration_seconds": 8.0, "input_tokens": 80, "reuse_outcome": "hit", "evidence_reused": True}],
+    })
+    r2 = kexp.summarize_results({
+        "baseline": [{"kind": "diagnosis", "passed": False, "signal_score": 0.0, "file_coverage": 0.5, "duration_seconds": 20.0, "input_tokens": 200, "reuse_outcome": "no_prior"}],
+        "memory": [{"kind": "diagnosis", "passed": True, "signal_score": 1.0, "file_coverage": 1.0, "duration_seconds": 12.0, "input_tokens": 60, "reuse_outcome": "no_prior"}],
+    })
+    with tempfile.TemporaryDirectory(prefix="aw-merge-test-") as tmp:
+        root = Path(tmp)
+        p1, p2 = root / "p1.json", root / "p2.json"
+        for idx, (path, summ) in enumerate(((p1, r1), (p2, r2))):
+            metrics.write_export({
+                "experiment_id": "EXP-023",
+                "mode": "real",
+                "timestamp": f"2026-12-06T00:00:0{idx}Z",
+                "provider": "codex",
+                "model": "gpt-6-luna",
+                "effort": "medium",
+                "projects_count": 1,
+                "per_project": {"PA": {"summary": summ}},
+                "summary": summ,
+            }, path)
+        ckpt = root / "calls.jsonl"
+        ckpt.write_text("\n".join([
+            json.dumps({"session_id": "main_exp_PA_baseline_0", "command": "analyze", "ok": True, "wall_seconds": 10.0, "input_tokens": 100, "cached_input_tokens": 80, "output_tokens": 5, "reasoning_tokens": 1}),
+            json.dumps({"session_id": "main_exp_PA_memory_warm", "command": "explore", "ok": False, "wall_seconds": 30.0, "input_tokens": 0, "cached_input_tokens": 0, "output_tokens": 0, "reasoning_tokens": 0}),
+        ]) + "\n", encoding="utf-8")
+
+        merged = kexp.merge_real_reports([p1, p2], checkpoint_path=ckpt)
+        assert_true(merged["projects_count"] == 2 and list(merged["per_project"].keys()) == ["PA", "PB"], f"re-indexed labels: {list(merged['per_project'].keys())}")
+        base = merged["summary"]["baseline"]
+        assert_true(base["tasks"] == 2 and base["passed"] == 1 and base["pass_rate"] == 0.5, f"pooled pass_rate: {base}")
+        assert_true(base["total_input_tokens"] == 300 and base["mean_duration_seconds"] == 15.0, f"pooled totals/mean_s: {base}")
+        assert_true(base["by_kind"]["diagnosis"]["tasks"] == 2, f"pooled by_kind: {base['by_kind']}")
+        ca = merged["call_accounting"]
+        assert_true(ca["total_calls"] == 2 and ca["ok_calls"] == 1 and ca["failed_calls"] == 1, f"call_accounting: {ca}")
+        assert_true(ca["by_arm"]["memory"]["warmup"]["failed"] == 1, f"warmup failure tracked: {ca['by_arm']}")
+
+        out_export = root / "merged.json"
+        metrics.write_export(kexp.build_export_report(merged), out_export, forbidden=["secret-repo-one", "secret-repo-two"])
+        assert_true("call_accounting" in json.loads(out_export.read_text(encoding="utf-8")), "export retains call_accounting")
+
+        mismatch = root / "bad.json"
+        metrics.write_export({
+            "experiment_id": "EXP-023",
+            "mode": "real",
+            "timestamp": "2026-12-06T00:00:02Z",
+            "provider": "codex",
+            "model": "other-model",
+            "effort": "medium",
+            "projects_count": 1,
+            "per_project": {"PA": {"summary": r1}},
+            "summary": r1,
+        }, mismatch)
+        try:
+            kexp.merge_real_reports([p1, mismatch])
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("merge_real_reports must refuse mismatched model metadata")

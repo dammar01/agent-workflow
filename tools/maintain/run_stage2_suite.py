@@ -564,6 +564,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tier0-only", action="store_true", help="run only 0-token deterministic Stage 2 probes")
     parser.add_argument("--max-workers", type=int, default=1, help="Tier-1 concurrent workers (default: 1 sequential)")
     parser.add_argument("--repeats", type=int, default=1, help="repeats per Tier-1 experiment (default: 1)")
+    kexp.add_budget_args(parser)
     parser.add_argument("--provider", default=defaults["provider"])
     parser.add_argument("--model", default=defaults["model"])
     parser.add_argument("--effort", default="medium")
@@ -587,6 +588,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report, indent=2))
         return 0 if report["tier0_all_passed"] else 1
 
+    kexp.configure_budget_from_args(args)
     tier0 = run_all_tier0_concurrent(selected)
     tier1: dict[str, dict] = {}
     if not args.tier0_only:
@@ -647,4 +649,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(kexp.run_guarded(main))
