@@ -816,10 +816,8 @@ def build_tasks_from_knowledge(repo: Path, *, max_tasks: int = 3) -> tuple[tuple
         )
     ]
 
-    for idx in range(max_tasks - 1):
-        entry = candidates[min(idx, len(candidates) - 1)]
-        if idx == 0 and len(candidates) > 1:
-            entry = candidates[1]
+    diag_pool = candidates[1:] if len(candidates) > 1 else candidates[:1]
+    for entry in diag_pool[: max(0, max_tasks - 1)]:
         files = entry["files"]
         files_str = ", ".join(files)
         title = str(entry["doc"].get("title") or "module invariants").strip()
@@ -890,6 +888,34 @@ class BudgetExceeded(RuntimeError):
 
 
 _THROTTLE_PATTERN = re.compile(r"rate[ _-]?limit|too many requests|\b429\b|quota|usage limit|overloaded", re.I)
+_TIMEOUT_PATTERN = re.compile(r"timed out|timeout", re.I)
+_JSON_PATTERN = re.compile(r"invalid json|jsondecode|parse|empty output", re.I)
+_EXIT_PATTERN = re.compile(r"failed \(\d+\)|exit(?:ed)? \d+|returncode", re.I)
+_MAX_CHECKPOINT_ERROR_CHARS = 240
+
+
+def _classify_error(error: str) -> str:
+    """Bucket a raw failure string into a privacy-safe category label."""
+    if not error:
+        return "unknown"
+    if _THROTTLE_PATTERN.search(error):
+        return "throttle"
+    if _TIMEOUT_PATTERN.search(error):
+        return "timeout"
+    if _JSON_PATTERN.search(error):
+        return "invalid_json"
+    if _EXIT_PATTERN.search(error):
+        return "nonzero_exit"
+    return "unknown"
+
+
+def _sanitize_error(error: str, limit: int = _MAX_CHECKPOINT_ERROR_CHARS) -> str:
+    """Redact credential patterns, collapse whitespace, and bound checkpoint error length."""
+    cleaned, _ = redact(error or "")
+    compact = " ".join(cleaned.split())
+    if len(compact) <= limit:
+        return compact
+    return compact[: limit - 3].rstrip() + "..."
 
 
 class CallBudget:
@@ -948,12 +974,13 @@ class CallBudget:
         usage = payload.get("usage") or {}
         used = int(usage.get("actual_input_tokens") or 0) + int(usage.get("actual_output_tokens") or 0)
         ok = bool(payload.get("ok"))
+        err_text = "" if ok else str(payload.get("error") or "")
         with self._lock:
             self.in_flight = max(0, self.in_flight - 1)
             self.calls += 1
             self.tokens += used
             self.consecutive_failures = 0 if ok else self.consecutive_failures + 1
-            if not ok and _THROTTLE_PATTERN.search(str(payload.get("error") or "")):
+            if not ok and _THROTTLE_PATTERN.search(err_text):
                 self.stop_reason = "throttle detected in provider error"
             row = {
                 "run_id": self.run_id,
@@ -968,6 +995,11 @@ class CallBudget:
                 "reasoning_tokens": int(usage.get("actual_reasoning_tokens") or 0),
                 "reuse_outcome": str(usage.get("reuse_outcome") or "unknown"),
             }
+            if not ok:
+                row["error_category"] = _classify_error(err_text)
+                sanitized_err = _sanitize_error(err_text)
+                if sanitized_err:
+                    row["error"] = sanitized_err
             if self.checkpoint is not None:
                 self.checkpoint.parent.mkdir(parents=True, exist_ok=True)
                 with self.checkpoint.open("a", encoding="utf-8") as fh:
@@ -1234,22 +1266,52 @@ def _extract_metrics(task: ExpTask, run_payload: dict, grade: dict) -> dict:
     }
 
 
+def _is_row_ok(row: dict) -> bool:
+    return row.get("ok") is not False
+
+
+def _is_row_hit(row: dict) -> bool:
+    return _is_row_ok(row) and (
+        bool(row.get("evidence_reused")) or str(row.get("reuse_outcome") or "") == "hit"
+    )
+
+
 def _aggregate_rows(rows: list[dict], *, include_breakdown: bool = False) -> dict:
     """Aggregate accuracy, coverage, latency, tokens, and reuse metrics for a set of task rows."""
     n = len(rows) or 1
+    ok_rows = [r for r in rows if _is_row_ok(r)]
+    hit_rows = [r for r in ok_rows if _is_row_hit(r)]
+    active_rows = [r for r in ok_rows if not _is_row_hit(r)]
+    active_n = len(active_rows)
+    active_dur = round(sum(float(r.get("duration_seconds") or 0.0) for r in active_rows), 2)
+    active_in = sum(int(r.get("input_tokens") or 0) for r in active_rows)
+    active_cached = sum(int(r.get("cached_input_tokens") or 0) for r in active_rows)
+    active_out = sum(int(r.get("output_tokens") or 0) for r in active_rows)
+    active_reason = sum(int(r.get("reasoning_tokens") or 0) for r in active_rows)
     out: dict = {
         "tasks": len(rows),
         "passed": sum(1 for r in rows if r.get("passed")),
         "pass_rate": round(sum(1 for r in rows if r.get("passed")) / n, 4),
         "pass_rate_ci95": list(wilson_interval(sum(1 for r in rows if r.get("passed")), len(rows))),
+        "ok_calls": len(ok_rows),
+        "failed_calls": len(rows) - len(ok_rows),
+        "reuse_hit_calls": len(hit_rows),
+        "active_llm_calls": active_n,
         "mean_signal_score": round(statistics.mean(float(r.get("signal_score") or 0.0) for r in rows), 4) if rows else 0.0,
         "mean_file_coverage": round(statistics.mean(float(r.get("file_coverage") or 0.0) for r in rows), 4) if rows else 0.0,
         "mean_duration_seconds": round(statistics.mean(float(r.get("duration_seconds") or 0.0) for r in rows), 2) if rows else 0.0,
         "total_duration_seconds": round(sum(float(r.get("duration_seconds") or 0.0) for r in rows), 2),
+        "active_duration_seconds": active_dur,
+        "mean_active_duration_seconds": round(active_dur / active_n, 2) if active_n else 0.0,
         "total_input_tokens": sum(int(r.get("input_tokens") or 0) for r in rows),
         "total_cached_input_tokens": sum(int(r.get("cached_input_tokens") or 0) for r in rows),
         "total_output_tokens": sum(int(r.get("output_tokens") or 0) for r in rows),
         "total_reasoning_tokens": sum(int(r.get("reasoning_tokens") or 0) for r in rows),
+        "active_input_tokens": active_in,
+        "active_cached_input_tokens": active_cached,
+        "active_output_tokens": active_out,
+        "active_reasoning_tokens": active_reason,
+        "mean_active_input_tokens": round(active_in / active_n, 1) if active_n else 0.0,
         "facts_injected_total": sum(int(r.get("facts_injected") or 0) for r in rows),
         "evidence_reused_count": sum(1 for r in rows if r.get("evidence_reused")),
         "provider_resumed_count": sum(1 for r in rows if r.get("provider_resumed")),
@@ -1278,14 +1340,16 @@ def summarize_results(arm_runs: dict[str, list[dict]]) -> dict[str, dict]:
 
 def format_summary_table(summary: dict[str, dict]) -> str:
     lines = [
-        "| Arm | Passed | Signal | FileCov | Mean Sec | Input Tok | Cached Tok | Output Tok | Facts Inj | Ev Reused | Resumed |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| Arm | Passed | OK | Signal | FileCov | Mean Sec | Input Tok | ActiveIn/Call | Cached Tok | Output Tok | Facts Inj | Ev Reused | Resumed |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for arm, s in summary.items():
+        ok_n = s.get("ok_calls", s["tasks"])
         lines.append(
-            f"| {arm} | {s['passed']}/{s['tasks']} | {s['mean_signal_score']:.2f} | "
+            f"| {arm} | {s['passed']}/{s['tasks']} | {ok_n}/{s['tasks']} | {s['mean_signal_score']:.2f} | "
             f"{s.get('mean_file_coverage', 0.0):.2f} | "
             f"{s['mean_duration_seconds']:.1f} | {s['total_input_tokens']} | "
+            f"{s.get('mean_active_input_tokens', 0.0):.0f} | "
             f"{s['total_cached_input_tokens']} | {s['total_output_tokens']} | "
             f"{s['facts_injected_total']} | {s['evidence_reused_count']} | "
             f"{s.get('provider_resumed_count', 0)} |"
@@ -1298,7 +1362,32 @@ def _pool_summary_buckets(buckets: list[dict], *, include_breakdown: bool = True
     tasks = sum(int(b.get("tasks") or 0) for b in buckets)
     passed = sum(int(b.get("passed") or 0) for b in buckets)
     denom = tasks or 1
+    ok_calls = sum(int(b.get("ok_calls", b.get("tasks") or 0)) for b in buckets)
+    failed_calls = sum(int(b.get("failed_calls") or 0) for b in buckets)
+    reuse_hit_calls = sum(int(b.get("reuse_hit_calls", b.get("evidence_reused_count") or 0)) for b in buckets)
+    active_calls = sum(
+        int(
+            b.get(
+                "active_llm_calls",
+                max(
+                    0,
+                    int(b.get("ok_calls", b.get("tasks") or 0))
+                    - int(b.get("reuse_hit_calls", b.get("evidence_reused_count") or 0)),
+                ),
+            )
+        )
+        for b in buckets
+    )
     total_dur = round(sum(float(b.get("total_duration_seconds") or 0.0) for b in buckets), 2)
+    active_dur = round(
+        sum(float(b.get("active_duration_seconds", b.get("total_duration_seconds") or 0.0)) for b in buckets), 2
+    )
+    active_in = sum(int(b.get("active_input_tokens", b.get("total_input_tokens") or 0)) for b in buckets)
+    active_cached = sum(
+        int(b.get("active_cached_input_tokens", b.get("total_cached_input_tokens") or 0)) for b in buckets
+    )
+    active_out = sum(int(b.get("active_output_tokens", b.get("total_output_tokens") or 0)) for b in buckets)
+    active_reason = sum(int(b.get("active_reasoning_tokens", b.get("total_reasoning_tokens") or 0)) for b in buckets)
     outcomes: Counter[str] = Counter()
     for b in buckets:
         outcomes.update({str(k): int(v) for k, v in (b.get("reuse_outcomes") or {}).items()})
@@ -1308,6 +1397,10 @@ def _pool_summary_buckets(buckets: list[dict], *, include_breakdown: bool = True
         "passed": passed,
         "pass_rate": round(passed / denom, 4),
         "pass_rate_ci95": list(wilson_interval(passed, tasks)),
+        "ok_calls": ok_calls,
+        "failed_calls": failed_calls,
+        "reuse_hit_calls": reuse_hit_calls,
+        "active_llm_calls": active_calls,
         "mean_signal_score": round(
             sum(float(b.get("mean_signal_score") or 0.0) * int(b.get("tasks") or 0) for b in buckets) / denom, 4
         ) if tasks else 0.0,
@@ -1316,10 +1409,17 @@ def _pool_summary_buckets(buckets: list[dict], *, include_breakdown: bool = True
         ) if tasks else 0.0,
         "mean_duration_seconds": round(total_dur / denom, 2) if tasks else 0.0,
         "total_duration_seconds": total_dur,
+        "active_duration_seconds": active_dur,
+        "mean_active_duration_seconds": round(active_dur / active_calls, 2) if active_calls else 0.0,
         "total_input_tokens": sum(int(b.get("total_input_tokens") or 0) for b in buckets),
         "total_cached_input_tokens": sum(int(b.get("total_cached_input_tokens") or 0) for b in buckets),
         "total_output_tokens": sum(int(b.get("total_output_tokens") or 0) for b in buckets),
         "total_reasoning_tokens": sum(int(b.get("total_reasoning_tokens") or 0) for b in buckets),
+        "active_input_tokens": active_in,
+        "active_cached_input_tokens": active_cached,
+        "active_output_tokens": active_out,
+        "active_reasoning_tokens": active_reason,
+        "mean_active_input_tokens": round(active_in / active_calls, 1) if active_calls else 0.0,
         "facts_injected_total": sum(int(b.get("facts_injected_total") or 0) for b in buckets),
         "evidence_reused_count": sum(int(b.get("evidence_reused_count") or 0) for b in buckets),
         "provider_resumed_count": sum(int(b.get("provider_resumed_count") or 0) for b in buckets),
@@ -1378,6 +1478,9 @@ def summarize_checkpoint(checkpoint_path: Path, *, arms: list[str] | tuple[str, 
         "total_reasoning_tokens": sum(int(r.get("reasoning_tokens") or 0) for r in rows),
         "failed_by_command": dict(
             sorted(Counter(str(r.get("command") or "unknown") for r in rows if not r.get("ok")).items())
+        ),
+        "failed_by_category": dict(
+            sorted(Counter(str(r.get("error_category") or "unknown") for r in rows if not r.get("ok")).items())
         ),
         "by_arm": by_arm,
     }
@@ -1639,6 +1742,14 @@ def run_experiment(
     }
 
 
+def _reset_facts_after_warmup(src_repo: Path, dest_repo: Path) -> int:
+    """Clear warmup-ingested facts and restore sanitized source facts so `known_facts` hashes stay steady."""
+    facts_path = workflow_paths(dest_repo)["facts_store"]
+    if facts_path.is_file():
+        facts_path.unlink()
+    return _copy_sanitized_facts(src_repo, dest_repo)
+
+
 def run_real_experiment(
     *,
     projects_root: Path,
@@ -1652,6 +1763,7 @@ def run_real_experiment(
     effort: str | None,
     timeout: float,
     keep_workspaces: bool,
+    isolate_warmup_facts: bool = True,
 ) -> tuple[dict, list[str], dict[str, str]]:
     """Run masked 3-arm comparison across real local repositories.
 
@@ -1745,6 +1857,8 @@ def run_real_experiment(
                     run_delegated_task(
                         ws, bash, session_id=w_sid, command=warmup_task[0], prompt=warmup_task[1], timeout=timeout
                     )
+                    if isolate_warmup_facts:
+                        _reset_facts_after_warmup(src_repo, ws)
                     for idx, task in enumerate(tasks):
                         # Isolate each eval task session so provider thread continuation does not confound sidecar effects.
                         eval_sid = f"main_exp_{label}_{arm}_eval_{idx}"
@@ -1794,6 +1908,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tasks", default="", help="optional comma-separated task ids for synthetic mode")
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_SECONDS, help="seconds per delegated call")
     parser.add_argument("--keep-workspaces", action="store_true", help="keep temp workspaces for inspection")
+    parser.add_argument(
+        "--keep-warmup-facts",
+        action="store_true",
+        help="retain facts newly ingested during warmup before eval (default: reset facts.jsonl to pre-warmup snapshot)",
+    )
     add_budget_args(parser)
     parser.add_argument("--dry-run", action="store_true", help="verify setup/knowledge/grader locally without provider calls")
     parser.add_argument("--merge", nargs="+", type=Path, default=None, help="merge real-mode JSON reports offline without provider calls")
@@ -1911,6 +2030,7 @@ def main(argv: list[str] | None = None) -> int:
             effort=args.effort,
             timeout=args.timeout,
             keep_workspaces=args.keep_workspaces,
+            isolate_warmup_facts=not args.keep_warmup_facts,
         )
     else:
         chosen_tasks = list(EVAL_TASKS)
@@ -1927,6 +2047,7 @@ def main(argv: list[str] | None = None) -> int:
             effort=args.effort,
             timeout=args.timeout,
             keep_workspaces=args.keep_workspaces,
+            isolate_warmup_facts=not args.keep_warmup_facts,
         )
 
     out_path = args.output_json or (

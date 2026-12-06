@@ -582,3 +582,150 @@ def _test_merge_real_reports(kexp) -> None:
             pass
         else:
             raise AssertionError("merge_real_reports must refuse mismatched model metadata")
+    _test_runner_hardening(kexp)
+
+
+def _test_runner_hardening(kexp) -> None:
+    """Offline checks for active-call splits, checkpoint error sanitization, unique task derivation, and warmup reset."""
+    # 1. Active vs hit vs failed call splits in summarize_results, table, and merge pooling.
+    p1_rows = {
+        "baseline": [
+            {"kind": "diagnosis", "ok": True, "passed": True, "signal_score": 1.0, "file_coverage": 1.0, "duration_seconds": 60.0, "input_tokens": 300, "reuse_outcome": "no_prior"},
+            {"kind": "near_repeat", "ok": False, "passed": False, "signal_score": 0.0, "file_coverage": 0.0, "duration_seconds": 35.0, "input_tokens": 0, "reuse_outcome": "unknown"},
+        ],
+        "memory": [
+            {"kind": "diagnosis", "ok": True, "passed": False, "signal_score": 0.5, "file_coverage": 1.0, "duration_seconds": 50.0, "input_tokens": 200, "reuse_outcome": "no_prior"},
+            {"kind": "diagnosis", "ok": True, "passed": True, "signal_score": 1.0, "file_coverage": 1.0, "duration_seconds": 2.8, "input_tokens": 0, "reuse_outcome": "hit", "evidence_reused": True},
+        ],
+    }
+    s1 = kexp.summarize_results(p1_rows)
+    assert_true(
+        s1["baseline"]["ok_calls"] == 1
+        and s1["baseline"]["failed_calls"] == 1
+        and s1["baseline"]["active_llm_calls"] == 1
+        and s1["baseline"]["mean_active_input_tokens"] == 300.0
+        and s1["baseline"]["mean_active_duration_seconds"] == 60.0,
+        f"baseline excludes 0-token failed call from active metrics: {s1['baseline']}",
+    )
+    assert_true(
+        s1["memory"]["ok_calls"] == 2
+        and s1["memory"]["reuse_hit_calls"] == 1
+        and s1["memory"]["active_llm_calls"] == 1
+        and s1["memory"]["mean_active_input_tokens"] == 200.0
+        and s1["memory"]["mean_active_duration_seconds"] == 50.0,
+        f"memory excludes 0-token reuse hit from active metrics: {s1['memory']}",
+    )
+    table = kexp.format_summary_table(s1)
+    assert_true("ActiveIn/Call" in table and "| baseline | 1/2 | 1/2 |" in table, f"table shows OK & ActiveIn/Call: {table}")
+
+    p2_rows = {
+        "baseline": [
+            {"kind": "diagnosis", "ok": True, "passed": False, "signal_score": 0.0, "file_coverage": 1.0, "duration_seconds": 40.0, "input_tokens": 100, "reuse_outcome": "no_prior"},
+        ],
+        "memory": [
+            {"kind": "diagnosis", "ok": True, "passed": True, "signal_score": 1.0, "file_coverage": 1.0, "duration_seconds": 30.0, "input_tokens": 100, "reuse_outcome": "no_prior"},
+        ],
+    }
+    s2 = kexp.summarize_results(p2_rows)
+
+    with tempfile.TemporaryDirectory(prefix="aw-kexp-harden-") as tmp:
+        root = Path(tmp)
+        r1_p, r2_p = root / "r1.json", root / "r2.json"
+        for idx, (path, summ) in enumerate(((r1_p, s1), (r2_p, s2))):
+            metrics.write_export({
+                "experiment_id": "EXP-023",
+                "mode": "real",
+                "timestamp": f"2026-12-06T00:00:0{idx}Z",
+                "provider": "codex",
+                "model": "gpt-6-luna",
+                "effort": "medium",
+                "projects_count": 1,
+                "per_project": {"PA": {"summary": summ}},
+                "summary": summ,
+            }, path)
+
+        # 2. Checkpoint records redacted/truncated errors locally; summarize_checkpoint exposes only safe categories.
+        ckpt = root / "calls.jsonl"
+        budget = kexp.CallBudget(max_calls=5, max_consecutive_failures=5, checkpoint=ckpt, run_id="h1")
+        budget.before_call()
+        long_err = "delegated analyze failed (1): timed out waiting for sk-1234567890abcdef1234567890 " + ("x" * 300)
+        budget.record(session_id="main_exp_PA_baseline_0", command="analyze", payload={"ok": False, "error": long_err, "wall_seconds": 33.2})
+        budget.before_call()
+        budget.record(session_id="main_exp_PA_memory_warm", command="explore", payload={"ok": False, "error": "delegated explore failed (1): exit code 1", "wall_seconds": 29.5})
+        ckpt_rows = [json.loads(line) for line in ckpt.read_text(encoding="utf-8").splitlines()]
+        assert_true(
+            ckpt_rows[0]["error_category"] == "timeout"
+            and "sk-1234567890" not in ckpt_rows[0]["error"]
+            and "[REDACTED:" in ckpt_rows[0]["error"]
+            and len(ckpt_rows[0]["error"]) <= kexp._MAX_CHECKPOINT_ERROR_CHARS
+            and ckpt_rows[1]["error_category"] == "nonzero_exit",
+            f"checkpoint redacts, truncates, and categorizes errors: {ckpt_rows}",
+        )
+
+        merged = kexp.merge_real_reports([r1_p, r2_p], checkpoint_path=ckpt)
+        m_base = merged["summary"]["baseline"]
+        assert_true(
+            m_base["active_llm_calls"] == 2
+            and m_base["failed_calls"] == 1
+            and m_base["mean_active_input_tokens"] == 200.0
+            and m_base["mean_active_duration_seconds"] == 50.0,
+            f"merged report pools active metrics across projects: {m_base}",
+        )
+        ca = merged["call_accounting"]
+        assert_true(
+            ca["failed_by_category"] == {"nonzero_exit": 1, "timeout": 1}
+            and "error" not in json.dumps(ca),
+            f"summarize_checkpoint aggregates categories without raw error text: {ca}",
+        )
+        exported = root / "merged_export.json"
+        metrics.write_export(kexp.build_export_report(merged), exported, forbidden=["sk-1234567890abcdef1234567890"])
+        assert_true("sk-1234567890" not in exported.read_text(encoding="utf-8"), "export contains no secret text")
+
+        # 3. build_tasks_from_knowledge never duplicates diagnosis docs for 1, 2, or 3 valid docs.
+        for doc_count in (1, 2, 3):
+            repo = root / f"repo_{doc_count}"
+            repo.mkdir(parents=True)
+            kexp.create_subject_repo(repo)
+            kdir = repo / "docs" / "project-knowledge"
+            kdir.mkdir(parents=True, exist_ok=True)
+            doc_defs = [
+                ("doc-a", "Auth Token Guard", "auth/tokens.py", "verify_token checks revoked_subjects before SKEW_SECONDS"),
+                ("doc-b", "Billing Ledger", "billing/ledger.py", "compute_charge_cents applies BILLING_ROUNDING_MODE"),
+                ("doc-c", "Quota Limits", "config/limits.py", "resolve_grace uses DEFAULT_QUOTA_GRACE"),
+            ]
+            for doc_id, title, rel_path, stmt in doc_defs[:doc_count]:
+                (kdir / f"{doc_id}.json").write_text(
+                    json.dumps({
+                        "id": doc_id,
+                        "title": title,
+                        "summary": stmt,
+                        "claims": [{"statement": stmt, "sources": [{"type": "code", "path": rel_path}]}],
+                    }),
+                    encoding="utf-8",
+                )
+            _, derived = kexp.build_tasks_from_knowledge(repo, max_tasks=3)
+            expected_len = 2 if doc_count <= 2 else 3
+            diag_files = [t.expected_files for t in derived if t.kind == "diagnosis"]
+            assert_true(
+                len(derived) == expected_len and len(diag_files) == len(set(diag_files)),
+                f"doc_count={doc_count}: no duplicate diagnosis tasks: {derived}",
+            )
+
+        # 4. _reset_facts_after_warmup clears warmup-ingested facts and restores sanitized baseline facts.
+        src_r, ws_r = root / "src_repo", root / "ws_repo"
+        (src_r / ".workflow" / "data").mkdir(parents=True)
+        (ws_r / ".workflow" / "data").mkdir(parents=True)
+        workflow_paths(src_r)["facts_store"].write_text(
+            json.dumps({"file": "auth/tokens.py", "line": 10, "claim": "baseline fact sk-1234567890abcdef1234567890"}) + "\n",
+            encoding="utf-8",
+        )
+        workflow_paths(ws_r)["facts_store"].write_text(
+            json.dumps({"file": "auth/tokens.py", "line": 10, "claim": "warmup mutated fact"}) + "\n",
+            encoding="utf-8",
+        )
+        restored = kexp._reset_facts_after_warmup(src_r, ws_r)
+        ws_text = workflow_paths(ws_r)["facts_store"].read_text(encoding="utf-8")
+        assert_true(
+            restored == 1 and "warmup mutated fact" not in ws_text and "baseline fact" in ws_text and "sk-1234567890" not in ws_text,
+            f"_reset_facts_after_warmup restores sanitized baseline facts: {ws_text}",
+        )
