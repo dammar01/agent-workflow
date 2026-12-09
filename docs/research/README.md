@@ -21,14 +21,19 @@ decisions and deferred experiments are kept as local drafts. Publication scope i
 from scientific disposition: existing outcomes, validation and maintainer decisions remain
 in the records. A structural check does not establish scientific completion.
 
-Recent experiments `EXP-028`..`EXP-030` re-run the knowledge and experience-transfer
-evaluations on Exoma `1.3.3` (`3f9c73ad`) with a corrected follow-up harness (see
+The current pin in `pyproject.toml` and `uv.lock` is the Exoma `1.4.0` candidate `dbc21fc`.
+On it, `EXP-032` re-runs the six knowledge arms and `EXP-034` (`H-031`, with its `1.3.3`
+counterpart `EXP-033`) records quality-gated evidence reuse (see
+[1.4.0 knowledge re-run](../evaluation/followup-1.4.0-rerun/README.md) and
+[1.4.0 weak-cache probe](../evaluation/stage2-1.4.0-rerun/README.md)); `EXP-031` (`H-030`)
+records the replay that chose its uncited-decay defaults on `05b9d25`
+([calibration](../evaluation/decay-calibration-2026-12-09/README.md)).
+`EXP-028`..`EXP-030` re-run the knowledge and experience-transfer evaluations on Exoma
+`1.3.3` (`3f9c73ad`) with a corrected follow-up harness (see
 [7-project summary](../evaluation/exp023-7proj-2026-12-06/README.md)). `EXP-023`..`EXP-027`,
 `H-004` and `H-027`..`H-029` evaluate Exoma `1.3.0` (`57933e9`) (see
 [follow-up evaluation summary](../evaluation/followup-2026-12-01/README.md) and
-[EXP-023 summary](../evaluation/exp023-knowledge-2026-11-30/README.md)). The current pin in
-`pyproject.toml` and `uv.lock` is the Exoma `1.4.0` candidate `dbc21fc`; no tracked
-experiment has run on it yet. Prior `1.2.3`
+[EXP-023 summary](../evaluation/exp023-knowledge-2026-11-30/README.md)). Prior `1.2.3`
 (`1c9d086`) and adjacent November studies are tracked in [EXP-022](experiments/EXP-022-first-failure-at-verification-boundaries.yaml)
 ([verify continuity](../evaluation/verify-continuity-2026-11-26/README.md)), [CASE-035](real-cases/CASE-035-ticket-publication-and-held-out-replay-results.yaml)
 ([headless ticket replays](../evaluation/headless-ticket-replays-2026-11-26/README.md)), and
@@ -344,6 +349,10 @@ the check fails when it is stale. Research questions per record: [questions.md](
 | [EXP-028](experiments/EXP-028-knowledge-arm-rebaseline-on-exoma-1-3-3.yaml) | Six-arm knowledge isolation re-run on Exoma 1.3.3 with the corrected follow-up harness | completed | not_applicable | observed | — |
 | [EXP-029](experiments/EXP-029-seven-project-knowledge-evaluation-on-exoma-1-3-3.yaml) | Seven-project masked real-mode knowledge evaluation on Exoma 1.3.3 | completed | not_applicable | observed | — |
 | [EXP-030](experiments/EXP-030-experience-transfer-rebaseline-on-exoma-1-3-3.yaml) | Four-mode experience transfer re-run on Exoma 1.3.3 with isolated scenario workspaces | completed | not_applicable | observed | — |
+| [EXP-031](experiments/EXP-031-uncited-decay-calibration-replay.yaml) | Counterfactual replay calibration of Exoma 1.4.0 tiered uncited decay | completed | not_applicable | observed | — |
+| [EXP-032](experiments/EXP-032-knowledge-arm-rerun-on-exoma-1-4-0.yaml) | Six-arm knowledge isolation re-run on Exoma 1.4.0 with uncited decay and quality-gated reuse | completed | not_applicable | observed | — |
+| [EXP-033](experiments/EXP-033-anchor-only-reuse-serves-weak-cache-on-exoma-1-3-3.yaml) | Distractor facts and a weak cached warmup on Exoma 1.3.3 (Stage 2 probe EXP-A2b) | completed | not_applicable | observed | — |
+| [EXP-034](experiments/EXP-034-quality-gated-reuse-refuses-weak-cache-on-exoma-1-4-0.yaml) | Distractor facts and a weak cached warmup on Exoma 1.4.0 with quality-gated reuse | completed | not_applicable | observed | — |
 | [H-004](hypotheses/H-004-stored-knowledge-reduces-reexploration.yaml) | Stored repository knowledge reduces repeated exploration | closed | not_applicable | observed | — |
 | [H-014](hypotheses/H-014-work-accepted-on-main-is-mostly-correct.yaml) | Work that entered main in real use is mostly correct and of acceptable quality | closed | not_applicable | partially_validated | — |
 | [H-019](hypotheses/H-019-bash-launcher-no-slower-than-powershell-hooks.yaml) | On Windows, the bash launcher of a hook (Git Bash + Python) costs no more wall time than its PowerShell 5.1 flavour | closed | not_applicable | rejected | — |
@@ -353,6 +362,8 @@ the check fails when it is stale. Research questions per record: [questions.md](
 | [H-027](hypotheses/H-027-first-failure-survives-verification-boundaries.yaml) | A recorded fresh failure remains usable at the next verification boundary | closed | not_applicable | observed | — |
 | [H-028](hypotheses/H-028-experience-transfer-via-facts-and-knowledge.yaml) | Pre-StateM fact and knowledge injection transfers selectively across reuse, adaptation, and correction while remaining vulnerable to misleading decoy facts | closed | not_applicable | observed | — |
 | [H-029](hypotheses/H-029-decomposition-scaling-curve-and-fanout.yaml) | Two-agent serial decomposition improves cross-module signal over single-agent CLI while K-subagent fan-out degrades net efficiency on bounded repositories | closed | not_applicable | observed | — |
+| [H-030](hypotheses/H-030-tiered-uncited-decay-raises-citation-precision.yaml) | Tiered uncited decay raises fact citation precision without evicting cited facts | closed | not_applicable | observed | — |
+| [H-031](hypotheses/H-031-quality-gated-reuse-refuses-weak-cached-answers.yaml) | Evidence reuse gated only on anchor freshness serves a weak stored answer; a quality check refuses it | closed | not_applicable | observed | — |
 | [SYN-005](synthesis/SYN-005-literature-to-exoma-1-3-1-architecture-mapping.yaml) | Literature-to-architecture-to-evidence mapping for Exoma 1.3.1 problem-solving and knowledge utilization | final | not_applicable | not_validated | — |
 | [SYN-006](synthesis/SYN-006-exoma-1-4-x-architecture-and-governance-blueprint.yaml) | Empirical Stage 0-2 findings on Exoma 1.3.3 and architecture blueprint for v1.4.x epistemic governance | final | not_implemented | observed | — |
 | [LIT-001](literature/LIT-001-raven-harness-of-harnesses.yaml) | Raven: The Harness of Harnesses for Composable Agentic Intelligence | — | not_applicable | not_validated | — |

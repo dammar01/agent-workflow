@@ -77,5 +77,7 @@ calls, which changes the evidence-reuse fingerprint for those tasks.
 - One developer's projects, one machine, mostly Exoma 1.3.x-era archives.
 - The harness reimplements Exoma's rank loop; a later change to `load_relevant` needs the
   arm updated before a recalibration.
-- `tool_commit` is null in the export: the harness ran from an uncommitted working tree on top
-  of `35f660d`, and is committed together with this receipt.
+- `tool_commit` is null in the export: Exoma's `metrics.tool_commit()` resolves the installed
+  Exoma package rather than this repository, so it cannot name the harness revision (an
+  uncommitted tree would show `+dirty`, not null). The harness ran from an uncommitted working
+  tree on top of `35f660d` and is committed together with this receipt.

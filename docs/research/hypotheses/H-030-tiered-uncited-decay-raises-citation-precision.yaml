@@ -1,0 +1,47 @@
+schema_version: 3
+id: H-030
+title: Tiered uncited decay raises fact citation precision without evicting cited facts
+date: 2026-12-09
+status: closed
+outcome: supported
+provenance:
+  type: synthesized
+  confidence: medium
+  basis: "SYN-006 pillar 1 (soft demotion of uncited facts) and the Exoma 1.4.0 tiered uncited-decay ranking."
+
+statement: |
+  Scaling a fact's rank score down by tiers of consecutive uncited serves, while the relevance
+  floor still sees the raw score, raises the share of served facts that answers cite, and at
+  least one tier table does so while dropping at most 5% of the facts that undecayed ranking
+  served and the answer cited.
+motivation: |
+  SYN-006 recorded that time-based decay barely removed distractors and that hard quarantine
+  evicted sparse valid facts. Exoma 1.4.0 shipped rank-only decay with uncalibrated tiers
+  (`[3, 6, 10]` / `[0.85, 0.7, 0.5]`); a default needed evidence that it helps precision without
+  hiding facts that were in use.
+sources: [SYN-006]
+external_sources: []
+counter_evidence:
+  - "Per project the chosen table cited fewer facts in 4 of 22 projects, and two projects carried 52 of the 81 net citations gained (EXP-031)."
+expected_effect: |
+  Higher citation precision than `anchor_only` at the same number of served facts, with a
+  false-eviction rate of at most 5% for the chosen table.
+
+success_criteria:
+  primary_metric: citation_precision and false_eviction_rate (defined in EXP-031)
+  supported_when: "At least one tier table beats `anchor_only` citation precision with a false-eviction rate of at most 5%, under the rule fixed in `select_decay_default` before the sweep."
+  rejected_when: "No tier table qualifies under that rule (decay ships off)."
+  data_recorded: true
+  data_source: docs/evaluation/decay-calibration-2026-12-09/results.json
+
+experiments: [EXP-031]
+limitations:
+  - "A replay scores answers written under the ranking that was live at the time; it estimates rather than measures the effect of serving a different set."
+  - "One developer's projects on one machine, mostly Exoma 1.3.x-era archives; inputs are recountable on the maintainer machine only."
+  - "No live run has measured task pass rate with the chosen default."
+related_decisions: []
+
+disposition:
+  implementation_status: not_applicable
+  validation_status: observed
+questions: [RQ-06]

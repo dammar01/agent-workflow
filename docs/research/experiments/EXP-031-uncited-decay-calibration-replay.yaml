@@ -1,0 +1,76 @@
+schema_version: 3
+id: EXP-031
+title: Counterfactual replay calibration of Exoma 1.4.0 tiered uncited decay
+date: 2026-12-09
+status: completed
+hypothesis: H-030
+version_under_test: Exoma v1.4.0 candidate (05b9d25e, the pyproject.toml pin when the replay ran; the later pin dbc21fcc ships the chosen default)
+
+objective: |
+  Choose the default uncited-decay tier table for Exoma 1.4.0 by replaying archived calls and
+  comparing each table with undecayed ranking on citation precision and false evictions.
+
+setup: |
+  `tools/maintain/audit_knowledge_lifecycle.py`, offline (no provider calls, 0 tokens), over the
+  maintainer's archived exploration and reasoning calls in 22 masked projects (`PA`–`PV`).
+  Each `tiered_decay` arm reimplements `fact_store.load_relevant` ranking: floor on the raw
+  score, then `score *= uncited_decay_factor(streak, tiers)`, same rank tuple and per-role limit.
+  Streaks reset on a citation of the fact's anchor in the archived answer. Inputs are private
+  and recountable on the maintainer machine only.
+
+method: |
+  Replay calls in `recorded_at` order against the facts captured before each call, with one arm
+  per table of a 4x3 grid (thresholds `[2,4,8]`, `[3,6,10]`, `[4,8,12]`, `[5,10,15]`; factors
+  `[0.9,0.8,0.6]`, `[0.85,0.7,0.5]`, `[0.75,0.5,0.25]`). The selection rule
+  (`select_decay_default`) was fixed in code before the sweep: highest precision among arms with
+  false-eviction rate at most 5% that beat `anchor_only`; ties to fewer evictions, then the
+  milder table; none qualifying means decay ships off. Command as recorded in
+  `docs/evaluation/decay-calibration-2026-12-09/README.md`.
+
+arms:
+  - name: anchor_only
+    description: "Undecayed ranking (reference)."
+  - name: tiered_decay (12 tables)
+    description: "One arm per threshold/factor table of the 4x3 grid."
+
+metrics:
+  - name: citation_precision
+    definition: Cited served facts over served facts.
+    unit: ratio
+  - name: false_eviction_rate
+    definition: Facts that `anchor_only` served and the answer cited but the arm did not serve, over `anchor_only` cited facts.
+    unit: ratio
+
+results:
+  summary: |
+    22 projects, 2871 calls replayed; 2175 calls had more over-floor candidates than the role
+    limit. Every table served 8534 facts and raised precision over `anchor_only` (0.1160) to
+    0.1255–0.1364. Only `[5,10,15]` / `[0.9,0.8,0.6]` kept false evictions within 5% (34,
+    0.0343, precision 0.1255) and was set as the Exoma 1.4.0 default. The former default
+    `[3,6,10]` / `[0.85,0.7,0.5]` reached 0.1315 with 0.1000 false evictions. The chosen table
+    cited more in 11 projects, fewer in 4 and the same in 7; decay reordered the served list in
+    1311 calls, changing the evidence-reuse fingerprint for those tasks.
+  data_source: docs/evaluation/decay-calibration-2026-12-09/results.json
+  figures:
+    - {metric: citation_precision, arm: anchor_only, value: "0.1160 (990/8534), false evictions 0"}
+    - {metric: citation_precision, arm: "t5-10-15 f0.9-0.8-0.6 (chosen)", value: "0.1255 (1071/8534), false evictions 34 (0.0343)"}
+    - {metric: citation_precision, arm: "t3-6-10 f0.85-0.7-0.5 (former default)", value: "0.1315 (1122/8534), false evictions 99 (0.1000)"}
+    - {metric: citation_precision, arm: "t2-4-8 f0.75-0.5-0.25 (strongest)", value: "0.1364 (1164/8534), false evictions 211 (0.2131)"}
+
+interpretation: |
+  Stronger decay buys more precision with more evictions; under the rule fixed before the sweep
+  one table qualified, so the default is the mildest gain that keeps cited facts in place. The
+  gain is an estimate from a replay and is uneven across projects.
+
+threats_to_validity:
+  - "Counterfactual replay: answers were written under the live ranking, so a fact never served can count as cited only when its anchor was cited anyway."
+  - "One developer's projects on one machine, mostly Exoma 1.3.x-era archives; two projects carry 52 of 81 net citations gained."
+  - "The harness reimplements Exoma's rank loop; a later `load_relevant` change needs the arm updated before recalibration."
+  - "The export's `tool_commit` is null: Exoma's `metrics.tool_commit()` resolves the installed Exoma package, not this repository, so it does not identify the harness revision; the harness ran from an uncommitted tree that was committed together with the evaluation receipt."
+
+outcome: supported
+related: [SYN-006, EXP-032]
+disposition:
+  implementation_status: not_applicable
+  validation_status: observed
+questions: [RQ-06]

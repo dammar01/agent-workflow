@@ -9,7 +9,7 @@ what_exists: |
   measurements exist (EXP-023 paired 3-arm synthetic/masked real runs and EXP-024 factorial
   isolation/drift/provenance checks on Exoma 1.3.0), while a live longitudinal outcome-to-update
   loop and multi-project causal generalization remain open.
-records: [CASE-004, CASE-009, DEC-016, DEC-035, DEC-040, DEC-044, DEC-065, DEC-066, DEC-070, H-021, EXP-013, H-023, EXP-016, H-004, EXP-023, EXP-024, EXP-028, EXP-029, SYN-005, SYN-006]
+records: [CASE-004, CASE-009, DEC-016, DEC-035, DEC-040, DEC-044, DEC-065, DEC-066, DEC-070, H-021, EXP-013, H-023, EXP-016, H-004, EXP-023, EXP-024, EXP-028, EXP-029, H-030, EXP-031, H-031, EXP-032, EXP-033, EXP-034, SYN-005, SYN-006]
 notes: |
   Converted from the questions.md table on 2026-09-29 (DEC-017); the question was first
   recorded before 3.7.3.
@@ -45,7 +45,9 @@ notes: |
   counterfactual. DEC-072 (draft) proposes the limit change.
 
   2026-12-09 update: EXP-028 (six-arm re-run) and EXP-029 (seven masked projects) record the
-  Exoma 1.3.3 runs. Draft records: H-030 and EXP-031 (uncited-decay calibration replay for
-  Exoma 1.4.0, pending a re-run from a committed harness).
+  Exoma 1.3.3 runs. On the Exoma 1.4.0 candidate, H-030 / EXP-031 record the uncited-decay
+  calibration replay that chose the default tiers, EXP-032 re-runs the six knowledge arms, and
+  H-031 / EXP-033 / EXP-034 record that a weak cached warmup served 3/3 at zero tokens on 1.3.3
+  is refused (`low_quality`) and re-delegated 3/3 on 1.4.0. Question status unchanged.
 
   2026-11-10 maintainer closure: H-021 is rejected and EXP-013 is validated as the completed evaluation with that rejected outcome; H-023/EXP-016 is validated only for the equal-cap replay claim. Both active disposition reviews are closed. New recorded-served-facts or downstream-quality work is a separate question; persistent knowledge benefit remains unanswered and DEC-072 is not implemented by this closure.

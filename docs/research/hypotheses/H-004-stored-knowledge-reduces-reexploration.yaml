@@ -39,7 +39,7 @@ success_criteria:
   data_recorded: true
   data_source: "docs/evaluation/exp023-knowledge-2026-11-30/results.json, docs/evaluation/exp023-knowledge-2026-11-30/synthetic-results.json, and docs/evaluation/followup-2026-12-01/results.json (baseline telemetry in CASE-004)"
 
-experiments: [EXP-023, EXP-024, EXP-028, EXP-029]
+experiments: [EXP-023, EXP-024, EXP-028, EXP-029, EXP-032]
 limitations:
   - Evidence reuse depends on identical request/context hashes and fresh anchors; warmup fact ingestion or knowledge context changes can produce `no_prior` misses even on identical prompts.
   - Provider input-token caching is controlled by the provider, not the runtime; it is recorded separately from runtime reuse (`evidence_ref.reused`).

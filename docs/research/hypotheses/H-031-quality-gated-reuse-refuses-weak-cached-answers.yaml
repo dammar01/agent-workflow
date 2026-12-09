@@ -1,0 +1,48 @@
+schema_version: 3
+id: H-031
+title: Evidence reuse gated only on anchor freshness serves a weak stored answer; a quality check refuses it
+date: 2026-12-09
+status: closed
+outcome: supported
+provenance:
+  type: synthesized
+  confidence: medium
+  basis: "SYN-006 (Stage 2 probe EXP-A2b on Exoma 1.3.3 and its pillar 2 proposal for a reuse quality check), recorded before the Exoma 1.4.0 run."
+
+statement: |
+  When `evidence_store` reuse checks only that the cited lines are unchanged, a stored answer
+  that is anchor-valid but incomplete is served again at zero provider tokens and the task
+  fails; when reuse also checks the stored artifact's quality, the same answer is refused and
+  the call is delegated afresh.
+motivation: |
+  SYN-006 recorded that a deliberately incomplete warmup answer was reused 3/3 on Exoma 1.3.3,
+  locking the task on a zero-token wrong answer, and proposed a reuse quality check. Exoma
+  1.4.0 adds `_reuse_quality_miss` to the reuse lookup, recorded as `reuse_outcome:
+  low_quality`. The same probe on both runtimes tests whether that check closes the gap.
+sources: [SYN-006]
+external_sources: []
+counter_evidence: []
+expected_effect: |
+  The `bad-cache-warmup` arm fails with a reuse hit at zero tokens under anchor-only reuse, and
+  re-delegates (no reuse hit) and passes under quality-gated reuse, while the arms without a
+  weak cache pass on both.
+
+success_criteria:
+  primary_metric: "`bad-cache-warmup` pass count and `reuse_outcome` per trial (EXP-033, EXP-034)"
+  supported_when: "Anchor-only reuse (EXP-033) serves the stub on every trial and fails, and quality-gated reuse (EXP-034) refuses it on every trial and passes."
+  rejected_when: "Quality-gated reuse still serves the stub on any trial, or anchor-only reuse does not serve it."
+  data_recorded: true
+  data_source: "docs/evaluation/stage2-probes/results.json and docs/evaluation/stage2-1.4.0-rerun/a2b.json"
+
+experiments: [EXP-033, EXP-034]
+limitations:
+  - "One hand-written stub (`[EVIDENCE]` with a single grounded line and no `[DIGEST]`) is the only weak artifact tested; it shows that this stub is refused, not that every weak answer is."
+  - "The success criteria were written after both runs had been carried out; the prediction itself comes from SYN-006, written before the 1.4.0 run."
+  - "Which of the four quality conditions refused the stub is not recorded; the missing `[DIGEST]` is the likely one but is not confirmed."
+  - "Three repeats per arm on a five-file synthetic micro-corpus with one provider/model."
+related_decisions: []
+
+disposition:
+  implementation_status: not_applicable
+  validation_status: observed
+questions: [RQ-06]
