@@ -150,7 +150,7 @@ def _write_call_fixture(
 
 def run_tier0_stale_archive_separation() -> dict:
     """Verify `time_decay` distinguishes stale (14..29d) from archived (>=30d) and runs `soft_demotion`."""
-    with tempfile.TemporaryDirectory(prefix="s2-stale-arch-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="s2-stale-arch-", dir=kexp.workspace_root()) as tmp:
         root = Path(tmp)
         (root / "mod.py").write_text("VALID = 1\nNOISE = 2\n", encoding="utf-8")
         fact_store.ingest(root, "durable_facts:\n- [config] `VALID` invariant holds [mod.py:1]\n", "s0")
@@ -192,7 +192,7 @@ def run_tier0_stale_archive_separation() -> dict:
 
 def run_tier0_evidence_incomplete_anchor_gate() -> dict:
     """Verify `evidence_store` serves complete anchors and blocks incomplete or relocated anchors."""
-    with tempfile.TemporaryDirectory(prefix="s2-ev-gate-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="s2-ev-gate-", dir=kexp.workspace_root()) as tmp:
         root = Path(tmp)
         rf._create_micro_repo(root)
         rf._configure_workspace(root, provider="codex", model="", effort=None)
@@ -235,7 +235,7 @@ def run_tier0_evidence_incomplete_anchor_gate() -> dict:
 
 def run_tier0_telemetry_partial_stream() -> dict:
     """Verify `task_telemetry` returns unavailable/partial diagnostics without dropping valid events."""
-    with tempfile.TemporaryDirectory(prefix="s2-tel-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="s2-tel-", dir=kexp.workspace_root()) as tmp:
         root = Path(tmp)
         diag_missing: dict = {}
         missing_events = task_telemetry.load_events(root, diagnostics=diag_missing)
@@ -267,7 +267,7 @@ def run_tier0_telemetry_partial_stream() -> dict:
 
 def run_tier0_e2e_knowledge_lifecycle() -> dict:
     """Verify `e2e.knowledge.ingest`: non-clean skip, clean add/confirm, weak, and retire after 2 fails."""
-    with tempfile.TemporaryDirectory(prefix="s2-e2e-k-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="s2-e2e-k-", dir=kexp.workspace_root()) as tmp:
         root = Path(tmp)
         (root / ".workflow").mkdir(parents=True, exist_ok=True)
         base_url = "http://127.0.0.1:4100"
@@ -327,7 +327,7 @@ TIER0_EXPERIMENTS = {
 def _run_trial_exp_a3_graph_leads(cfg: dict, rep: int) -> dict:
     """EXP-A3: A/B probe of `graph_leads_enabled` false vs true on 3-community fixture."""
     arms: dict[str, dict] = {}
-    with tempfile.TemporaryDirectory(prefix=f"s2-a3-r{rep}-") as tmp:
+    with tempfile.TemporaryDirectory(prefix=f"s2-a3-r{rep}-", dir=kexp.workspace_root()) as tmp:
         base = Path(tmp)
         for arm_name, leads_on in (("leads-off", False), ("leads-on", True)):
             ws = base / arm_name
@@ -367,7 +367,7 @@ def _run_trial_exp_a2b_distractor_cache(cfg: dict, rep: int) -> dict:
         ("invariant", "deduct_credits checks seen_keys before balance mutation and uses ROUNDING_MODE", "billing.py", "if key in seen_keys:"),
     ]
     task = rf._EXP023B_TASKS[1]  # T2-billing-impact
-    with tempfile.TemporaryDirectory(prefix=f"s2-a2b-r{rep}-") as tmp:
+    with tempfile.TemporaryDirectory(prefix=f"s2-a2b-r{rep}-", dir=kexp.workspace_root()) as tmp:
         base = Path(tmp)
         for arm_name in ("clean-facts", "distractor-heavy", "bad-cache-warmup"):
             ws = base / arm_name
@@ -441,7 +441,7 @@ def run_exp_a2b_distractor_cache(cfg: dict) -> dict:
 def _run_trial_exp_b2_progressive_disclosure(cfg: dict, rep: int) -> dict:
     """EXP-B2: progressive disclosure compact pointer-only claims vs verbose full claims."""
     arms: dict[str, dict] = {}
-    with tempfile.TemporaryDirectory(prefix=f"s2-b2-r{rep}-") as tmp:
+    with tempfile.TemporaryDirectory(prefix=f"s2-b2-r{rep}-", dir=kexp.workspace_root()) as tmp:
         base = Path(tmp)
         for arm_name, max_chars, claims in (
             ("pointer-compact", 120, _POINTER_CLAIMS),
@@ -503,7 +503,7 @@ def run_all_tier0_concurrent(selected: list[str]) -> dict[str, dict]:
 def run_dry_check(*, experiments: list[str], provider: str, model: str, effort: str | None) -> dict:
     """Validate Stage 2 Tier-0 probes + distractor/pointer isolation setup with 0 LLM tokens."""
     t0 = run_all_tier0_concurrent(experiments)
-    with tempfile.TemporaryDirectory(prefix="s2-dry-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="s2-dry-", dir=kexp.workspace_root()) as tmp:
         base = Path(tmp)
         ws = base / "ws"
         ws.mkdir()
@@ -573,6 +573,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--export", type=Path, default=None, help="write sanitized summary via metrics.write_export")
     parser.add_argument("--output-json", type=Path, default=None)
     args = parser.parse_args(argv)
+    kexp.set_workspace_root(args.workspace_root)
 
     selected = list(ALL_EXPERIMENTS) if args.experiments.strip() == "all" else [
         x.strip() for x in args.experiments.split(",") if x.strip()

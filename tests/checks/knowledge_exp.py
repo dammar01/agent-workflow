@@ -729,3 +729,194 @@ def _test_runner_hardening(kexp) -> None:
             restored == 1 and "warmup mutated fact" not in ws_text and "baseline fact" in ws_text and "sk-1234567890" not in ws_text,
             f"_reset_facts_after_warmup restores sanitized baseline facts: {ws_text}",
         )
+
+    _test_sandbox_failure_handling(kexp)
+
+
+def _write_codex_session(home: Path, cwd: Path, started: str, outputs: list[str]) -> Path:
+    """A minimal codex rollout file: session_meta (cwd, start) plus tool outputs."""
+    day = home / "sessions" / started[:4] / started[5:7] / started[8:10]
+    day.mkdir(parents=True, exist_ok=True)
+    path = day / f"rollout-{started[11:19].replace(':', '')}-{len(list(day.iterdir()))}.jsonl"
+    lines = [json.dumps({"timestamp": started, "type": "session_meta", "payload": {"cwd": str(cwd), "timestamp": started}})]
+    for idx, text in enumerate(outputs):
+        lines.append(json.dumps({"timestamp": started, "type": "response_item", "payload": {"type": "function_call_output", "call_id": f"c{idx}", "output": text}}))
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def _test_sandbox_failure_handling(kexp) -> None:
+    """Failed calls keep Exoma's error_type, codex sandbox launch failures are detected from the
+    codex session log and retried (at most MAX_SANDBOX_RETRIES), and summaries count them
+    without raw error text."""
+    import os
+    import time
+    from datetime import datetime, timezone
+
+    with tempfile.TemporaryDirectory(prefix="aw-kexp-sandbox-") as tmp:
+        root = Path(tmp)
+        ws = root / "ws"
+        ws.mkdir()
+        other = root / "other"
+        other.mkdir()
+        home = root / "codex-home"
+
+        # 1. _failure_meta reads error_type/reason from the pointer's result.json; never text.
+        result = root / "result.json"
+        result.write_text(json.dumps({"ok": False, "meta": {"error_type": "invalid_evidence", "reason": "no grounded anchor here"}}), encoding="utf-8")
+        meta = kexp._failure_meta({"ok": False, "output_path": str(result), "meta": {"error_type": "unknown"}})
+        assert_true(
+            meta == {"exoma_error_type": "invalid_evidence", "exoma_reason": None},
+            f"_failure_meta keeps identifier-shaped error_type and drops prose: {meta}",
+        )
+        assert_true(
+            kexp._failure_meta(None) == {"exoma_error_type": None, "exoma_reason": None},
+            "_failure_meta tolerates a missing pointer",
+        )
+
+        # 2. Sandbox detection from codex session logs, matched by cwd and start time.
+        old_home = os.environ.get("CODEX_HOME")
+        os.environ["CODEX_HOME"] = str(home)
+        try:
+            since = time.time()
+            assert_true(kexp.codex_sandbox_suspected(ws, since) is None, "no codex log -> None")
+            now = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+            _write_codex_session(home, other, now, ["Failed to create unified exec process: CreateProcessWithLogonW failed: 267"])
+            assert_true(kexp.codex_sandbox_suspected(ws, since) is None, "a session in another cwd is ignored")
+            _write_codex_session(home, ws, now, ["Script completed", "ok output"])
+            assert_true(kexp.codex_sandbox_suspected(ws, since) is False, "clean session in this cwd -> False")
+            _write_codex_session(home, ws, now, ["grep hit: docs/acl.md:3: returns Access is denied for guests"])
+            assert_true(kexp.codex_sandbox_suspected(ws, since) is False, "a bare 'Access is denied' in ordinary output is not a sign")
+            (home / "sessions" / now[:4] / now[5:7] / now[8:10] / "garbage.jsonl").write_text('[1, 2]\n"x"\n', encoding="utf-8")
+            assert_true(kexp.codex_sandbox_suspected(ws, since) is False, "non-dict JSON lines are skipped, not raised")
+            _write_codex_session(home, ws, now, ["Set-Location : Access is denied"])
+            assert_true(kexp.codex_sandbox_suspected(ws, since) is True, "access-denied tool output -> True")
+            assert_true(kexp.codex_sandbox_suspected(ws, since + 3600) is None, "sessions started before `since` are ignored")
+        finally:
+            if old_home is None:
+                os.environ.pop("CODEX_HOME", None)
+            else:
+                os.environ["CODEX_HOME"] = old_home
+
+        # 3. Retry: only a failed call with sandbox_suspected=True is repeated, at most twice.
+        orig_raw = kexp._run_delegated_task_raw
+        try:
+            seen: list[str] = []
+
+            def _always_sandbox(repo, bash, *, session_id, command, prompt, timeout):
+                seen.append(session_id)
+                return {"ok": False, "error": "delegated analyze failed (1): x", "wall_seconds": 40.0,
+                        "sandbox_suspected": True, "exoma_error_type": "invalid_evidence"}
+
+            ckpt = root / "calls.jsonl"
+            budget = kexp.CallBudget(max_consecutive_failures=2, checkpoint=ckpt, run_id="sb")
+            kexp.set_active_budget(budget)
+            kexp._run_delegated_task_raw = _always_sandbox
+            out = kexp.run_delegated_task(ws, "bash", session_id="main_exp_PA_memory_eval_1", command="analyze", prompt="p", timeout=1.0)
+            assert_true(
+                seen == ["main_exp_PA_memory_eval_1", "main_exp_PA_memory_eval_1_r1", "main_exp_PA_memory_eval_1_r2"]
+                and out["attempt"] == kexp.MAX_SANDBOX_RETRIES and out["ok"] is False,
+                f"sandbox failure retried exactly MAX_SANDBOX_RETRIES times: {seen} {out.get('attempt')}",
+            )
+            assert_true(budget.stop_reason is None and budget.consecutive_failures == 0 and budget.consecutive_sandbox_failures == 3,
+                        f"sandbox failures use their own counter, not the throttle guard: {budget.stop_reason} "
+                        f"{budget.consecutive_failures} {budget.consecutive_sandbox_failures}")
+            # A second fully failed task reaches the sandbox cap (6): the next call is refused.
+            kexp.run_delegated_task(ws, "bash", session_id="main_exp_PA_memory_eval_2", command="analyze", prompt="p", timeout=1.0)
+            try:
+                kexp.run_delegated_task(ws, "bash", session_id="main_exp_PA_memory_eval_3", command="analyze", prompt="p", timeout=1.0)
+            except kexp.BudgetExceeded as exc:
+                assert_true("sandbox" in str(exc) and budget.consecutive_sandbox_failures == 6, f"sandbox cap stops the run: {exc}")
+            else:
+                raise AssertionError("run must stop after max_consecutive_sandbox_failures sandbox failures")
+            ckpt_extra = ckpt.read_text(encoding="utf-8").splitlines()[3:]
+            ckpt.write_text("\n".join(ckpt.read_text(encoding="utf-8").splitlines()[:3]) + "\n", encoding="utf-8")
+            assert_true(len(ckpt_extra) == 3, f"second task checkpointed its 3 attempts before the stop: {len(ckpt_extra)}")
+            rows = [json.loads(line) for line in ckpt.read_text(encoding="utf-8").splitlines()]
+            assert_true(
+                [r["attempt"] for r in rows] == [0, 1, 2]
+                and all(r["sandbox_suspected"] is True and r["exoma_error_type"] == "invalid_evidence" for r in rows),
+                f"every attempt is checkpointed with attempt, sandbox flag, and error_type: {rows}",
+            )
+
+            seen.clear()
+
+            def _plain_failure(repo, bash, *, session_id, command, prompt, timeout):
+                seen.append(session_id)
+                return {"ok": False, "error": "delegated analyze failed (1): x", "wall_seconds": 5.0, "sandbox_suspected": False}
+
+            kexp._run_delegated_task_raw = _plain_failure
+            kexp.set_active_budget(kexp.CallBudget(max_consecutive_failures=5))
+            out = kexp.run_delegated_task(ws, "bash", session_id="s_plain", command="analyze", prompt="p", timeout=1.0)
+            assert_true(seen == ["s_plain"] and out["attempt"] == 0, f"non-sandbox failure is not retried: {seen}")
+
+            seen.clear()
+            calls = {"n": 0}
+
+            def _recovers(repo, bash, *, session_id, command, prompt, timeout):
+                calls["n"] += 1
+                if calls["n"] == 1:
+                    return {"ok": False, "error": "failed (1)", "wall_seconds": 5.0, "sandbox_suspected": True}
+                return {"ok": True, "usage": {}, "wall_seconds": 60.0, "sandbox_suspected": False}
+
+            kexp._run_delegated_task_raw = _recovers
+            kexp.set_active_budget(None)
+            out = kexp.run_delegated_task(ws, "bash", session_id="s_rec", command="analyze", prompt="p", timeout=1.0)
+            assert_true(out["ok"] is True and out["attempt"] == 1 and calls["n"] == 2, f"retry stops at first success: {out}")
+        finally:
+            kexp._run_delegated_task_raw = orig_raw
+            kexp.set_active_budget(None)
+
+        # 4. Summaries count sandbox/retry/exoma types and stay free of raw error text.
+        ca = kexp.summarize_checkpoint(ckpt)
+        assert_true(
+            ca["failed_by_exoma_type"] == {"invalid_evidence": 3}
+            and ca["sandbox_suspected_calls"] == 3
+            and ca["retried_calls"] == 2
+            and "error\"" not in json.dumps(ca)
+            and "failed (1)" not in json.dumps(ca),
+            f"summarize_checkpoint counts sandbox and exoma types without error text: {ca}",
+        )
+        agg = kexp._aggregate_rows([
+            {"ok": True, "passed": True, "sandbox_suspected": False, "attempt": 0},
+            {"ok": True, "passed": False, "sandbox_suspected": True, "attempt": 1},
+            {"ok": False, "passed": False, "sandbox_suspected": True, "attempt": 2},
+        ])
+        assert_true(
+            agg["passed"] == 1 and agg["passed_of_ok"] == 1 and agg["pass_rate_of_ok"] == 0.5
+            and agg["sandbox_suspected_tasks"] == 2 and agg["retried_tasks"] == 2,
+            f"aggregate separates pass rate over ok calls and counts sandbox/retried tasks: {agg}",
+        )
+
+    # 5. Workspace root: unset -> tempfile default; flag/env -> tempfiles land under it.
+    import argparse
+    import os
+
+    old_env = os.environ.pop("AW_EXP_WORKSPACE_ROOT", None)
+    try:
+        kexp.set_workspace_root(None)
+        assert_true(kexp.workspace_root() is None, "no root configured -> tempfile default")
+        with tempfile.TemporaryDirectory(prefix="aw-kexp-root-") as rtmp:
+            root = Path(rtmp) / "exp-root"
+            parser = argparse.ArgumentParser()
+            kexp.add_budget_args(parser)
+            args = parser.parse_args(["--workspace-root", str(root)])
+            assert_true(kexp.configure_budget_from_args(args) is None, "all-default budget flags still install no budget")
+            assert_true(root.is_dir() and kexp.workspace_root() == str(root.resolve()), f"--workspace-root is created and used: {kexp.workspace_root()}")
+            with tempfile.TemporaryDirectory(prefix="aw-ws-", dir=kexp.workspace_root()) as ws_tmp:
+                assert_true(Path(ws_tmp).parent == root.resolve(), f"tempfile honours the root: {ws_tmp}")
+            capped = kexp.configure_budget_from_args(parser.parse_args(["--max-consecutive-sandbox-failures", "4"]))
+            assert_true(
+                capped is not None and capped.max_consecutive_sandbox_failures == 4,
+                "a non-default sandbox cap alone installs a budget",
+            )
+            kexp.set_active_budget(None)
+            kexp.set_workspace_root(None)
+            os.environ["AW_EXP_WORKSPACE_ROOT"] = str(root / "from-env")
+            assert_true(kexp.workspace_root() == str((root / "from-env").resolve()), "AW_EXP_WORKSPACE_ROOT is honoured")
+            kexp.set_workspace_root(None)
+    finally:
+        os.environ.pop("AW_EXP_WORKSPACE_ROOT", None)
+        if old_env is not None:
+            os.environ["AW_EXP_WORKSPACE_ROOT"] = old_env
+        kexp.set_workspace_root(None)

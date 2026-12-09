@@ -365,7 +365,7 @@ def _write_graph_fixture(repo: Path) -> None:
 
 def run_tier0_evidence_reuse_probe() -> dict:
     """0-token deterministic probe of evidence_store hit / no_prior / context_changed / stale_line_shift / stale_content_edit."""
-    with tempfile.TemporaryDirectory(prefix="t0-ev-reuse-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="t0-ev-reuse-", dir=kexp.workspace_root()) as tmp:
         root = Path(tmp)
         _create_micro_repo(root)
         paths = workflow_paths(root, "s_ev")
@@ -409,7 +409,7 @@ def run_tier0_evidence_reuse_probe() -> dict:
 def run_tier0_knowledge_applicability_probe() -> dict:
     """0-token matrix checking knowledge.verify & retrieve across repository mutations."""
     mutations = {}
-    with tempfile.TemporaryDirectory(prefix="t0-know-app-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="t0-know-app-", dir=kexp.workspace_root()) as tmp:
         base = Path(tmp) / "base"
         base.mkdir()
         head_sha = _create_micro_repo(base)
@@ -472,7 +472,7 @@ def run_tier0_knowledge_applicability_probe() -> dict:
 
 def run_tier0_provenance_probe() -> dict:
     """0-token check that injected facts echoed in grounded cannot self-reinforce recurrence."""
-    with tempfile.TemporaryDirectory(prefix="t0-prov-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="t0-prov-", dir=kexp.workspace_root()) as tmp:
         root = Path(tmp)
         _create_micro_repo(root)
         cfg_path = workflow_paths(root)["config"]
@@ -607,7 +607,7 @@ def run_exp023b_independent(cfg: dict) -> dict:
     arm_runs: dict[str, list[dict]] = {a: [] for a in arms}
     bash = cfg["bash"]
 
-    with tempfile.TemporaryDirectory(prefix="t1-exp023b-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="t1-exp023b-", dir=kexp.workspace_root()) as tmp:
         base = Path(tmp)
         for rep in range(cfg["repeats"]):
             for arm in arms:
@@ -711,7 +711,7 @@ def _run_evidence_reuse_trial(cfg: dict, rep: int = 0) -> dict:
     """One isolated trial of controlled hit, no_prior, and stale_line_shift on evidence_store."""
     bash = cfg["bash"]
     task = _EXP023B_TASKS[0]
-    with tempfile.TemporaryDirectory(prefix=f"t1-ev-r{rep}-") as tmp:
+    with tempfile.TemporaryDirectory(prefix=f"t1-ev-r{rep}-", dir=kexp.workspace_root()) as tmp:
         ws = Path(tmp)
         _create_micro_repo(ws)
         _configure_workspace(
@@ -765,7 +765,7 @@ def _run_knowledge_applicability_trial(cfg: dict, rep: int = 0) -> dict:
         signal_groups=((r"\b0\b",), (r"SKEW_SECONDS",), (r"verify_token",)),
         kind="applicability",
     )
-    with tempfile.TemporaryDirectory(prefix=f"t1-know-r{rep}-") as tmp:
+    with tempfile.TemporaryDirectory(prefix=f"t1-know-r{rep}-", dir=kexp.workspace_root()) as tmp:
         ws = Path(tmp)
         head_sha = _create_micro_repo(ws)
         _seed_micro_knowledge(ws, head_sha)
@@ -893,7 +893,7 @@ def _run_experience_transfer_trial(cfg: dict, rep: int = 0) -> dict:
     """One isolated trial of pre-StateM reuse, rejection, adaptation, and correction."""
     bash = cfg["bash"]
     outcomes: dict[str, dict] = {}
-    with tempfile.TemporaryDirectory(prefix=f"t1-xfer-r{rep}-") as tmp:
+    with tempfile.TemporaryDirectory(prefix=f"t1-xfer-r{rep}-", dir=kexp.workspace_root()) as tmp:
         scenarios = _setup_experience_transfer_workspaces(Path(tmp), cfg)
         for name, (ws, task) in scenarios.items():
             sid = f"xf_{name}_{rep}"
@@ -923,7 +923,7 @@ def _run_evidence_provenance_trial(cfg: dict, rep: int = 0) -> dict:
         signal_groups=((r"revoked",), (r"before",)),
         kind="provenance",
     )
-    with tempfile.TemporaryDirectory(prefix=f"t1-prov-r{rep}-") as tmp:
+    with tempfile.TemporaryDirectory(prefix=f"t1-prov-r{rep}-", dir=kexp.workspace_root()) as tmp:
         ws = Path(tmp)
         _create_micro_repo(ws)
         _configure_workspace(ws, provider=cfg["provider"], model=cfg["model"], effort=cfg["effort"], fact_min_relevance=2.0)
@@ -966,7 +966,7 @@ def _run_decomposition_scaling_trial(cfg: dict, rep: int = 0) -> dict:
         kind="scaling",
     )
     arms: dict[str, dict] = {}
-    with tempfile.TemporaryDirectory(prefix=f"t1-scale-r{rep}-") as tmp:
+    with tempfile.TemporaryDirectory(prefix=f"t1-scale-r{rep}-", dir=kexp.workspace_root()) as tmp:
         base = Path(tmp)
 
         ws1 = base / "n1_direct"
@@ -1141,7 +1141,7 @@ def build_export_report(report: dict) -> dict:
 def run_dry_check(*, experiments: list[str], provider: str, model: str, effort: str | None) -> dict:
     """Validate workspaces, isolation knobs, graph leads, and selected Tier-0 probes without provider calls."""
     t0 = run_all_tier0_concurrent(experiments)
-    with tempfile.TemporaryDirectory(prefix="followup-dry-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="followup-dry-", dir=kexp.workspace_root()) as tmp:
         ws = Path(tmp) / "ws"
         ws.mkdir()
         head_sha = _create_micro_repo(ws)
@@ -1194,6 +1194,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--export", type=Path, default=None, help="write sanitized report validated via metrics.write_export")
     parser.add_argument("--output-json", type=Path, default=None)
     args = parser.parse_args(argv)
+    kexp.set_workspace_root(args.workspace_root)
 
     selected = list(ALL_EXPERIMENTS) if args.experiments.strip() == "all" else [
         x.strip() for x in args.experiments.split(",") if x.strip()

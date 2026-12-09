@@ -918,6 +918,156 @@ def _sanitize_error(error: str, limit: int = _MAX_CHECKPOINT_ERROR_CHARS) -> str
     return compact[: limit - 3].rstrip() + "..."
 
 
+# Export-safe identifier (metrics.write_export accepts only this shape for string values).
+_IDENT_PATTERN = re.compile(r"[A-Za-z0-9_.:+-]{1,64}")
+
+
+def _ident(value) -> str | None:
+    text = str(value or "").strip()
+    return text if text and _IDENT_PATTERN.fullmatch(text) else None
+
+
+def _failure_meta(pointer: dict | None) -> dict:
+    """Exoma's `error_type`/`reason` for a failed call, from the pointer and its `result.json`.
+
+    A failed `run.sh <command>` still prints a pointer whose `output_path` holds the result
+    with `meta.error_type`; only identifier-shaped values are kept, never message text.
+    """
+    meta: dict = {}
+    if isinstance(pointer, dict):
+        meta = dict(pointer.get("meta") or {})
+        output_path = pointer.get("output_path")
+        if output_path:
+            try:
+                data = json.loads(Path(str(output_path)).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                data = {}
+            if isinstance(data, dict):
+                meta = {**meta, **(data.get("meta") or {})}
+    return {"exoma_error_type": _ident(meta.get("error_type")), "exoma_reason": _ident(meta.get("reason"))}
+
+
+# Codex Windows sandbox launch failures seen in tool output (lower-cased match): the sandboxed
+# process cannot be created (`CreateProcessWithLogonW failed: 267`, ERROR_DIRECTORY), or the
+# shell started outside the workspace and is refused it (`Set-Location : Access is denied`;
+# `rg` walking `C:\` reports `Access is denied. (os error 5)`). A bare "access is denied" is not
+# a sign: ordinary tool output can contain it.
+_SANDBOX_SIGNS = (
+    "createprocesswithlogonw failed",
+    "createprocessasuserw",
+    "set-location : access is denied",
+    "access is denied. (os error 5)",
+)
+_TOOL_OUTPUT_TYPES = ("function_call_output", "custom_tool_call_output")
+# Failed calls with a sandbox sign in a row before the run stops: two tasks that used up their
+# retries (1 + MAX_SANDBOX_RETRIES attempts each).
+DEFAULT_MAX_CONSECUTIVE_SANDBOX_FAILURES = 6
+
+# Root for experiment workspaces. None keeps tempfile's default (%TEMP%). On Windows, codex's
+# sandbox fails to start in %TEMP% workspaces far more often than in other locations, so
+# research runs pass `--workspace-root` (or AW_EXP_WORKSPACE_ROOT) outside the user profile
+# and outside this repository (workspaces are git clones).
+_WORKSPACE_ROOT: Path | None = None
+
+
+def set_workspace_root(root: Path | str | None) -> Path | None:
+    """Set (and create) the experiment workspace root; None restores tempfile's default."""
+    global _WORKSPACE_ROOT
+    if root is None or str(root).strip() == "":
+        _WORKSPACE_ROOT = None
+        return None
+    path = Path(root).expanduser().resolve()
+    path.mkdir(parents=True, exist_ok=True)
+    _WORKSPACE_ROOT = path
+    return path
+
+
+def workspace_root() -> str | None:
+    """`dir=` for tempfile: the configured root, else AW_EXP_WORKSPACE_ROOT, else None."""
+    if _WORKSPACE_ROOT is not None:
+        return str(_WORKSPACE_ROOT)
+    env = os.environ.get("AW_EXP_WORKSPACE_ROOT", "").strip()
+    if env:
+        return str(set_workspace_root(env))
+    return None
+
+
+def _codex_home() -> Path:
+    return Path(os.environ.get("CODEX_HOME") or (Path.home() / ".codex"))
+
+
+def _session_dirs(sessions: Path, since: float) -> list[Path]:
+    """Codex date folders (`YYYY/MM/DD`) that can hold a session started at or after `since`."""
+    days = set()
+    for moment in (since, time.time()):
+        for stamp in (datetime.fromtimestamp(moment), datetime.fromtimestamp(moment, timezone.utc)):
+            days.add(stamp.strftime("%Y/%m/%d"))
+    return [sessions / day for day in sorted(days) if (sessions / day).is_dir()]
+
+
+def codex_sandbox_suspected(workspace: Path, since: float) -> bool | None:
+    """Did a codex session run in `workspace` since `since` hit a sandbox launch failure?
+
+    Reads codex's own session logs (`$CODEX_HOME/sessions`, default `~/.codex/sessions`),
+    keeps only sessions whose `cwd` is this workspace and that started at or after `since`,
+    and scans their tool outputs. True: a sandbox sign was found. False: matching sessions
+    were found without one. None: no matching session (another provider, or no log).
+    """
+    sessions = _codex_home() / "sessions"
+    if not sessions.is_dir():
+        return None
+    try:
+        target = os.path.normcase(str(Path(workspace).resolve()))
+    except OSError:
+        return None
+    since_utc = datetime.fromtimestamp(since - 5, timezone.utc)
+    matched = False
+    for day in _session_dirs(sessions, since):
+        for path in day.glob("*.jsonl"):
+            try:
+                if path.stat().st_mtime < since - 5:
+                    continue
+                lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+            except OSError:
+                continue
+            if not lines:
+                continue
+            try:
+                head = json.loads(lines[0])
+                payload = head.get("payload") or {}
+                cwd = payload.get("cwd")
+                started = str(head.get("timestamp") or payload.get("timestamp") or "")
+            except (ValueError, AttributeError):
+                continue
+            if not cwd:
+                continue
+            try:
+                if os.path.normcase(str(Path(cwd).resolve())) != target:
+                    continue
+                if started:
+                    stamp = datetime.fromisoformat(started.replace("Z", "+00:00"))
+                    if stamp.tzinfo is None:
+                        stamp = stamp.replace(tzinfo=timezone.utc)
+                    if stamp < since_utc:
+                        continue
+            except (OSError, ValueError, TypeError):
+                continue
+            matched = True
+            for line in lines[1:]:
+                try:
+                    event = json.loads(line)
+                    item = event.get("payload") or {}
+                    kind = item.get("type")
+                except (ValueError, AttributeError):
+                    continue
+                if kind not in _TOOL_OUTPUT_TYPES:
+                    continue
+                text = json.dumps(item.get("output"), ensure_ascii=False).lower()
+                if any(sign in text for sign in _SANDBOX_SIGNS):
+                    return True
+    return False if matched else None
+
+
 class CallBudget:
     """Per-run guard for subscription-backed delegated calls with an append-only JSONL checkpoint.
 
@@ -932,12 +1082,15 @@ class CallBudget:
         max_calls: int | None = None,
         max_tokens: int | None = None,
         max_consecutive_failures: int = 3,
+        max_consecutive_sandbox_failures: int = DEFAULT_MAX_CONSECUTIVE_SANDBOX_FAILURES,
         checkpoint: Path | None = None,
         run_id: str = "",
     ) -> None:
         self.max_calls = max_calls
         self.max_tokens = max_tokens
         self.max_consecutive_failures = max(1, int(max_consecutive_failures))
+        self.max_consecutive_sandbox_failures = max(1, int(max_consecutive_sandbox_failures))
+        self.consecutive_sandbox_failures = 0
         self.checkpoint = checkpoint
         self.run_id = run_id or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
         self.calls = 0
@@ -961,6 +1114,11 @@ class CallBudget:
                 reason = f"max_tokens={self.max_tokens} reached ({self.tokens} used)"
             if reason is None and self.consecutive_failures >= self.max_consecutive_failures:
                 reason = f"{self.consecutive_failures} consecutive failed calls (throttle suspected)"
+            if reason is None and self.consecutive_sandbox_failures >= self.max_consecutive_sandbox_failures:
+                reason = (
+                    f"{self.consecutive_sandbox_failures} consecutive failed calls with a codex sandbox "
+                    "launch failure (check --workspace-root)"
+                )
             if reason is not None:
                 self.stop_reason = reason
                 raise BudgetExceeded(reason)
@@ -975,11 +1133,20 @@ class CallBudget:
         used = int(usage.get("actual_input_tokens") or 0) + int(usage.get("actual_output_tokens") or 0)
         ok = bool(payload.get("ok"))
         err_text = "" if ok else str(payload.get("error") or "")
+        sandbox = payload.get("sandbox_suspected")
         with self._lock:
             self.in_flight = max(0, self.in_flight - 1)
             self.calls += 1
             self.tokens += used
-            self.consecutive_failures = 0 if ok else self.consecutive_failures + 1
+            # A codex sandbox launch failure is environmental, not provider throttling: it does
+            # not count toward the consecutive-failure (throttle) guard.
+            if ok:
+                self.consecutive_failures = 0
+                self.consecutive_sandbox_failures = 0
+            elif sandbox is True:
+                self.consecutive_sandbox_failures += 1
+            else:
+                self.consecutive_failures += 1
             if not ok and _THROTTLE_PATTERN.search(err_text):
                 self.stop_reason = "throttle detected in provider error"
             row = {
@@ -994,9 +1161,16 @@ class CallBudget:
                 "output_tokens": int(usage.get("actual_output_tokens") or 0),
                 "reasoning_tokens": int(usage.get("actual_reasoning_tokens") or 0),
                 "reuse_outcome": str(usage.get("reuse_outcome") or "unknown"),
+                "attempt": int(payload.get("attempt") or 0),
             }
+            if sandbox is not None:
+                row["sandbox_suspected"] = bool(sandbox)
             if not ok:
                 row["error_category"] = _classify_error(err_text)
+                for key in ("exoma_error_type", "exoma_reason"):
+                    value = _ident(payload.get(key))
+                    if value:
+                        row[key] = value
                 sanitized_err = _sanitize_error(err_text)
                 if sanitized_err:
                     row["error"] = sanitized_err
@@ -1029,17 +1203,43 @@ def add_budget_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--max-tokens", type=int, default=None, help="stop once input+output tokens reach this total (default: unlimited)")
     parser.add_argument("--max-consecutive-failures", type=int, default=3, help="stop after N failed calls in a row (throttle guard, default: 3)")
     parser.add_argument("--checkpoint", type=Path, default=None, help="append one JSONL row per delegated call (local only, never export)")
+    parser.add_argument(
+        "--max-consecutive-sandbox-failures",
+        type=int,
+        default=DEFAULT_MAX_CONSECUTIVE_SANDBOX_FAILURES,
+        help=f"stop after N failed calls in a row with a codex sandbox launch failure (default: {DEFAULT_MAX_CONSECUTIVE_SANDBOX_FAILURES})",
+    )
+    parser.add_argument(
+        "--workspace-root",
+        type=Path,
+        default=None,
+        help="directory for experiment workspaces (default: AW_EXP_WORKSPACE_ROOT, else the system temp dir); "
+        "on Windows use a path outside the user profile and outside this repository",
+    )
 
 
 def configure_budget_from_args(args: argparse.Namespace) -> CallBudget | None:
-    """Install a budget when any budget flag is set; otherwise leave behaviour unchanged."""
-    if args.max_calls is None and args.max_tokens is None and args.checkpoint is None and args.max_consecutive_failures == 3:
+    """Install a budget when any budget flag is set; otherwise leave behaviour unchanged.
+
+    Also applies `--workspace-root`, which every CLI that takes the budget flags shares.
+    """
+    if getattr(args, "workspace_root", None) is not None:
+        set_workspace_root(args.workspace_root)
+    sandbox_cap = getattr(args, "max_consecutive_sandbox_failures", DEFAULT_MAX_CONSECUTIVE_SANDBOX_FAILURES)
+    if (
+        args.max_calls is None
+        and args.max_tokens is None
+        and args.checkpoint is None
+        and args.max_consecutive_failures == 3
+        and sandbox_cap == DEFAULT_MAX_CONSECUTIVE_SANDBOX_FAILURES
+    ):
         set_active_budget(None)
         return None
     budget = CallBudget(
         max_calls=args.max_calls,
         max_tokens=args.max_tokens,
         max_consecutive_failures=args.max_consecutive_failures,
+        max_consecutive_sandbox_failures=sandbox_cap,
         checkpoint=args.checkpoint,
     )
     set_active_budget(budget)
@@ -1080,7 +1280,40 @@ def run_delegated_task(
     prompt: str,
     timeout: float,
 ) -> dict:
-    """Budget-guarded wrapper: reserves capacity atomically, runs one call, records it."""
+    """Run one delegated call, repeating it when codex's sandbox failed to launch.
+
+    A call that failed (`ok` false) while its codex session shows a sandbox launch failure
+    (`sandbox_suspected` true) is repeated under a fresh session id, at most
+    `MAX_SANDBOX_RETRIES` times. Every attempt is budgeted and recorded; the returned payload
+    carries `attempt` (0 for the first try).
+    """
+    attempt = 0
+    current = session_id
+    while True:
+        payload = _run_budgeted_once(
+            repo, bash, session_id=current, command=command, prompt=prompt, timeout=timeout, attempt=attempt
+        )
+        payload["attempt"] = attempt
+        if payload.get("ok") or payload.get("sandbox_suspected") is not True or attempt >= MAX_SANDBOX_RETRIES:
+            return payload
+        attempt += 1
+        current = f"{session_id}_r{attempt}"
+
+
+MAX_SANDBOX_RETRIES = 2
+
+
+def _run_budgeted_once(
+    repo: Path,
+    bash: str,
+    *,
+    session_id: str,
+    command: str,
+    prompt: str,
+    timeout: float,
+    attempt: int,
+) -> dict:
+    """Budget-guarded single call: reserves capacity atomically, runs one call, records it."""
     budget = _ACTIVE_BUDGET
     if budget is None:
         return _run_delegated_task_raw(
@@ -1093,11 +1326,14 @@ def run_delegated_task(
             payload = _run_delegated_task_raw(
                 repo, bash, session_id=session_id, command=command, prompt=prompt, timeout=timeout
             )
+            payload["attempt"] = attempt
             budget.record(session_id=session_id, command=command, payload=payload)
             recorded = True
             return payload
         except RuntimeError as exc:
-            budget.record(session_id=session_id, command=command, payload={"ok": False, "error": str(exc)})
+            budget.record(
+                session_id=session_id, command=command, payload={"ok": False, "error": str(exc), "attempt": attempt}
+            )
             recorded = True
             raise
         finally:
@@ -1117,6 +1353,7 @@ def _run_delegated_task_raw(
     """Execute one delegated call (`delegate-select` -> command -> `delegate-ack`)."""
     run_sh = str(repo / ".workflow" / "run.sh")
     before_rows = len(_read_usage_rows(repo))
+    started_at = time.time()
     t0 = time.monotonic()
 
     code, out, err = _run(
@@ -1156,10 +1393,14 @@ def _run_delegated_task_raw(
     wall_seconds = round(time.monotonic() - t0, 3)
     pointer = _parse_json_tail(out)
     if code != 0 or not pointer or not pointer.get("ok"):
+        after_rows = _read_usage_rows(repo)
         return {
             "ok": False,
             "error": f"delegated {command} failed ({code}): {out} {err}",
             "wall_seconds": wall_seconds,
+            "usage": after_rows[-1] if len(after_rows) > before_rows else {},
+            "sandbox_suspected": codex_sandbox_suspected(repo, started_at),
+            **_failure_meta(pointer),
         }
 
     result_path = Path(pointer["output_path"])
@@ -1185,6 +1426,7 @@ def _run_delegated_task_raw(
         "evidence_ref": result_data.get("evidence_ref") or {},
         "usage": usage_row,
         "wall_seconds": wall_seconds,
+        "sandbox_suspected": codex_sandbox_suspected(repo, started_at),
     }
 
 
@@ -1263,6 +1505,8 @@ def _extract_metrics(task: ExpTask, run_payload: dict, grade: dict) -> dict:
         "provider_resumed": bool(meta.get("resumed") or usage.get("provider_resumed")),
         "certified_citations": grade["certified_citations"],
         "total_citations": grade["total_citations"],
+        "sandbox_suspected": run_payload.get("sandbox_suspected"),
+        "attempt": int(run_payload.get("attempt") or 0),
     }
 
 
@@ -1295,6 +1539,12 @@ def _aggregate_rows(rows: list[dict], *, include_breakdown: bool = False) -> dic
         "pass_rate_ci95": list(wilson_interval(sum(1 for r in rows if r.get("passed")), len(rows))),
         "ok_calls": len(ok_rows),
         "failed_calls": len(rows) - len(ok_rows),
+        # Pass rate over calls that returned (`ok`), so a provider/sandbox failure is not read
+        # as a wrong answer; `passed` above keeps every task in the denominator.
+        "passed_of_ok": sum(1 for r in ok_rows if r.get("passed")),
+        "pass_rate_of_ok": round(sum(1 for r in ok_rows if r.get("passed")) / len(ok_rows), 4) if ok_rows else 0.0,
+        "sandbox_suspected_tasks": sum(1 for r in rows if r.get("sandbox_suspected") is True),
+        "retried_tasks": sum(1 for r in rows if int(r.get("attempt") or 0) > 0),
         "reuse_hit_calls": len(hit_rows),
         "active_llm_calls": active_n,
         "mean_signal_score": round(statistics.mean(float(r.get("signal_score") or 0.0) for r in rows), 4) if rows else 0.0,
@@ -1482,6 +1732,15 @@ def summarize_checkpoint(checkpoint_path: Path, *, arms: list[str] | tuple[str, 
         "failed_by_category": dict(
             sorted(Counter(str(r.get("error_category") or "unknown") for r in rows if not r.get("ok")).items())
         ),
+        "failed_by_exoma_type": dict(
+            sorted(
+                Counter(
+                    str(_ident(r.get("exoma_error_type")) or "unrecorded") for r in rows if not r.get("ok")
+                ).items()
+            )
+        ),
+        "sandbox_suspected_calls": sum(1 for r in rows if r.get("sandbox_suspected") is True),
+        "retried_calls": sum(1 for r in rows if int(r.get("attempt") or 0) > 0),
         "by_arm": by_arm,
     }
 
@@ -1588,7 +1847,7 @@ def run_dry_check(
         )
         per_project: dict[str, dict] = {}
         raw_names: list[str] = []
-        with tempfile.TemporaryDirectory(prefix="aw-kexp-real-dry-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="aw-kexp-real-dry-", dir=workspace_root()) as tmp:
             for label, src_repo in discovered:
                 raw_names.append(src_repo.name)
                 base_snap = Path(tmp) / label / "_base"
@@ -1645,7 +1904,7 @@ def run_dry_check(
         }
 
     results: dict[str, dict] = {}
-    with tempfile.TemporaryDirectory(prefix="aw-kexp-dry-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="aw-kexp-dry-", dir=workspace_root()) as tmp:
         for arm in ARMS:
             arm_dir = Path(tmp) / arm
             arm_dir.mkdir(parents=True, exist_ok=True)
@@ -1678,8 +1937,8 @@ def run_experiment(
     if not bash:
         raise RuntimeError("Git Bash executable not found via exoma.utils.osutil.find_bash()")
 
-    tmp_ctx = None if keep_workspaces else tempfile.TemporaryDirectory(prefix="aw-kexp-")
-    base_dir = Path(tempfile.mkdtemp(prefix="aw-kexp-")) if keep_workspaces else Path(tmp_ctx.name)
+    tmp_ctx = None if keep_workspaces else tempfile.TemporaryDirectory(prefix="aw-kexp-", dir=workspace_root())
+    base_dir = Path(tempfile.mkdtemp(prefix="aw-kexp-", dir=workspace_root())) if keep_workspaces else Path(tmp_ctx.name)
     arm_runs: dict[str, list[dict]] = {arm: [] for arm in arms}
     warmup_meta: dict[str, list[dict]] = {}
 
@@ -1782,8 +2041,8 @@ def run_real_experiment(
     raw_names = [path.name for _, path in discovered]
     label_map = {label: path.name for label, path in discovered}
 
-    tmp_ctx = None if keep_workspaces else tempfile.TemporaryDirectory(prefix="aw-kexp-real-")
-    base_dir = Path(tempfile.mkdtemp(prefix="aw-kexp-real-")) if keep_workspaces else Path(tmp_ctx.name)
+    tmp_ctx = None if keep_workspaces else tempfile.TemporaryDirectory(prefix="aw-kexp-real-", dir=workspace_root())
+    base_dir = Path(tempfile.mkdtemp(prefix="aw-kexp-real-", dir=workspace_root())) if keep_workspaces else Path(tmp_ctx.name)
     pooled_runs: dict[str, list[dict]] = {arm: [] for arm in arms}
     per_project: dict[str, dict] = {}
 
@@ -1921,6 +2180,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--export", type=Path, default=None, help="write sanitized, shareable report checked by metrics.write_export")
     parser.add_argument("--output-json", type=Path, default=None, help="local output report path (still masked for real mode)")
     args = parser.parse_args(argv)
+    set_workspace_root(args.workspace_root)
 
     if args.export and args.show_names:
         parser.error("--export cannot be combined with --show-names")
