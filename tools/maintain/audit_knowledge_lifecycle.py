@@ -12,6 +12,12 @@ Read-only analysis over `.workflow/data/` (`facts.jsonl`, `evidence.jsonl`, `tas
             - `time_decay`: Hermes-style age pruning (`stale_days=14`, `archive_days=30`, tracked separately)
             - `outcome_anchor_k{K}`: quarantine after `K` uncited/failed strikes
             - `soft_demotion`: decay relevance on clean uncited serves; quarantine only on verified failure/incomplete strikes
+            - `tiered_decay_t*_f*`: Exoma 1.4.0 uncited decay, one arm per (thresholds, factors) table
+              of `--decay-grid`; floor on the raw score, then `score *= uncited_decay_factor(streak)`
+
+  The decay selection rule is fixed before any sweep (`select_decay_default`): the arm with the
+  highest citation precision among those with `false_eviction_rate_vs_anchor <= 0.05` and a
+  precision above `anchor_only`; none qualifies -> ship decay off.
 
 Usage:
   uv run python tools/maintain/audit_knowledge_lifecycle.py --project .
@@ -368,6 +374,123 @@ def _soft_demoted_weighted(
     return [f for _, f in scored[:limit]], demoted_below_floor
 
 
+# Exoma 1.4.0 ships thresholds (3, 6, 10) with factors (0.85, 0.7, 0.5) uncalibrated; the grid
+# brackets them on both axes. Every table obeys `fact_store._uncited_decay_tiers`' rules.
+DEFAULT_DECAY_GRID: tuple[tuple[tuple[int, ...], tuple[float, ...]], ...] = tuple(
+    (thresholds, factors)
+    for thresholds in ((2, 4, 8), (3, 6, 10), (4, 8, 12), (5, 10, 15))
+    for factors in ((0.9, 0.8, 0.6), (0.85, 0.7, 0.5), (0.75, 0.5, 0.25))
+)
+MAX_FALSE_EVICTION_RATE = 0.05
+
+
+def _validate_decay_table(thresholds: tuple[int, ...], factors: tuple[float, ...]) -> list[tuple[int, float]]:
+    """The tier list for one grid entry, refused when Exoma would read it as its defaults.
+
+    `fact_store._uncited_decay_tiers` silently replaces a malformed table with the defaults, so an
+    invalid entry would measure the defaults under another name.
+    """
+    if not thresholds or len(thresholds) != len(factors):
+        raise ValueError(f"decay table needs one factor per threshold: {thresholds} / {factors}")
+    tiers: list[tuple[int, float]] = []
+    for threshold, factor in zip(thresholds, factors):
+        if isinstance(threshold, bool) or not isinstance(threshold, int) or threshold <= 0:
+            raise ValueError(f"decay threshold must be a positive integer: {threshold!r}")
+        if isinstance(factor, bool) or not isinstance(factor, (int, float)) or not 0 < factor <= 1:
+            raise ValueError(f"decay factor must be in (0, 1]: {factor!r}")
+        if tiers and threshold <= tiers[-1][0]:
+            raise ValueError(f"decay thresholds must ascend strictly: {thresholds}")
+        tiers.append((threshold, float(factor)))
+    return tiers
+
+
+def decay_arm_name(thresholds: tuple[int, ...], factors: tuple[float, ...]) -> str:
+    return "tiered_decay_t" + "-".join(str(t) for t in thresholds) + "_f" + "-".join(f"{x:g}" for x in factors)
+
+
+def parse_decay_grid(text: str) -> tuple[tuple[tuple[int, ...], tuple[float, ...]], ...]:
+    """`3,6,10:0.85,0.7,0.5;4,8,12:0.9,0.8,0.6` -> validated grid entries."""
+    grid = []
+    for entry in (part.strip() for part in text.split(";")):
+        if not entry:
+            continue
+        left, _, right = entry.partition(":")
+        thresholds = tuple(int(x) for x in left.split(",") if x.strip())
+        factors = tuple(float(x) for x in right.split(",") if x.strip())
+        _validate_decay_table(thresholds, factors)
+        grid.append((thresholds, factors))
+    if not grid:
+        raise ValueError("empty decay grid")
+    return tuple(grid)
+
+
+def _over_floor(project_root: Path, task: str, facts: list[dict]) -> list[tuple[float, int, dict]]:
+    """(raw score, id hits, fact) for every candidate at or above the relevance floor."""
+    floor = fact_store._policy_float(project_root, "fact_min_relevance", fact_store.MIN_RELEVANCE_SCORE)
+    out = []
+    for f in facts:
+        raw_score, id_hits = fact_store.relevance(task, f.get("claim", ""), f.get("file"))
+        if raw_score >= floor:
+            out.append((raw_score, id_hits, f))
+    return out
+
+
+def _tiered_decay_rank(
+    over_floor: list[tuple[float, int, dict]],
+    limit: int,
+    streaks: Counter,
+    tiers: list[tuple[int, float]],
+) -> list[dict]:
+    """`fact_store.load_relevant`'s 1.4.0 ranking: the floor already saw the raw score, decay scales the rank score."""
+    scored = []
+    for raw_score, id_hits, f in over_floor:
+        score = raw_score
+        streak = streaks.get(_fact_key(f), 0)
+        if streak:
+            score *= fact_store.uncited_decay_factor(streak, tiers)
+        rank = (-score, -id_hits, fact_store._newest_first(f.get("captured_at")), f.get("claim", ""))
+        scored.append((rank, f))
+    scored.sort(key=lambda pair: pair[0])
+    return [f for _, f in scored[:limit]]
+
+
+def select_decay_default(policies: dict[str, dict], max_false_eviction: float = MAX_FALSE_EVICTION_RATE) -> dict:
+    """Apply the pre-registered rule to aggregated arms: the highest-precision decay arm within the
+    eviction bound that beats `anchor_only`, ties to fewer evictions then the milder table; else off."""
+    base = policies.get("anchor_only") or {}
+    base_precision = base.get("citation_precision")
+    candidates = []
+    for name, row in policies.items():
+        if not name.startswith("tiered_decay_"):
+            continue
+        precision = row.get("citation_precision")
+        eviction = row.get("false_eviction_rate_vs_anchor")
+        if precision is None or eviction is None or base_precision is None:
+            continue
+        if eviction <= max_false_eviction and precision > base_precision:
+            candidates.append((-precision, eviction, -row.get("decay_first_threshold", 0), -row.get("decay_first_factor", 0.0), name))
+    rule = {
+        # max citation_precision with false_eviction_rate_vs_anchor <= bound and precision > anchor_only; else off
+        "rule": "max_precision_within_eviction_bound_else_off",
+        "max_false_eviction": max_false_eviction,
+        "anchor_only_precision": base_precision,
+        "qualifying_arms": len(candidates),
+    }
+    if not candidates:
+        return {**rule, "enabled": False, "arm": None}
+    best = sorted(candidates)[0][-1]
+    row = policies[best]
+    return {
+        **rule,
+        "enabled": True,
+        "arm": best,
+        "thresholds": row.get("decay_thresholds"),
+        "factors": row.get("decay_factors"),
+        "citation_precision": row.get("citation_precision"),
+        "false_eviction_rate_vs_anchor": row.get("false_eviction_rate_vs_anchor"),
+    }
+
+
 def _simulate_policies(
     root: Path,
     calls: list[dict],
@@ -376,9 +499,16 @@ def _simulate_policies(
     stale_days: int,
     archive_days: int,
     fail_thresholds: tuple[int, ...],
+    decay_grid: tuple[tuple[tuple[int, ...], tuple[float, ...]], ...] = DEFAULT_DECAY_GRID,
 ) -> dict:
-    """EXP-B1: counterfactual lifecycle replay (`anchor_only`, `time_decay`, `outcome_anchor_k*`, `soft_demotion`)."""
-    policy_names = ["anchor_only", "time_decay"] + [f"outcome_anchor_k{k}" for k in fail_thresholds] + ["soft_demotion"]
+    """EXP-B1: counterfactual lifecycle replay (`anchor_only`, `time_decay`, `outcome_anchor_k*`, `soft_demotion`, `tiered_decay_*`)."""
+    decay_arms = {decay_arm_name(t, f): (t, f, _validate_decay_table(t, f)) for t, f in decay_grid}
+    policy_names = (
+        ["anchor_only", "time_decay"]
+        + [f"outcome_anchor_k{k}" for k in fail_thresholds]
+        + ["soft_demotion"]
+        + list(decay_arms)
+    )
     metrics_by_policy: dict[str, dict] = {
         name: {
             "calls": 0,
@@ -392,9 +522,17 @@ def _simulate_policies(
             "stale_or_archived_skipped": 0,
             "quarantined_skipped": 0,
             "soft_demoted_below_floor": 0,
+            "served_set_changed_vs_anchor": 0,
+            "served_order_changed_vs_anchor": 0,
+            "over_limit_calls": 0,
+            "cited_rank_sum": 0,
         }
         for name in policy_names
     }
+    # In-memory uncited streaks per decay arm, following `fact_store.record_citations`: a served
+    # fact resets on citation and grows otherwise, only on calls that did not fail. The archive has
+    # no reuse flag, so reuse hits are not told apart (they rarely archive an answer).
+    decay_streaks: dict[str, Counter] = {name: Counter() for name in decay_arms}
 
     last_used_by_fact: dict[str, datetime] = {}
     for f in facts:
@@ -539,6 +677,43 @@ def _simulate_policies(
         m_soft["soft_demoted_below_floor"] += demoted_dropped
         m_soft["false_evictions"] += len(baseline_cited_keys - served_soft_keys)
 
+        # 5. tiered_decay_* (Exoma 1.4.0 uncited decay, one arm per grid table)
+        over_floor = _over_floor(root, call["task"], before)
+        limit = fact_store._policy_limit(root, call["role"])
+        over_limit = len(over_floor) > limit
+        baseline_keys = [_fact_key(f) for f in baseline_served]
+        counts_streak = call.get("usage_ok") is not False
+        for name, (thresholds, factors, tiers) in decay_arms.items():
+            streaks = decay_streaks[name]
+            served_dec = _tiered_decay_rank(over_floor, limit, streaks, tiers)
+            served_dec_keys = [_fact_key(f) for f in served_dec]
+            cited_dec = 0
+            rank_sum = 0
+            for position, f in enumerate(served_dec, start=1):
+                fk = _fact_key(f)
+                used = replay.is_cited(f, call["cited"])
+                if used:
+                    cited_dec += 1
+                    rank_sum += position
+                if counts_streak:
+                    streaks[fk] = 0 if used else streaks[fk] + 1
+            m_dec = metrics_by_policy[name]
+            m_dec["calls"] += 1
+            m_dec["candidates_total"] += len(over_floor)
+            m_dec["served"] += len(served_dec)
+            m_dec["cited"] += cited_dec
+            m_dec["cited_rank_sum"] += rank_sum
+            m_dec["uncited_distractors"] += len(served_dec) - cited_dec
+            m_dec["false_evictions"] += len(baseline_cited_keys - set(served_dec_keys))
+            # the set is what the model sees; the order also feeds the evidence-reuse fingerprint
+            m_dec["served_set_changed_vs_anchor"] += int(set(served_dec_keys) != set(baseline_keys))
+            m_dec["served_order_changed_vs_anchor"] += int(served_dec_keys != baseline_keys)
+            m_dec["over_limit_calls"] += int(over_limit)
+        m_base["over_limit_calls"] += int(over_limit)
+        m_base["cited_rank_sum"] += sum(
+            position for position, f in enumerate(baseline_served, start=1) if replay.is_cited(f, call["cited"])
+        )
+
     base_distractors = metrics_by_policy["anchor_only"]["uncited_distractors"]
     summary: dict[str, dict] = {}
     for name, row in metrics_by_policy.items():
@@ -549,11 +724,25 @@ def _simulate_policies(
         )
         summary[name] = {
             **row,
+            **_decay_fields(name, decay_arms),
+            "mean_cited_rank": _rate(row["cited_rank_sum"], row["cited"]),
             "citation_precision": _rate(row["cited"], row["served"]),
             "false_eviction_rate_vs_anchor": _rate(row["false_evictions"], metrics_by_policy["anchor_only"]["cited"]),
             "distractor_reduction_vs_anchor": reduction,
         }
     return summary
+
+
+def _decay_fields(name: str, decay_arms: dict) -> dict:
+    if name not in decay_arms:
+        return {}
+    thresholds, factors, _ = decay_arms[name]
+    return {
+        "decay_thresholds": list(thresholds),
+        "decay_factors": list(factors),
+        "decay_first_threshold": thresholds[0],
+        "decay_first_factor": factors[0],
+    }
 
 
 def audit_project(
@@ -562,6 +751,7 @@ def audit_project(
     stale_days: int = 14,
     archive_days: int = 30,
     fail_thresholds: tuple[int, ...] = (2, 3),
+    decay_grid: tuple[tuple[tuple[int, ...], tuple[float, ...]], ...] = DEFAULT_DECAY_GRID,
 ) -> tuple[dict | None, Counter, list[Path]]:
     """Run EXP-A4 and EXP-B1 read-only over one `.workflow/` project."""
     store = fact_store._facts_path(project_root)
@@ -581,6 +771,7 @@ def audit_project(
         stale_days=stale_days,
         archive_days=archive_days,
         fail_thresholds=fail_thresholds,
+        decay_grid=decay_grid,
     )
     return {
         "placeable_facts": len(facts),
@@ -627,6 +818,7 @@ def run_audit(
     stale_days: int = 14,
     archive_days: int = 30,
     fail_thresholds: tuple[int, ...] = (2, 3),
+    decay_grid: tuple[tuple[tuple[int, ...], tuple[float, ...]], ...] = DEFAULT_DECAY_GRID,
 ) -> tuple[dict, list[str]]:
     targets = _resolve_projects(projects or [], projects_root, excludes or [])
     skipped_total: Counter = Counter()
@@ -645,6 +837,7 @@ def run_audit(
             stale_days=stale_days,
             archive_days=archive_days,
             fail_thresholds=fail_thresholds,
+            decay_grid=decay_grid,
         )
         skipped_total.update(skipped)
         inputs.extend(proj_inputs)
@@ -680,8 +873,13 @@ def run_audit(
     agg_b1: dict[str, dict] = {}
     base_dist = agg_policies["anchor_only"]["uncited_distractors"] if "anchor_only" in agg_policies else 0
     base_cited = agg_policies["anchor_only"]["cited"] if "anchor_only" in agg_policies else 0
+    decay_arms = {decay_arm_name(t, f): (t, f, None) for t, f in decay_grid}
     for pname, counts in agg_policies.items():
         d = dict(counts)
+        for key in ("decay_first_threshold",):
+            d.pop(key, None)
+        d.update(_decay_fields(pname, decay_arms))
+        d["mean_cited_rank"] = _rate(d.get("cited_rank_sum", 0), d.get("cited", 0))
         d["citation_precision"] = _rate(d.get("cited", 0), d.get("served", 0))
         d["false_eviction_rate_vs_anchor"] = _rate(d.get("false_evictions", 0), base_cited)
         d["distractor_reduction_vs_anchor"] = (
@@ -696,6 +894,8 @@ def run_audit(
                 "stale_days": stale_days,
                 "archive_days": archive_days,
                 "fail_thresholds": list(fail_thresholds),
+                "decay_grid": [[list(t), list(f)] for t, f in decay_grid],
+                "max_false_eviction": MAX_FALSE_EVICTION_RATE,
                 "excluded": len(excludes or []),
             },
             inputs,
@@ -717,6 +917,7 @@ def run_audit(
                 "bad_reasons": dict(agg_cache_reasons),
             },
             "exp_b1_curator_replay": agg_b1,
+            "decay_selection": select_decay_default(agg_b1),
         },
         "per_project": per_project,
     }
@@ -731,6 +932,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--stale-days", type=int, default=14, help="Hermes-style stale inactivity window in days")
     ap.add_argument("--archive-days", type=int, default=30, help="Hermes-style archive inactivity window in days")
     ap.add_argument("--fail-thresholds", default="2,3", help="comma-separated K values for outcome_anchor")
+    ap.add_argument(
+        "--decay-grid",
+        default=None,
+        help="uncited-decay tables `t1,t2,t3:f1,f2,f3;...` (default: the 4x3 grid around Exoma 1.4.0's defaults)",
+    )
     ap.add_argument("--export", type=Path, default=None, help="write sanitized report via metrics.write_export")
     ap.add_argument("--output-json", type=Path, default=None, help="write raw JSON report locally")
     args = ap.parse_args(argv)
@@ -743,6 +949,7 @@ def main(argv: list[str] | None = None) -> int:
         stale_days=args.stale_days,
         archive_days=args.archive_days,
         fail_thresholds=thresholds or (2, 3),
+        decay_grid=parse_decay_grid(args.decay_grid) if args.decay_grid else DEFAULT_DECAY_GRID,
     )
     if args.output_json:
         args.output_json.parent.mkdir(parents=True, exist_ok=True)

@@ -152,6 +152,26 @@ def _test_lifecycle_audit() -> None:
             f"EXP-B1 soft_demotion should preserve cited facts cleanly: {b1.get('soft_demotion')}",
         )
 
+        # tiered_decay_*: two facts under a reasoning limit of 4 never exceed the limit, so every
+        # decay table must serve the same set as anchor_only (decay may still reorder it).
+        decay_names = [name for name in b1 if name.startswith("tiered_decay_")]
+        assert_true(len(decay_names) == len(audit.DEFAULT_DECAY_GRID), f"one arm per grid table: {decay_names}")
+        for name in decay_names:
+            row = b1[name]
+            assert_true(
+                row["over_limit_calls"] == 0
+                and row["served_set_changed_vs_anchor"] == 0
+                and row["false_evictions"] == 0
+                and row["cited"] == b1["anchor_only"]["cited"],
+                f"{name} must equal anchor_only when nothing exceeds the limit: {row}",
+            )
+        selection = report["aggregate"]["decay_selection"]
+        assert_true(
+            selection["enabled"] is False and selection["arm"] is None,
+            f"no precision gain over anchor_only must select decay off: {selection}",
+        )
+        _check_tiered_decay_rules(audit)
+
         export_dest = root / "export.json"
         metrics.write_export(report, export_dest, forbidden=names)
         assert_true(export_dest.is_file(), "sanitized export must be written cleanly")
@@ -161,3 +181,61 @@ def _test_lifecycle_audit() -> None:
         )
     finally:
         shutil.rmtree(root, ignore_errors=True)
+
+
+def _check_tiered_decay_rules(audit) -> None:
+    """The decay arm mirrors Exoma's rank order, and the pre-registered rule picks a default."""
+    a = {"file": "a.py", "line": 1, "claim": "a fact", "captured_at": "2026-01-01T00:00:00+00:00"}
+    b = {"file": "b.py", "line": 1, "claim": "b fact", "captured_at": "2026-01-01T00:00:00+00:00"}
+    over_floor = [(4.0, 0, a), (4.0, 0, b)]
+    tiers = [(3, 0.85)]
+    streaks = audit.Counter({audit._fact_key(a): 2})
+    assert_true(
+        audit._tiered_decay_rank(over_floor, 1, streaks, tiers) == [a],
+        "a streak below the first threshold keeps the undecayed order",
+    )
+    streaks[audit._fact_key(a)] = 3
+    assert_true(
+        audit._tiered_decay_rank(over_floor, 1, streaks, tiers) == [b],
+        "a streak at the threshold decays the rank score and swaps an equal pair",
+    )
+    assert_true(
+        audit._tiered_decay_rank([(4.0, 0, a)], 1, streaks, tiers) == [a],
+        "decay reorders only: a lone over-floor fact is still served",
+    )
+
+    for bad in ("3,2:0.5,0.5", "3:1.5", "3,6:0.5", "0:0.5"):
+        try:
+            audit.parse_decay_grid(bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"a table Exoma would read as its defaults must be refused: {bad}")
+    assert_true(
+        audit.parse_decay_grid("3,6,10:0.85,0.7,0.5") == (((3, 6, 10), (0.85, 0.7, 0.5)),),
+        "a valid table parses",
+    )
+
+    def arm(precision, eviction, thresholds, factors):
+        return {
+            "citation_precision": precision,
+            "false_eviction_rate_vs_anchor": eviction,
+            "decay_thresholds": list(thresholds),
+            "decay_factors": list(factors),
+            "decay_first_threshold": thresholds[0],
+            "decay_first_factor": factors[0],
+        }
+
+    policies = {
+        "anchor_only": {"citation_precision": 0.2, "false_eviction_rate_vs_anchor": 0.0},
+        "tiered_decay_wide": arm(0.30, 0.06, (2, 4, 8), (0.75, 0.5, 0.25)),
+        "tiered_decay_mild": arm(0.25, 0.01, (5, 10, 15), (0.9, 0.8, 0.6)),
+        "tiered_decay_tie": arm(0.25, 0.01, (3, 6, 10), (0.85, 0.7, 0.5)),
+        "tiered_decay_flat": arm(0.2, 0.0, (4, 8, 12), (0.9, 0.8, 0.6)),
+    }
+    chosen = audit.select_decay_default(policies)
+    assert_true(
+        chosen["enabled"] is True and chosen["arm"] == "tiered_decay_mild" and chosen["thresholds"] == [5, 10, 15],
+        f"the eviction bound excludes the best precision; equal precision and eviction ties to the milder table: {chosen}",
+    )
+    off = audit.select_decay_default({"anchor_only": policies["anchor_only"], "tiered_decay_flat": policies["tiered_decay_flat"]})
+    assert_true(off["enabled"] is False and off["arm"] is None, f"no gain over anchor_only selects off: {off}")
