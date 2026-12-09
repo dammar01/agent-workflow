@@ -789,9 +789,18 @@ def _test_sandbox_failure_handling(kexp) -> None:
             assert_true(kexp.codex_sandbox_suspected(ws, since) is False, "a bare 'Access is denied' in ordinary output is not a sign")
             (home / "sessions" / now[:4] / now[5:7] / now[8:10] / "garbage.jsonl").write_text('[1, 2]\n"x"\n', encoding="utf-8")
             assert_true(kexp.codex_sandbox_suspected(ws, since) is False, "non-dict JSON lines are skipped, not raised")
+            assert_true(kexp.codex_sandbox_signal(ws, since) == "none", "clean sessions -> tier none")
+            _write_codex_session(home, ws, now, ["Failed to create unified exec process: CreateProcessWithLogonW failed: 267", "Script completed"])
+            assert_true(
+                kexp.codex_sandbox_signal(ws, since) == "launch_failed" and kexp.codex_sandbox_suspected(ws, since) is True,
+                "a launch failure the session recovered from -> launch_failed (suspected True)",
+            )
+            _write_codex_session(home, ws, now, ["rg: ./Windows\\WUModels: Access is denied. (os error 5)"])
+            assert_true(kexp.codex_sandbox_signal(ws, since) == "shell_fallback", "rg walking C:\\ -> shell_fallback outranks launch_failed")
             _write_codex_session(home, ws, now, ["Set-Location : Access is denied"])
             assert_true(kexp.codex_sandbox_suspected(ws, since) is True, "access-denied tool output -> True")
             assert_true(kexp.codex_sandbox_suspected(ws, since + 3600) is None, "sessions started before `since` are ignored")
+            assert_true(kexp.codex_sandbox_signal(ws, since + 3600) is None, "no matching session -> signal None")
         finally:
             if old_home is None:
                 os.environ.pop("CODEX_HOME", None)
@@ -806,7 +815,7 @@ def _test_sandbox_failure_handling(kexp) -> None:
             def _always_sandbox(repo, bash, *, session_id, command, prompt, timeout):
                 seen.append(session_id)
                 return {"ok": False, "error": "delegated analyze failed (1): x", "wall_seconds": 40.0,
-                        "sandbox_suspected": True, "exoma_error_type": "invalid_evidence"}
+                        "sandbox_suspected": True, "sandbox_signal": "launch_failed", "exoma_error_type": "invalid_evidence"}
 
             ckpt = root / "calls.jsonl"
             budget = kexp.CallBudget(max_consecutive_failures=2, checkpoint=ckpt, run_id="sb")
@@ -872,20 +881,33 @@ def _test_sandbox_failure_handling(kexp) -> None:
         assert_true(
             ca["failed_by_exoma_type"] == {"invalid_evidence": 3}
             and ca["sandbox_suspected_calls"] == 3
+            and ca["sandbox_signals"] == {"launch_failed": 3}
+            and ca["sandbox_degraded_calls"] == 3
             and ca["retried_calls"] == 2
             and "error\"" not in json.dumps(ca)
             and "failed (1)" not in json.dumps(ca),
             f"summarize_checkpoint counts sandbox and exoma types without error text: {ca}",
         )
         agg = kexp._aggregate_rows([
-            {"ok": True, "passed": True, "sandbox_suspected": False, "attempt": 0},
-            {"ok": True, "passed": False, "sandbox_suspected": True, "attempt": 1},
-            {"ok": False, "passed": False, "sandbox_suspected": True, "attempt": 2},
+            {"ok": True, "passed": True, "sandbox_suspected": False, "sandbox_signal": "none", "attempt": 0},
+            {"ok": True, "passed": False, "sandbox_suspected": True, "sandbox_signal": "launch_failed", "attempt": 1},
+            {"ok": False, "passed": False, "sandbox_suspected": True, "sandbox_signal": "launch_failed", "attempt": 2},
+            {"ok": True, "passed": True, "sandbox_suspected": True, "sandbox_signal": "shell_fallback", "attempt": 0},
         ])
         assert_true(
-            agg["passed"] == 1 and agg["passed_of_ok"] == 1 and agg["pass_rate_of_ok"] == 0.5
-            and agg["sandbox_suspected_tasks"] == 2 and agg["retried_tasks"] == 2,
-            f"aggregate separates pass rate over ok calls and counts sandbox/retried tasks: {agg}",
+            agg["passed"] == 2 and agg["passed_of_ok"] == 2 and agg["pass_rate_of_ok"] == round(2 / 3, 4)
+            and agg["sandbox_suspected_tasks"] == 3 and agg["retried_tasks"] == 2
+            and agg["sandbox_signals"] == {"launch_failed": 2, "none": 1, "shell_fallback": 1}
+            and agg["sandbox_degraded_tasks"] == 2,
+            f"aggregate separates pass rate over ok calls and counts sandbox tiers/retried tasks: {agg}",
+        )
+        # Merged reports pool the same fields (older buckets without them pool as zero).
+        pooled = kexp._pool_summary_buckets([agg, {"tasks": 2, "passed": 1, "ok_calls": 2, "failed_calls": 0}])
+        assert_true(
+            pooled["tasks"] == 6 and pooled["passed_of_ok"] == 3 and pooled["pass_rate_of_ok"] == 0.6
+            and pooled["sandbox_suspected_tasks"] == 3 and pooled["sandbox_degraded_tasks"] == 2
+            and pooled["retried_tasks"] == 2 and pooled["sandbox_signals"] == agg["sandbox_signals"],
+            f"_pool_summary_buckets keeps ok-only pass rate and sandbox counts: {pooled}",
         )
 
     # 5. Workspace root: unset -> tempfile default; flag/env -> tempfiles land under it.

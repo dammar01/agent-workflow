@@ -952,12 +952,14 @@ def _failure_meta(pointer: dict | None) -> dict:
 # shell started outside the workspace and is refused it (`Set-Location : Access is denied`;
 # `rg` walking `C:\` reports `Access is denied. (os error 5)`). A bare "access is denied" is not
 # a sign: ordinary tool output can contain it.
-_SANDBOX_SIGNS = (
-    "createprocesswithlogonw failed",
-    "createprocessasuserw",
-    "set-location : access is denied",
-    "access is denied. (os error 5)",
-)
+#
+# Two tiers. `launch_failed`: a sandboxed command could not start (codex usually recovers by
+# issuing the next command differently). `shell_fallback`: the shell ran outside the workspace
+# and was refused it (answers from such sessions often lack evidence).
+_LAUNCH_FAILED_SIGNS = ("createprocesswithlogonw failed", "createprocessasuserw")
+_SHELL_FALLBACK_SIGNS = ("set-location : access is denied", "access is denied. (os error 5)")
+_SANDBOX_SIGNS = _LAUNCH_FAILED_SIGNS + _SHELL_FALLBACK_SIGNS
+SANDBOX_SIGNAL_TIERS = ("none", "launch_failed", "shell_fallback")
 _TOOL_OUTPUT_TYPES = ("function_call_output", "custom_tool_call_output")
 # Failed calls with a sandbox sign in a row before the run stops: two tasks that used up their
 # retries (1 + MAX_SANDBOX_RETRIES attempts each).
@@ -1006,12 +1008,21 @@ def _session_dirs(sessions: Path, since: float) -> list[Path]:
 
 
 def codex_sandbox_suspected(workspace: Path, since: float) -> bool | None:
-    """Did a codex session run in `workspace` since `since` hit a sandbox launch failure?
+    """True/False/None view of `codex_sandbox_signal`: any tier above `none` is True."""
+    return sandbox_suspected_from_signal(codex_sandbox_signal(workspace, since))
+
+
+def sandbox_suspected_from_signal(signal: str | None) -> bool | None:
+    return None if signal is None else signal != "none"
+
+
+def codex_sandbox_signal(workspace: Path, since: float) -> str | None:
+    """Worst codex sandbox tier seen in `workspace` since `since`.
 
     Reads codex's own session logs (`$CODEX_HOME/sessions`, default `~/.codex/sessions`),
     keeps only sessions whose `cwd` is this workspace and that started at or after `since`,
-    and scans their tool outputs. True: a sandbox sign was found. False: matching sessions
-    were found without one. None: no matching session (another provider, or no log).
+    and scans every tool output. Returns `shell_fallback` over `launch_failed` over `none`;
+    None when no matching session exists (another provider, or no log).
     """
     sessions = _codex_home() / "sessions"
     if not sessions.is_dir():
@@ -1022,6 +1033,7 @@ def codex_sandbox_suspected(workspace: Path, since: float) -> bool | None:
         return None
     since_utc = datetime.fromtimestamp(since - 5, timezone.utc)
     matched = False
+    worst = 0
     for day in _session_dirs(sessions, since):
         for path in day.glob("*.jsonl"):
             try:
@@ -1063,9 +1075,11 @@ def codex_sandbox_suspected(workspace: Path, since: float) -> bool | None:
                 if kind not in _TOOL_OUTPUT_TYPES:
                     continue
                 text = json.dumps(item.get("output"), ensure_ascii=False).lower()
-                if any(sign in text for sign in _SANDBOX_SIGNS):
-                    return True
-    return False if matched else None
+                if any(sign in text for sign in _SHELL_FALLBACK_SIGNS):
+                    return SANDBOX_SIGNAL_TIERS[2]
+                if any(sign in text for sign in _LAUNCH_FAILED_SIGNS):
+                    worst = max(worst, 1)
+    return SANDBOX_SIGNAL_TIERS[worst] if matched else None
 
 
 class CallBudget:
@@ -1165,6 +1179,9 @@ class CallBudget:
             }
             if sandbox is not None:
                 row["sandbox_suspected"] = bool(sandbox)
+            signal = _ident(payload.get("sandbox_signal"))
+            if signal:
+                row["sandbox_signal"] = signal
             if not ok:
                 row["error_category"] = _classify_error(err_text)
                 for key in ("exoma_error_type", "exoma_reason"):
@@ -1394,12 +1411,14 @@ def _run_delegated_task_raw(
     pointer = _parse_json_tail(out)
     if code != 0 or not pointer or not pointer.get("ok"):
         after_rows = _read_usage_rows(repo)
+        signal = codex_sandbox_signal(repo, started_at)
         return {
             "ok": False,
             "error": f"delegated {command} failed ({code}): {out} {err}",
             "wall_seconds": wall_seconds,
             "usage": after_rows[-1] if len(after_rows) > before_rows else {},
-            "sandbox_suspected": codex_sandbox_suspected(repo, started_at),
+            "sandbox_signal": signal,
+            "sandbox_suspected": sandbox_suspected_from_signal(signal),
             **_failure_meta(pointer),
         }
 
@@ -1418,6 +1437,7 @@ def _run_delegated_task_raw(
 
     after_rows = _read_usage_rows(repo)
     usage_row = after_rows[-1] if len(after_rows) > before_rows else {}
+    signal = codex_sandbox_signal(repo, started_at)
     return {
         "ok": bool(result_data.get("ok")),
         "content": result_data.get("content") or "",
@@ -1426,7 +1446,8 @@ def _run_delegated_task_raw(
         "evidence_ref": result_data.get("evidence_ref") or {},
         "usage": usage_row,
         "wall_seconds": wall_seconds,
-        "sandbox_suspected": codex_sandbox_suspected(repo, started_at),
+        "sandbox_signal": signal,
+        "sandbox_suspected": sandbox_suspected_from_signal(signal),
     }
 
 
@@ -1506,8 +1527,16 @@ def _extract_metrics(task: ExpTask, run_payload: dict, grade: dict) -> dict:
         "certified_citations": grade["certified_citations"],
         "total_citations": grade["total_citations"],
         "sandbox_suspected": run_payload.get("sandbox_suspected"),
+        "sandbox_signal": run_payload.get("sandbox_signal"),
         "attempt": int(run_payload.get("attempt") or 0),
     }
+
+
+def _sandbox_degraded(row: dict) -> bool:
+    signal = str(row.get("sandbox_signal") or "")
+    if signal == "shell_fallback":
+        return True
+    return row.get("ok") is False and signal == "launch_failed"
 
 
 def _is_row_ok(row: dict) -> bool:
@@ -1544,6 +1573,12 @@ def _aggregate_rows(rows: list[dict], *, include_breakdown: bool = False) -> dic
         "passed_of_ok": sum(1 for r in ok_rows if r.get("passed")),
         "pass_rate_of_ok": round(sum(1 for r in ok_rows if r.get("passed")) / len(ok_rows), 4) if ok_rows else 0.0,
         "sandbox_suspected_tasks": sum(1 for r in rows if r.get("sandbox_suspected") is True),
+        # Degraded: the shell fell back outside the workspace, or the call failed with any sign.
+        # A launch failure the call recovered from is counted in `sandbox_signals` only.
+        "sandbox_degraded_tasks": sum(1 for r in rows if _sandbox_degraded(r)),
+        "sandbox_signals": dict(
+            sorted(Counter(str(r["sandbox_signal"]) for r in rows if _ident(r.get("sandbox_signal"))).items())
+        ),
         "retried_tasks": sum(1 for r in rows if int(r.get("attempt") or 0) > 0),
         "reuse_hit_calls": len(hit_rows),
         "active_llm_calls": active_n,
@@ -1639,8 +1674,10 @@ def _pool_summary_buckets(buckets: list[dict], *, include_breakdown: bool = True
     active_out = sum(int(b.get("active_output_tokens", b.get("total_output_tokens") or 0)) for b in buckets)
     active_reason = sum(int(b.get("active_reasoning_tokens", b.get("total_reasoning_tokens") or 0)) for b in buckets)
     outcomes: Counter[str] = Counter()
+    signals: Counter[str] = Counter()
     for b in buckets:
         outcomes.update({str(k): int(v) for k, v in (b.get("reuse_outcomes") or {}).items()})
+        signals.update({str(k): int(v) for k, v in (b.get("sandbox_signals") or {}).items()})
 
     out: dict = {
         "tasks": tasks,
@@ -1649,6 +1686,14 @@ def _pool_summary_buckets(buckets: list[dict], *, include_breakdown: bool = True
         "pass_rate_ci95": list(wilson_interval(passed, tasks)),
         "ok_calls": ok_calls,
         "failed_calls": failed_calls,
+        # A failed call never passes, so passes over ok calls equal `passed` (also for older
+        # buckets that predate these fields).
+        "passed_of_ok": passed,
+        "pass_rate_of_ok": round(passed / ok_calls, 4) if ok_calls else 0.0,
+        "sandbox_suspected_tasks": sum(int(b.get("sandbox_suspected_tasks") or 0) for b in buckets),
+        "sandbox_degraded_tasks": sum(int(b.get("sandbox_degraded_tasks") or 0) for b in buckets),
+        "retried_tasks": sum(int(b.get("retried_tasks") or 0) for b in buckets),
+        "sandbox_signals": dict(sorted(signals.items())),
         "reuse_hit_calls": reuse_hit_calls,
         "active_llm_calls": active_calls,
         "mean_signal_score": round(
@@ -1740,6 +1785,10 @@ def summarize_checkpoint(checkpoint_path: Path, *, arms: list[str] | tuple[str, 
             )
         ),
         "sandbox_suspected_calls": sum(1 for r in rows if r.get("sandbox_suspected") is True),
+        "sandbox_degraded_calls": sum(1 for r in rows if _sandbox_degraded(r)),
+        "sandbox_signals": dict(
+            sorted(Counter(str(r["sandbox_signal"]) for r in rows if _ident(r.get("sandbox_signal"))).items())
+        ),
         "retried_calls": sum(1 for r in rows if int(r.get("attempt") or 0) > 0),
         "by_arm": by_arm,
     }
