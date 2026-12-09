@@ -12,10 +12,10 @@ skipping one visible.
 resolved to. That pin is the only place the runtime under study is chosen: the suites, the
 harnesses and the staging run all import or invoke that Exoma, never a copy in this tree.
 
-Current candidate: `3f9c73ad306e1c5c954c4a2540b98a0237b2360b` (Exoma `1.3.3` candidate `main`, pre-tag).
-All nine default suites (`tests/run.py --keep-going`, unsandboxed on Windows), research checks (`157` records), and live full Codex E2E staging (`gpt-6-luna`, `11/11` checks in [2026-12-05 staging receipt](docs/evaluation/exoma-staging-2026-12-05/README.md)) passed on `3f9c73ad`; other providers (`opencode`, `agy`, `claude`) were not run live under `--full` here, and interactive host approval/deployment remain separate.
+Current candidate: `05b9d25e5ff14136b62522b21e8ded15d8cd8904` (Exoma `1.4.0` candidate `main`, pre-tag).
+All twelve default suites (`tests/run.py --keep-going` on Windows, after the `followup-suite` harness fix for Exoma 1.4.0's `context_changed`), research checks (`158` records), and live full E2E staging for all four providers (`--full --all`: `agy`, `claude`, `codex`, `opencode`, `41/41` checks in [2026-12-09 staging receipt](docs/evaluation/exoma-staging-2026-12-09/README.md)) passed on `05b9d25`; interactive host approval/deployment remain separate.
 
-Previous candidates: `9cb641a6bf10bc8668af60bbddfcdb335e6dc8c6` (Exoma `1.3.1` candidate `main`, pre-tag; 9 default suites, `156` records, and `11/11` Codex `gpt-6-luna` E2E in [2026-12-02 staging receipt](docs/evaluation/exoma-staging-2026-12-02/README.md)), `57933e9af3ad6d8d6d71f8b27aefcf23b177bfb3` (Exoma `1.3.0` `main`; local default suites and `EXP-023`–`EXP-027` ran on this pin without live `e2e.py --full`), `1c9d08609fc474dc1ee41f915f2d58a8057cfc90` (Exoma `1.2.3`;
+Previous candidates: `3f9c73ad306e1c5c954c4a2540b98a0237b2360b` (Exoma `1.3.3` candidate `main`, pre-tag; 9 default suites, `157` records, and `11/11` Codex `gpt-6-luna` E2E in [2026-12-05 staging receipt](docs/evaluation/exoma-staging-2026-12-05/README.md)), `9cb641a6bf10bc8668af60bbddfcdb335e6dc8c6` (Exoma `1.3.1` candidate `main`, pre-tag; 9 default suites, `156` records, and `11/11` Codex `gpt-6-luna` E2E in [2026-12-02 staging receipt](docs/evaluation/exoma-staging-2026-12-02/README.md)), `57933e9af3ad6d8d6d71f8b27aefcf23b177bfb3` (Exoma `1.3.0` `main`; local default suites and `EXP-023`–`EXP-027` ran on this pin without live `e2e.py --full`), `1c9d08609fc474dc1ee41f915f2d58a8057cfc90` (Exoma `1.2.3`;
 its 2026-11-25 staging snapshot — archive removed from working tree and preserved in git history — recorded all 26
 Exoma CI jobs, seven downstream suites, 137 research records, 11/11 live Codex E2E
 (`gpt-6.1-sol`), six Windows updater handoffs, and Chromium smoke passing, while
@@ -122,7 +122,7 @@ records `observed` or `not_validated`, provided their disposition says so honest
 against the commit `uv.lock` records. The delegated run (`.github/workflows/e2e-full.yml`) is
 manual: it exists to spend quota deliberately, not on a schedule.
 
-The nine default suites (see `tests/run.py`, plus the opt-in `research-closure-measure` suite) include quota-free `e2e` staging regressions, `knowledge-exp`, `followup-suite`, and the `harnesses` import gate covering `tools/maintain/`, `tools/e2e/`, `tools/sim/install_matrix.py`, and `tools/sim/sim_flows.py`. The test entry point
+The twelve default suites (see `tests/run.py`, plus the opt-in `research-closure-measure` suite) include quota-free `e2e` staging regressions, `knowledge-exp`, `followup-suite`, `lifecycle-audit`, `stage2-suite`, `v14x-contracts`, and the `harnesses` import gate covering `tools/maintain/`, `tools/e2e/`, `tools/sim/install_matrix.py`, and `tools/sim/sim_flows.py`. The test entry point
 restarts in isolated Python mode so a calling Exoma runtime's `PYTHONPATH` cannot substitute
 its global package for the project's installed dependency. Local passes do not establish
 remote CI outcomes or a real provider run.

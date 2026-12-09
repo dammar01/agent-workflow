@@ -1,0 +1,431 @@
+{
+  "schema_version": 1,
+  "timestamp": "2026-12-09T02:52:21.045347+00:00",
+  "verdict": "pass",
+  "mode": "full",
+  "requests": [
+    {
+      "provider": "agy",
+      "model": "gemini-4-hydrogen-low"
+    },
+    {
+      "provider": "claude",
+      "model": "claude-sonnet-5-5"
+    },
+    {
+      "provider": "codex",
+      "model": "gpt-6-luna"
+    },
+    {
+      "provider": "opencode",
+      "model": "opencode/deepseek-v4.1-flash-free"
+    }
+  ],
+  "identity": {
+    "interpreter": "<project>\\.venv\\Scripts\\python.exe",
+    "verified": true,
+    "expected_pin": "05b9d25e5ff14136b62522b21e8ded15d8cd8904",
+    "locked_pin": "05b9d25e5ff14136b62522b21e8ded15d8cd8904",
+    "installed_pin": "05b9d25e5ff14136b62522b21e8ded15d8cd8904",
+    "installed_version": "1.4.0",
+    "package_path": "<project>\\.venv\\Lib\\site-packages\\exoma\\__init__.py",
+    "distribution_path": "<project>\\.venv\\Lib\\site-packages\\exoma"
+  },
+  "limits_seconds": {
+    "setup": 120.0,
+    "delegated": 900.0
+  },
+  "required_stages": [
+    "dependency identity",
+    "agy: git-init",
+    "agy: init",
+    "agy: provider",
+    "agy: explore",
+    "agy: sweep",
+    "claude: git-init",
+    "claude: init",
+    "claude: provider",
+    "claude: explore",
+    "claude: sweep",
+    "codex: git-init",
+    "codex: init",
+    "codex: provider",
+    "codex: explore",
+    "codex: sweep",
+    "opencode: git-init",
+    "opencode: init",
+    "opencode: provider",
+    "opencode: explore",
+    "opencode: sweep"
+  ],
+  "stages": {
+    "dependency identity": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": null,
+      "timed_out": false,
+      "error_type": ""
+    },
+    "agy: git-init": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "error_type": ""
+    },
+    "agy: init": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "error_type": ""
+    },
+    "agy: provider": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "error_type": ""
+    },
+    "agy: explore": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "error_type": ""
+    },
+    "agy: sweep": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "error_type": ""
+    },
+    "claude: git-init": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "error_type": ""
+    },
+    "claude: init": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "error_type": ""
+    },
+    "claude: provider": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "error_type": ""
+    },
+    "claude: explore": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "error_type": ""
+    },
+    "claude: sweep": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "error_type": ""
+    },
+    "codex: git-init": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "error_type": ""
+    },
+    "codex: init": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "error_type": ""
+    },
+    "codex: provider": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "error_type": ""
+    },
+    "codex: explore": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "error_type": ""
+    },
+    "codex: sweep": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "error_type": ""
+    },
+    "opencode: git-init": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "error_type": ""
+    },
+    "opencode: init": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "error_type": ""
+    },
+    "opencode: provider": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "error_type": ""
+    },
+    "opencode: explore": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "error_type": ""
+    },
+    "opencode: sweep": {
+      "status": "PASS",
+      "executed": true,
+      "exit_code": 0,
+      "timed_out": false,
+      "error_type": ""
+    }
+  },
+  "checks": [
+    {
+      "name": "dependency identity",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "agy: git-init",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "agy: init",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "agy: provider",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "agy: explore is not reused evidence",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "agy: explore carries evidence markers",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "agy: explore has required field 'entry_points'",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "agy: explore has required field 'uncertainties'",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "agy: explore",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "agy: sweep reports changed files",
+      "status": "PASS",
+      "detail": "local report; does not establish provider execution"
+    },
+    {
+      "name": "agy: sweep",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "claude: git-init",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "claude: init",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "claude: provider",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "claude: explore is not reused evidence",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "claude: explore carries evidence markers",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "claude: explore has required field 'entry_points'",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "claude: explore has required field 'uncertainties'",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "claude: explore",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "claude: sweep reports changed files",
+      "status": "PASS",
+      "detail": "local report; does not establish provider execution"
+    },
+    {
+      "name": "claude: sweep",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "codex: git-init",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "codex: init",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "codex: provider",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "codex: explore is not reused evidence",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "codex: explore carries evidence markers",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "codex: explore has required field 'entry_points'",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "codex: explore has required field 'uncertainties'",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "codex: explore",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "codex: sweep reports changed files",
+      "status": "PASS",
+      "detail": "local report; does not establish provider execution"
+    },
+    {
+      "name": "codex: sweep",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "opencode: git-init",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "opencode: init",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "opencode: provider",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "opencode: explore is not reused evidence",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "opencode: explore carries evidence markers",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "opencode: explore has required field 'entry_points'",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "opencode: explore has required field 'uncertainties'",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "opencode: explore",
+      "status": "PASS",
+      "detail": ""
+    },
+    {
+      "name": "opencode: sweep reports changed files",
+      "status": "PASS",
+      "detail": "local report; does not establish provider execution"
+    },
+    {
+      "name": "opencode: sweep",
+      "status": "PASS",
+      "detail": ""
+    }
+  ],
+  "coverage": {
+    "delegated_commands": [
+      "explore"
+    ],
+    "local_commands": [
+      "sweep"
+    ],
+    "plan_approval_execute_verify": "not_run",
+    "deployed_hooks": "not_verified",
+    "scientific_validation": "not_assessed",
+    "command_lists": "Accepted stages only; failed or timed-out attempts remain in stages.",
+    "identity_limit": "Git pin and installed metadata, not byte-for-byte package or hook verification.",
+    "cleanup_limit": "Owned process tree only; detached runtime jobs are not independently verified."
+  }
+}
