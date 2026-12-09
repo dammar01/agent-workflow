@@ -36,3 +36,18 @@ Run in the Exoma checkout at `05b9d25` on the same Windows machine, recorded in 
 ## Not covered
 
 CLI staging covers delegated `explore` and local `sweep`; it does not establish deployed hooks, the complete live `plan`/`approval`/`execute`/`verify` lifecycle, or scientific validation. The uncited-decay calibration replay named in Exoma's v1.4.0 compatibility notes was not run in this staging; the maintainer deferred it to a manual run before tagging.
+
+## Re-staged on dbc21fc
+
+The uncited-decay calibration ([receipt](../decay-calibration-2026-12-09/README.md)) changed
+Exoma's runtime defaults, so the candidate moved to
+`dbc21fcc2f3af97898b8d7cbfb85e9bb0da39e7c` (`[5, 10, 15]` / `[0.9, 0.8, 0.6]`; no other
+runtime change since `05b9d25`). It was re-staged the same day on Windows:
+
+| Check | Observed result | Boundary |
+| --- | --- | --- |
+| Exoma `main` & CI | `git ls-remote` reports `main` at `dbc21fcc2f3af97898b8d7cbfb85e9bb0da39e7c`; CI run 48229528088 had 24/26 jobs `completed/success` (every `dist` cell, POSIX permissions, Linux and macOS source suites) when the maintainer cancelled it; the two Windows source suites did not finish | The tagged documentation-only successor reruns all of CI on the same runtime; Exoma's full suite passed locally on Windows on this tree |
+| Lock and installation | `uv lock` and `uv sync --locked`: exit 0, `exoma` `1.4.0 (05b9d25e)` → `1.4.0 (dbc21fcc)` | Full Git SHA pinned in `pyproject.toml` and `uv.lock` |
+| Default suites | `uv run --no-sync python tests/run.py --keep-going`: exit 0, all twelve suites passed, including `fact-replay`, `lifecycle-audit`, `stage2-suite` and `v14x-contracts` under the new defaults | No harness change was needed |
+| Research integrity | `check_research.py --git`: exit 0 (`158` records); `--drafts`: exit 0 | Tracked research records + local drafts |
+| All-provider E2E (`--full --all`) | [all-e2e-dbc21fc.json](all-e2e-dbc21fc.json): exit 0, 41 checks passed, 0 failed, 0 skipped | Same four provider/model pairs, timeouts and sanitization as above |
