@@ -1,0 +1,86 @@
+schema_version: 3
+id: EXP-028
+title: Six-arm knowledge isolation re-run on Exoma 1.3.3 with the corrected follow-up harness
+date: 2026-12-05
+status: completed
+hypothesis: H-004
+version_under_test: Exoma v1.3.3 candidate (3f9c73ad, pinned in pyproject.toml and uv.lock at the time of the run)
+
+objective: |
+  Re-run the six `EXP-023b` arms of EXP-024 on Exoma 1.3.3 after the follow-up harness was
+  corrected, to see whether the `facts-only` and `full` regressions recorded in EXP-024 on
+  Exoma 1.3.0 persist.
+
+setup: |
+  Same isolated micro-corpus harness as EXP-024 (`tools/maintain/run_followup_suite.py`,
+  `codex` / `gpt-6-luna`, `effort: medium`, `--max-workers 1`, five coupled Python modules,
+  `policies.graph_leads_enabled: false`), with the `exp023b_independent` experiment only.
+  The harness differs from the EXP-024 run: the `T2-billing-impact` prompt now also asks about
+  `resolve_grace` tier grace changes, matching its third signal group (`resolve_grace|GRACE_BASE`)
+  that the EXP-024 prompt did not mention.
+
+method: |
+  Run `uv run python tools/maintain/run_followup_suite.py --experiments exp023b_independent --effort medium --max-workers 1 --repeats 3 --export docs/evaluation/followup-1.3.3-rebaseline/exp023b.json`.
+  Arms, seeding and fact clearing are as in EXP-024 (6 evaluations per arm: 2 tasks x 3 repeats).
+
+arms:
+  - name: baseline
+    description: "No facts (`fact_min_relevance: 9999.0`), no prior evidence, no promoted knowledge."
+  - name: facts-only
+    description: "Two seeded durable facts enabled (`fact_min_relevance: 2.0`), no evidence or knowledge."
+  - name: evidence-only
+    description: "Fresh warmup `evidence_store` entry only; warmup facts cleared."
+  - name: knowledge-only
+    description: "Promoted knowledge without facts or prior evidence."
+  - name: evidence+knowledge
+    description: "Fresh warmup `evidence_store` entry plus promoted knowledge, without injected facts."
+  - name: full
+    description: "Seeded facts, matching warmup `evidence_store`, and promoted knowledge."
+
+metrics:
+  - name: task_pass_rate
+    definition: Share of evaluations passing full target file coverage and all signal groups.
+    unit: ratio over evaluations
+  - name: mean_signal_score
+    definition: Mean fraction of expected signal regex groups matched per evaluation.
+    unit: ratio over signal groups
+  - name: total_input_tokens
+    definition: Total input tokens summed across evaluations in the arm from usage records.
+    unit: tokens
+
+results:
+  summary: |
+    On Exoma 1.3.3 with the corrected harness, every arm passed 5/6 or 6/6. `facts-only`
+    passed 5/6 (signal 0.9583, 494,466 input tokens, 6 facts injected), equal to `baseline`
+    5/6 (signal 0.9583, 517,788 input tokens). `knowledge-only` and `evidence+knowledge`
+    passed 6/6 (signal 1.0). The three evidence arms reused the warmup entry on 6/6
+    evaluations (`reuse_outcomes: hit 6`) at 2.86s–2.87s mean duration and 0 input tokens;
+    `full` passed 5/6 (signal 0.9445) by reusing a warmup answer. The EXP-024 gaps
+    (`baseline` 4/6 vs `facts-only` 1/6, `evidence+knowledge` 3/6 vs `full` 2/6) did not recur.
+  data_source: docs/evaluation/followup-1.3.3-rebaseline/exp023b.json
+  figures:
+    - {metric: task_pass_rate, arm: baseline, value: "5/6 (0.8333), signal 0.9583, 32.46s, 517,788 input tokens"}
+    - {metric: task_pass_rate, arm: facts-only, value: "5/6 (0.8333), signal 0.9583, 32.13s, 494,466 input tokens, 6 facts injected"}
+    - {metric: task_pass_rate, arm: evidence-only, value: "5/6 (0.8333), signal 0.9583, 2.87s, 0 input tokens, 6/6 reused"}
+    - {metric: task_pass_rate, arm: knowledge-only, value: "6/6 (1.0), signal 1.0, 34.46s, 480,388 input tokens"}
+    - {metric: task_pass_rate, arm: evidence+knowledge, value: "6/6 (1.0), signal 1.0, 2.86s, 0 input tokens, 6/6 reused"}
+    - {metric: task_pass_rate, arm: full, value: "5/6 (0.8333), signal 0.9445, 2.87s, 0 input tokens, 6/6 reused"}
+
+interpretation: |
+  Runtime version and harness changed together between EXP-024 and this run, so the recovery of
+  `facts-only` cannot be attributed to Exoma 1.3.3 alone. What the run shows is that on the
+  corrected harness, injected facts did not lower the pass rate relative to `baseline`, and
+  exact-context `evidence_store` reuse again removed all provider tokens for repeated tasks.
+
+threats_to_validity:
+  - "Runtime (1.3.0 to 1.3.3) and harness (`T2-billing-impact` prompt) changed together relative to EXP-024; the effect of each is not separated."
+  - "The export records provider, model, effort and timestamp but no Exoma pin; the pin `3f9c73ad` is taken from SYN-006 and the 2026-12-05 staging receipt."
+  - "Small 5-file synthetic micro-corpus, 2 tasks x 3 repeats per arm, one provider/model; a one-evaluation difference (5/6 vs 6/6) is within run-to-run variance."
+  - "Evidence arms inherit the quality of their warmup answer (`full` 5/6 reused a warmup that missed one signal group)."
+
+outcome: partially_supported
+related: [EXP-024, SYN-006]
+disposition:
+  implementation_status: not_applicable
+  validation_status: observed
+questions: [RQ-06]

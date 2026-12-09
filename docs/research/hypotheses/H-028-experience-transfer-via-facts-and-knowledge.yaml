@@ -39,7 +39,7 @@ success_criteria:
   data_recorded: true
   data_source: docs/evaluation/followup-2026-12-01/results.json
 
-experiments: [EXP-026]
+experiments: [EXP-026, EXP-030]
 limitations:
   - "Evaluates four single-task scenarios on a synthetic 5-file micro-corpus with 3 repeats on one provider/model (`codex` / `gpt-6-luna`, `effort: medium`)."
   - "Baseline pre-StateM setup compares seeded sidecars per scenario against rubric signals without testing a learned retrieval ranker or multi-project generalization."

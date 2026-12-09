@@ -21,10 +21,14 @@ decisions and deferred experiments are kept as local drafts. Publication scope i
 from scientific disposition: existing outcomes, validation and maintainer decisions remain
 in the records. A structural check does not establish scientific completion.
 
-Recent experiments (`EXP-023`..`EXP-027`, `H-004`, `H-027`..`H-029`) evaluate the pinned
-Exoma `1.3.0` runtime (`57933e9`) recorded in `pyproject.toml` and `uv.lock` (see
+Recent experiments `EXP-028`..`EXP-030` re-run the knowledge and experience-transfer
+evaluations on Exoma `1.3.3` (`3f9c73ad`) with a corrected follow-up harness (see
+[7-project summary](../evaluation/exp023-7proj-2026-12-06/README.md)). `EXP-023`..`EXP-027`,
+`H-004` and `H-027`..`H-029` evaluate Exoma `1.3.0` (`57933e9`) (see
 [follow-up evaluation summary](../evaluation/followup-2026-12-01/README.md) and
-[EXP-023 summary](../evaluation/exp023-knowledge-2026-11-30/README.md)). Prior `1.2.3`
+[EXP-023 summary](../evaluation/exp023-knowledge-2026-11-30/README.md)). The current pin in
+`pyproject.toml` and `uv.lock` is the Exoma `1.4.0` candidate `dbc21fc`; no tracked
+experiment has run on it yet. Prior `1.2.3`
 (`1c9d086`) and adjacent November studies are tracked in [EXP-022](experiments/EXP-022-first-failure-at-verification-boundaries.yaml)
 ([verify continuity](../evaluation/verify-continuity-2026-11-26/README.md)), [CASE-035](real-cases/CASE-035-ticket-publication-and-held-out-replay-results.yaml)
 ([headless ticket replays](../evaluation/headless-ticket-replays-2026-11-26/README.md)), and
@@ -337,6 +341,9 @@ the check fails when it is stale. Research questions per record: [questions.md](
 | [EXP-025](experiments/EXP-025-extended-verification-boundary-continuity.yaml) | Extended deterministic continuity probes across post-diagnostic crash, multi-cycle recovery, corrupt artifacts, and stale checkpoints | completed | not_applicable | observed | — |
 | [EXP-026](experiments/EXP-026-experience-transfer-pre-statem-baseline.yaml) | Four-mode pre-StateM experience transfer baseline across reuse, decoy rejection, adaptation, and correction | completed | not_applicable | observed | — |
 | [EXP-027](experiments/EXP-027-decomposition-scaling-and-fanout-cost.yaml) | Fixed-task agent decomposition scaling across single-agent direct CLI (N=1), two-agent serial Exoma (N=2), and parallel sub-agent fan-out (N=2+K) | completed | not_applicable | observed | — |
+| [EXP-028](experiments/EXP-028-knowledge-arm-rebaseline-on-exoma-1-3-3.yaml) | Six-arm knowledge isolation re-run on Exoma 1.3.3 with the corrected follow-up harness | completed | not_applicable | observed | — |
+| [EXP-029](experiments/EXP-029-seven-project-knowledge-evaluation-on-exoma-1-3-3.yaml) | Seven-project masked real-mode knowledge evaluation on Exoma 1.3.3 | completed | not_applicable | observed | — |
+| [EXP-030](experiments/EXP-030-experience-transfer-rebaseline-on-exoma-1-3-3.yaml) | Four-mode experience transfer re-run on Exoma 1.3.3 with isolated scenario workspaces | completed | not_applicable | observed | — |
 | [H-004](hypotheses/H-004-stored-knowledge-reduces-reexploration.yaml) | Stored repository knowledge reduces repeated exploration | closed | not_applicable | observed | — |
 | [H-014](hypotheses/H-014-work-accepted-on-main-is-mostly-correct.yaml) | Work that entered main in real use is mostly correct and of acceptable quality | closed | not_applicable | partially_validated | — |
 | [H-019](hypotheses/H-019-bash-launcher-no-slower-than-powershell-hooks.yaml) | On Windows, the bash launcher of a hook (Git Bash + Python) costs no more wall time than its PowerShell 5.1 flavour | closed | not_applicable | rejected | — |

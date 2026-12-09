@@ -1,0 +1,85 @@
+schema_version: 3
+id: EXP-029
+title: Seven-project masked real-mode knowledge evaluation on Exoma 1.3.3
+date: 2026-12-06
+status: completed
+hypothesis: H-004
+version_under_test: Exoma v1.3.3 candidate (3f9c73ad, pinned in pyproject.toml and uv.lock at the time of the run)
+
+objective: |
+  Extend the three-project real-mode cohort of EXP-023 to seven masked projects on Exoma 1.3.3,
+  to see whether the token and latency reductions of the `memory` and `full-knowledge` arms
+  hold on a larger real cohort and whether pass rate separates from `baseline`.
+
+setup: |
+  `tools/maintain/run_knowledge_exp.py` in masked real mode, one run per project (`PA`–`PG`),
+  `codex` / `gpt-6-luna`, `effort: medium`, three arms (`baseline`, `memory`,
+  `full-knowledge`), 3 tasks per project per arm (2 `diagnosis`, 1 `near_repeat`), so
+  `n = 21` evaluation tasks per arm, plus warmup calls for the warmed arms. Project inputs are
+  private and recountable on the maintainer machine only.
+
+method: |
+  Run each project separately with call accounting through `--checkpoint`, then merge the seven
+  exports with `run_knowledge_exp.py --merge` into
+  `docs/evaluation/exp023-7proj-2026-12-06/results.json`. Pass rate is reported with 95%
+  Wilson intervals.
+
+arms:
+  - name: baseline
+    description: "Cold workspace per task, no prior facts/evidence, knowledge_relevant_limit=0 (as in EXP-023)."
+  - name: memory
+    description: "Warmed facts.jsonl + evidence.jsonl from prior explore runs, knowledge_relevant_limit=0 (as in EXP-023)."
+  - name: full-knowledge
+    description: "Warmed facts.jsonl + evidence.jsonl plus promoted docs/project-knowledge/ docs, knowledge_relevant_limit=3 (as in EXP-023)."
+
+metrics:
+  - name: task_pass_rate
+    definition: Share of evaluation tasks passing the task rubric, with 95% Wilson interval.
+    unit: ratio over 21 tasks
+  - name: mean_signal_score
+    definition: Mean fraction of expected signal groups matched per evaluation task.
+    unit: ratio over signal groups
+  - name: eval_input_tokens
+    definition: Input tokens summed over evaluation calls only (warmups excluded).
+    unit: tokens
+  - name: certified_citations
+    definition: Certified citations over total citations, summed across evaluation tasks.
+    unit: count
+
+results:
+  summary: |
+    Evaluation input tokens fell from 5,298,236 (`baseline`) to 3,772,881 (`memory`, -28.8%)
+    and 3,722,526 (`full-knowledge`, -29.7%). Mean signal rose from 0.5555 to 0.6032 and
+    0.6349. Pass rate was 8/21 (`baseline`, CI95 [0.2075, 0.5912]), 7/21 (`memory`,
+    [0.1719, 0.5463]) and 10/21 (`full-knowledge`, [0.2834, 0.6763]); the intervals overlap.
+    Certified citations were 591/631, 627/650 and 677/715. Evidence reuse stayed low (3/21 in
+    `memory`, 1/21 in `full-knowledge`). 9 of 77 calls returned `ok=false` with 0 tokens,
+    4 of them `full-knowledge` evaluations.
+  data_source: docs/evaluation/exp023-7proj-2026-12-06/results.json
+  figures:
+    - {metric: task_pass_rate, arm: baseline, value: "8/21 (0.3810, CI95 [0.2075, 0.5912]), signal 0.5555, 66.54s, 5,298,236 eval input tokens"}
+    - {metric: task_pass_rate, arm: memory, value: "7/21 (0.3333, CI95 [0.1719, 0.5463]), signal 0.6032, 56.44s, 3,772,881 eval input tokens, 3/21 reused"}
+    - {metric: task_pass_rate, arm: full-knowledge, value: "10/21 (0.4762, CI95 [0.2834, 0.6763]), signal 0.6349, 68.58s, 3,722,526 eval input tokens, 1/21 reused"}
+    - {metric: certified_citations, arm: baseline, value: "591/631"}
+    - {metric: certified_citations, arm: memory, value: "627/650"}
+    - {metric: certified_citations, arm: full-knowledge, value: "677/715"}
+
+interpretation: |
+  On seven real projects the warmed arms used about 29% fewer evaluation input tokens with a
+  higher mean signal, consistent with the token reduction in EXP-023. Pass rate did not
+  separate: `memory` passed fewer tasks than `baseline` and all three intervals overlap, so the
+  run supports a token and signal effect, not a pass-rate effect.
+
+threats_to_validity:
+  - "`n = 21` per arm; the 95% Wilson intervals of all three arms overlap."
+  - "9 of 77 calls failed with 0 tokens and no recorded error text, unevenly across arms (4/21 `full-knowledge` evaluations)."
+  - "Projects were run one at a time and merged, not as one batch; provider variance across days is not controlled."
+  - "Inputs are private: figures are recountable on the maintainer machine only."
+  - "The export records no Exoma pin; `3f9c73ad` is taken from the evaluation README."
+
+outcome: partially_supported
+related: [EXP-023, EXP-028]
+disposition:
+  implementation_status: not_applicable
+  validation_status: observed
+questions: [RQ-06]

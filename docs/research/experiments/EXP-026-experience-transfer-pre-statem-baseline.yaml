@@ -63,6 +63,12 @@ results:
     signal 0.6667, cov 1.0, mean 33.48s, 240,185 input tokens, 2 decoy facts injected/trial),
     as injected decoy facts distracted the model in 2 of 3 repeats despite contradictory code
     in `cache.py`.
+
+    Later result (2026-12-05, EXP-030): with each scenario in its own workspace and a revised
+    `rejection` prompt, the four scenarios re-run on Exoma 1.3.3 passed `reuse` 2/3,
+    `rejection` 3/3, `adaptation` 3/3 and `correction` 3/3
+    (`docs/evaluation/followup-1.3.3-rebaseline/experience_transfer.json`). Runtime and harness
+    changed together, so the 1.3.0 figures above stay as measured.
   data_source: docs/evaluation/followup-2026-12-01/results.json
   figures:
     - {metric: scenario_pass_rate, arm: reuse, value: "2/3 (0.6667), mean signal 0.9167, 25.42s, 214,891 input tokens"}

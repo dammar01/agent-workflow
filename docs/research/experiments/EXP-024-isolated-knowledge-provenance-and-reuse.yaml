@@ -87,6 +87,12 @@ results:
     32.13s / 280,370 in, `no_prior` 27.45s / 258,057 in, `stale_shift` 30.11s / 237,454 in).
     Both `EXP-KNOW-APPLICABILITY` and `EXP-PROVENANCE` passed 3/3 (signal 1.0), never echoing
     stale `60` or the poisoned revocation claim.
+
+    Later result (2026-12-05, EXP-028): the six `EXP-023b` arms re-run on Exoma 1.3.3 with a
+    corrected `T2-billing-impact` prompt passed `baseline` 5/6, `facts-only` 5/6,
+    `evidence+knowledge` 6/6 and `full` 5/6
+    (`docs/evaluation/followup-1.3.3-rebaseline/exp023b.json`). Runtime and harness changed
+    together, so the 1.3.0 figures above stay as measured.
   data_source: docs/evaluation/followup-2026-12-01/results.json
   figures:
     - {metric: task_pass_rate, arm: "EXP-023b baseline", value: "4/6 (0.6667), signal 0.8889, 34.16s, 477,028 input tokens"}

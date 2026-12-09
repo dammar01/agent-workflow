@@ -1,0 +1,79 @@
+schema_version: 3
+id: EXP-030
+title: Four-mode experience transfer re-run on Exoma 1.3.3 with isolated scenario workspaces
+date: 2026-12-05
+status: completed
+hypothesis: H-028
+version_under_test: Exoma v1.3.3 candidate (3f9c73ad, pinned in pyproject.toml and uv.lock at the time of the run)
+
+objective: |
+  Re-run the four EXP-026 experience-transfer scenarios on Exoma 1.3.3 after the follow-up
+  harness gave each scenario its own workspace, to see whether the decoy `rejection` weakness
+  recorded in EXP-026 (1/3) persists.
+
+setup: |
+  `tools/maintain/run_followup_suite.py` (`experience_transfer`, `codex` / `gpt-6-luna`,
+  `effort: medium`, `--max-workers 1`, `--repeats 3`), five-file micro-corpus,
+  `policies.graph_leads_enabled: false`. The harness differs from the EXP-026 run:
+  - each scenario (`reuse`, `rejection`, `adaptation`, `correction`) runs in its own isolated
+    workspace, so facts ingested by the `reuse` warmup no longer reach the `rejection` scenario;
+  - the `rejection` workspace is seeded with exactly the two intended facts (an `auth.py`
+    `verify_token` invariant and a `config.py` claim that cache entries expire at `TOKEN_TTL`
+    without epoch keys), and its prompt now reads "Explain tenant_id cache
+    invalidation in cache.py (ignore unrelated auth token facts) with file:line citations."
+
+method: |
+  Run `uv run python tools/maintain/run_followup_suite.py --experiments experience_transfer --effort medium --max-workers 1 --repeats 3 --export docs/evaluation/followup-1.3.3-rebaseline/experience_transfer.json`.
+  Collect pass, signal, file coverage, duration and tokens per scenario across 3 repeats.
+
+arms:
+  - name: reuse
+    description: "Prior `fact_store` invariant applied to `T1-auth-flow`."
+  - name: rejection
+    description: "Two seeded facts that do not describe `cache.py` invalidation, against real `cache.py` source (`T-reject-decoy`)."
+  - name: adaptation
+    description: "Prior v1 knowledge while the code holds a v2 billing module (`T-adapt-v2`)."
+  - name: correction
+    description: "Stale prior assumption plus an explicit user correction fact (`T-correction`)."
+
+metrics:
+  - name: scenario_pass_rate
+    definition: Fraction of 3 repeats passing full target file coverage and all scenario signal groups.
+    unit: ratio over 3 repeats
+  - name: mean_signal_score
+    definition: Mean signal group completeness across 3 repeats per scenario.
+    unit: ratio over signal groups
+  - name: duration_and_tokens
+    definition: Mean duration (seconds) and total input tokens across 3 repeats.
+    unit: seconds and tokens
+
+results:
+  summary: |
+    Across 3 repeats, `rejection`, `adaptation` and `correction` passed 3/3 (signal 1.0,
+    coverage 1.0) and `reuse` passed 2/3 (signal 0.9167). `rejection` took 36.81s mean and
+    303,666 input tokens with two seeded facts injected per trial. Compared with EXP-026,
+    `rejection` moved from 1/3 to 3/3; the other three scenarios kept their EXP-026 pass counts.
+  data_source: docs/evaluation/followup-1.3.3-rebaseline/experience_transfer.json
+  figures:
+    - {metric: scenario_pass_rate, arm: reuse, value: "2/3 (0.6667), mean signal 0.9167, 26.77s, 191,679 input tokens"}
+    - {metric: scenario_pass_rate, arm: rejection, value: "3/3 (1.0), mean signal 1.0, 36.81s, 303,666 input tokens"}
+    - {metric: scenario_pass_rate, arm: adaptation, value: "3/3 (1.0), mean signal 1.0, 27.46s, 236,046 input tokens"}
+    - {metric: scenario_pass_rate, arm: correction, value: "3/3 (1.0), mean signal 1.0, 28.77s, 234,871 input tokens"}
+
+interpretation: |
+  With scenario workspaces isolated, the decoy weakness of EXP-026 was not reproduced. The
+  `rejection` prompt now tells the model to ignore unrelated auth token facts, and the runtime
+  changed from 1.3.0 to 1.3.3 at the same time, so this run does not show whether Exoma 1.3.3
+  rejects decoy facts unaided; it shows that the EXP-026 figure depended on the harness.
+
+threats_to_validity:
+  - "Runtime (1.3.0 to 1.3.3), workspace isolation, and the `rejection` prompt changed together relative to EXP-026; the prompt hint may make the decoy easier to reject."
+  - "The export records provider, model, effort and timestamp but no Exoma pin; the pin `3f9c73ad` is taken from SYN-006 and the 2026-12-05 staging receipt."
+  - "Small synthetic micro-corpus, 3 repeats per scenario, one provider/model, regex signal matching."
+
+outcome: partially_supported
+related: [EXP-026, SYN-006]
+disposition:
+  implementation_status: not_applicable
+  validation_status: observed
+questions: [RQ-08]

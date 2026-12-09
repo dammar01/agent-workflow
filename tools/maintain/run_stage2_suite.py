@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage 2 non-blocking evaluation suite on pinned Exoma 1.3.3 (Tier-0 offline + Tier-1 probes).
+"""Stage 2 non-blocking evaluation suite on the pinned Exoma (Tier-0 offline + Tier-1 probes).
 
 Reuses isolated workspace & grading helpers from `tools.maintain.run_followup_suite` and
 `tools.maintain.run_knowledge_exp` without modifying the Stage 1 re-baseline harness:
@@ -559,7 +559,7 @@ def _tier1_calls_completed(tier1: dict[str, dict]) -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     defaults = kexp.resolve_provider_config()
-    parser = argparse.ArgumentParser(description="Run Stage 2 non-blocking probes on Exoma 1.3.3.")
+    parser = argparse.ArgumentParser(description="Run Stage 2 non-blocking probes on the pinned Exoma.")
     parser.add_argument("--experiments", default="all", help="comma-separated experiment IDs or 'all'")
     parser.add_argument("--tier0-only", action="store_true", help="run only 0-token deterministic Stage 2 probes")
     parser.add_argument("--max-workers", type=int, default=1, help="Tier-1 concurrent workers (default: 1 sequential)")
