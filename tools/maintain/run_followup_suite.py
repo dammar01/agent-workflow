@@ -7,7 +7,7 @@ sequential `--max-workers 1` at `effort=medium`).
 
 Focus areas:
   1. exp023b_independent      5-arm factorial isolation (baseline, facts, evidence, knowledge, full)
-  2. evidence_reuse           Controlled hit / no_prior / stale_line_shift / stale_content_edit
+  2. evidence_reuse           Controlled hit / no_prior / context_changed / stale_line_shift / stale_content_edit
   3. knowledge_applicability  Freshness & applicability across cosmetic/relocated/adjacent_drift/broken mutations
   4. experience_transfer      Pre-StateM baseline (reuse, rejection, adaptation, correction)
   5. evidence_provenance      Observation independence & anti-self-reinforcing recurrence check
@@ -364,7 +364,7 @@ def _write_graph_fixture(repo: Path) -> None:
 
 
 def run_tier0_evidence_reuse_probe() -> dict:
-    """0-token deterministic probe of evidence_store hit / no_prior / stale_line_shift / stale_content_edit."""
+    """0-token deterministic probe of evidence_store hit / no_prior / context_changed / stale_line_shift / stale_content_edit."""
     with tempfile.TemporaryDirectory(prefix="t0-ev-reuse-") as tmp:
         root = Path(tmp)
         _create_micro_repo(root)
@@ -380,7 +380,9 @@ def run_tier0_evidence_reuse_probe() -> dict:
 
         _, r_hit = evidence_store.find_fresh_with_reason(root, "explore", "map auth.py", context=ctx)
         _, r_no_prior_task = evidence_store.find_fresh_with_reason(root, "explore", "map auth.py v2", context=ctx)
-        _, r_no_prior_ctx = evidence_store.find_fresh_with_reason(
+        # Same task, different execution context: Exoma >= 1.4.0 names this miss
+        # `context_changed` (task_hash match, query_hash miss), not `no_prior`.
+        _, r_ctx_changed = evidence_store.find_fresh_with_reason(
             root, "explore", "map auth.py", context={"facts": ["injected"], "knowledge": []}
         )
 
@@ -397,7 +399,7 @@ def run_tier0_evidence_reuse_probe() -> dict:
         checks = {
             "hit": r_hit == "hit",
             "no_prior_task": r_no_prior_task == "no_prior",
-            "no_prior_context": r_no_prior_ctx == "no_prior",
+            "context_changed": r_ctx_changed == "context_changed",
             "stale_line_shift": r_stale_shift == "stale",
             "stale_content_edit": r_stale_edit == "stale",
         }
