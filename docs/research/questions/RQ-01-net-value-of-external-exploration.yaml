@@ -6,12 +6,36 @@ status: unanswered
 what_exists: |
   Usage telemetry; the 3-arm harness was removed in 3.7.3 without results (DEC-011); no
   net-value measure.
-records: [CASE-024, DEC-064, CASE-028]
+records: [CASE-024, DEC-064, CASE-028, H-032, EXP-035, H-033, EXP-036, H-034, EXP-037, H-035, EXP-038, H-036, EXP-039]
 notes: |
   Converted from the questions.md table on 2026-09-29 (DEC-017); the question was first
   recorded before 3.7.3.
 
   Draft records: CASE-003 (archived draft). See also docs/evaluation/README.md.
+  H-032 and EXP-035 (2026-12-09) are a prospective paired comparison of native Claude Code
+  against Claude Code with Exoma 1.4.0. It ran on four single-turn tasks: two analyses and two
+  edit plans. Quality held under blind grading. Opus tokens fell 10% and 35% on the analyses but
+  rose about 2.5x on the plans, so H-032's 0.60 threshold was missed on all four tasks (rejected).
+  H-033 and EXP-036 (2026-12-09) repeated the comparison on multi-turn work ending in an
+  implementation. One scenario extended a feature in a new chat; the other implemented directly
+  in an unfamiliar project. Both arms passed every hidden acceptance check. Exoma used 1.6-1.7x
+  native's Opus tokens, including 2.3x in the new chat, and finished three times faster in wall
+  time (rejected).
+  H-034 and EXP-037 (2026-12-10) compared one staged, user-led session: analyse, plan, approve,
+  verify, then extend. Exoma's median was 0.84x native's Opus tokens. It passed the final check in
+  1/3 runs against native's 3/3: half of its plans stopped on a clarifying question that the
+  fixed script never answered, so execution was refused (rejected). Its one complete run used
+  about native's Opus tokens.
+  H-035 and EXP-038 (2026-12-10) re-ran that Exoma arm with Codex answering its clarifying
+  questions as the user (5 of 6 plans asked). Every run then passed every hidden check, as
+  native did. Exoma used 1.37x native's median Opus tokens, plus 2.7M-5.2M Sonnet tokens, and
+  finished in about 23 minutes against native's 57 (rejected).
+  H-036 and EXP-039 (2026-12-10/11) used short requests in the maintainer's own style, profiled
+  from real sessions, instead of specifications. Exoma's Opus tokens were 2.15x native's on a
+  one-line bug, 0.75x on a cross-module inconsistency and 0.97x on a small feature. Both arms
+  passed every check. Exoma was about three times faster and stayed in scope, where native
+  committed on its own in 4 of 9 runs and once shipped an unrequested release (inconclusive).
+  The earlier, larger gaps were partly an effect of specification-style prompts.
 
   Research charter (docs/research/CHARTER.md, adopted 2026-10-05): this question carries the
   charter's CQ3 (additional task value per additional token spent on delegation, not tokens

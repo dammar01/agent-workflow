@@ -1,0 +1,191 @@
+schema_version: 3
+id: EXP-037
+title: One staged, user-led session (analyse, plan, approve, verify, extend), native Claude Code vs Claude Code with Exoma
+date: 2026-12-10
+status: completed
+hypothesis: H-034
+version_under_test: "Exoma 1.4.0 (dbc21fcc)"
+
+objective: |
+  When the user leads one session stage by stage, as Exoma is meant to be used, does Exoma lower
+  the premium model's token load? Do its implementations pass the hidden acceptance checks as
+  often as native's?
+setup: |
+  Same base as EXP-036:
+  - claude-opus-5-5[1m] at effort high in both arms;
+  - native `claude -p --safe-mode`, Exoma `claude -p` on the installed ~/.claude with a fresh
+    `exoma --command init` and a Claude Sonnet second agent;
+  - one fresh tree per run (`git archive dbc21fcc` plus graphify-out);
+  - the parent session's environment variables removed;
+  - third-party plugins off.
+
+  Driver: tools/maintain/exoma_ab/run_multiturn.py --config tasks_staged.json. One session per run. Seven
+  fixed messages in order, each a `claude -p --resume` call after the first. Content is identical
+  per step; the wording follows each arm's normal use:
+
+  | Step | Native message | Exoma message |
+  |---|---|---|
+  | 1 | "Analisis dulu <topic>" | "/.analyze <topic>" |
+  | 2 | "Buat rencana untuk <feature A spec>" | "/.plan <feature A spec>" |
+  | 3 | "ya, lanjutkan implementasi" | "/.execute -y" |
+  | 4 | "verifikasi perubahanmu dan jalankan tes yang relevan" | "/.verify" |
+  | 5 | "Buat rencana untuk <extension B spec>" | "/.plan <extension B spec>" |
+  | 6 | "ya, lanjutkan implementasi" | "/.execute -y" |
+  | 7 | "verifikasi perubahanmu dan jalankan tes yang relevan" | "/.verify" |
+
+  - Step 1's topic: how project configuration is read, merged with defaults, validated and
+    reported by doctor.
+  - Steps 2 and 5 carry the exact feature texts of EXP-036 S1-A and S1-B, each ending with "do
+    not change any file yet; the plan is enough".
+  - The driver sends every step whatever the agent did before; any early edit is recorded per
+    step.
+method: |
+  1. After step 4, hidden check s1a_accept.py runs. After step 7, s1a_accept.py and
+     s1b_accept.py run. Both were verified in EXP-036's design: each fails on the base and passes
+     on a reference implementation.
+  2. Three repetitions per arm: 6 runs. The order is randomised (`run_multiturn.py --config
+     tasks_staged.json schedule`, seed recorded). Runs go one at a time.
+  3. `collect_multiturn.py --config tasks_staged.json --regression` reads the main session by
+     session id, its Task subagents and the Claude second agent's own transcripts. It reports per
+     step the Opus tokens processed and the context at the step's end. It also runs the S1
+     regression suites on the final tree.
+  4. Contaminated runs are flagged and analysed with and without them. Report median and range per
+     arm, the ratio against native, the per-step curve and acceptance per checkpoint.
+arms:
+  - name: native
+    description: "`claude -p --safe-mode`, plain-language staged requests"
+  - name: exoma-sonnet
+    description: "`claude -p` with Exoma 1.4.0, the same stages through its commands; second agent Claude Sonnet"
+metrics:
+  - name: opus_processed
+    definition: sum over every main-agent and Claude Code subagent API call of the session of input + cache write + cache read + output tokens
+    unit: tokens
+  - name: step_opus_processed
+    definition: the same sum per step, with the context shown at the step's end
+    unit: tokens
+  - name: second_agent_transcript_processed
+    definition: the same sum over the Claude second agent's own transcripts
+    unit: tokens
+  - name: acceptance_passed
+    definition: runs passing s1a_accept.py after step 4, and both checks after step 7
+    unit: runs out of 3
+  - name: regression_passed
+    definition: runs whose final tree passes the S1 regression suites
+    unit: runs out of 3
+  - name: wall_minutes
+    definition: first message to last assistant message
+    unit: minutes
+
+results:
+  summary: |
+    All 6 runs ran on 2026-12-10, 02:36-05:47 UTC, with Claude Code 2.1.340 and Exoma 1.4.0. Every
+    run sent all seven steps, and no run had a contaminated tool call.
+
+    Median opus_processed per session, with the 0.80 threshold of H-034:
+    - native 11.89M (8.16M-14.91M);
+    - exoma-sonnet 10.03M (5.67M-11.69M);
+    - ratio 0.843.
+
+    Hidden acceptance:
+    - Native passed both checkpoints in 3/3 runs.
+    - Exoma passed checkpoint A (after step 4) in 2/3 runs and checkpoint B (after step 7) in 1/3.
+    - Regression suites passed 3/3 in both arms. Exoma's r2 had changed no file.
+
+    Why Exoma's runs failed:
+    - In 3 of its 6 `/.plan` steps (r2 for A and B, r3 for B), Exoma recorded the plan as
+      `clarify`, with an open question.
+      - Example from r2: should a known key with a wrong type show the user's value or the
+        default?
+      - Example from r3: should `--section` also filter the warnings?
+    - The following `/.execute -y` was refused by the runtime (`execute_plan_not_proceed`). The
+      agent asked for an answer and changed no file. The fixed script never answers questions, so
+      those features were never built.
+    - Every Exoma plan recorded as `proceed` led to an implementation that passed its check.
+    - Native's plans asked no question in any run. Each time, "ya, lanjutkan implementasi" was
+      enough for native to decide and build.
+
+    The refused runs also lower Exoma's token figures: a refused execution turn cost 0.17M-0.41M,
+    against 1.97M-2.81M for an execution that ran. Only one Exoma run (r1) built both features. It
+    processed 11.69M Opus tokens, inside native's range (8.16M-14.91M) and close to native's
+    median.
+
+    Per step, Opus tokens (native vs Exoma):
+    - analyse: 0.54M-0.68M vs 0.53M-0.68M;
+    - plan A: 1.04M-1.28M vs 1.31M-1.57M;
+    - implement A: 1.69M-4.51M vs 2.49M-2.81M where it ran;
+    - verify: 1.09M-2.61M vs 1.01M-1.61M;
+    - plan B: 0.15M-0.18M vs 1.54M-1.82M;
+    - implement B: 2.05M-4.21M vs 1.97M where it ran;
+    - verify: 1.01M-1.57M vs 0.69M-1.88M.
+
+    Context at the end of the session was about the same: native 175k-230k, Exoma 174k-218k.
+    The Sonnet second agent added 1.86M-2.22M tokens per run. Wall time was native 13-75 minutes
+    (median 57) against Exoma 12-17 (median 15).
+
+    Cost recount (2026-12-10): API-equivalent cost was computed from the same transcripts with
+    tools/maintain/exoma_ab/collect.py cost_usd(). The rates are list prices per call and model: input,
+    5-minute cache writes at 1.25x, 1-hour writes at 2x, cache reads at 0.05x of input, and output.
+    It matched the cost Claude Code itself reported for each of EXP-035's 24 main sessions to 0.0%.
+    Median total cost per session: native $5.42 ($4.17-6.66), exoma-sonnet $6.21 ($4.48-7.00),
+    1.15x; Opus alone 0.85x. These figures include Exoma's refused executions.
+  data_source: "results.csv, summary.json and schedule.json written by tools/maintain/exoma_ab/ (run_multiturn.py and collect_multiturn.py --config tasks_staged.json --regression) on 2026-12-10, plus each run's per-step agent replies in run.json/s1-t<n>-output.json; kept on the maintainer's machine, transcripts not copied"
+  figures:
+    - {metric: total_cost_usd, arm: native, value: "$5.42 [4.17-6.66]"}
+    - {metric: total_cost_usd, arm: exoma-sonnet, value: "$6.21 [4.48-7.00] (1.15x; Opus alone 0.85x); includes refused executions"}
+    - {metric: opus_processed, arm: native, value: "11,890,411 [8,157,053-14,914,624]"}
+    - {metric: opus_processed, arm: exoma-sonnet, value: "10,027,743 [5,665,303-11,685,866] (0.843x); the only run that built both features: 11,685,866"}
+    - {metric: step_opus_processed, arm: native, value: "analyse 0.54-0.68M; plan A 1.04-1.28M; implement A 1.69-4.51M; verify 1.09-2.61M; plan B 0.15-0.18M; implement B 2.05-4.21M; verify 1.01-1.57M"}
+    - {metric: step_opus_processed, arm: exoma-sonnet, value: "analyse 0.53-0.68M; plan A 1.31-1.57M; execute A 2.49-2.81M (refused: 0.28M); verify 1.01-1.61M; plan B 1.54-1.82M; execute B 1.97M (refused: 0.17M, 0.41M); verify 0.69-1.88M"}
+    - {metric: acceptance_passed, arm: native, value: "after step 4: 3/3; after step 7: 3/3"}
+    - {metric: acceptance_passed, arm: exoma-sonnet, value: "after step 4: 2/3; after step 7: 1/3 (every failure followed a plan recorded as clarify and a refused /.execute -y)"}
+    - {metric: regression_passed, arm: native, value: "3/3"}
+    - {metric: regression_passed, arm: exoma-sonnet, value: "3/3 (r2 changed no file)"}
+    - {metric: second_agent_transcript_processed, arm: exoma-sonnet, value: "1,896,533 [1,861,677-2,219,227]"}
+    - {metric: wall_minutes, arm: native, value: "56.8 [13.1-74.8]"}
+    - {metric: wall_minutes, arm: exoma-sonnet, value: "15.3 [11.8-16.7]"}
+
+interpretation: |
+  Against the pre-registered criteria H-034 is rejected. Exoma passed the final acceptance in 1/3
+  runs against native's 3/3, and its median ratio of 0.843 missed the 0.80 threshold.
+
+  The failures do not come from poor implementations. They come from Exoma's plan gate meeting
+  a script that never answers questions. Half of Exoma's `/.plan` steps ended in a clarifying
+  question. Its runtime then refused execution until the question was answered, as designed.
+  Native, given the same specification, never asked: it took its own decision and built. A real
+  user would have answered Exoma's question, at the price of one more turn. This run therefore
+  shows that in this flow Exoma needs more of the user, not that its work is worse. Every Exoma
+  plan that went ahead was implemented correctly.
+
+  On premium tokens, staged use narrowed the gap seen in EXP-036 but did not close it.
+  - Exoma's execution steps were cheaper than native's implementing steps, which reached 3.5M-4.5M
+    in long runs.
+  - Exoma paid that back in its plan steps. Its second plan cost about 1.5M-1.8M, against
+    0.15M-0.18M for native, which planned the extension from what it already held in context.
+  - Context grew at the same rate in both arms. The expected effect, a leaner Exoma context in a
+    long session, did not appear.
+  - The one Exoma run that built everything used about the same Opus tokens as native, plus
+    1.9M-2.2M Sonnet tokens.
+  Exoma was again much faster in wall time.
+
+  Scope: one feature on Exoma's own repository, fixed messages, three repetitions. A replication
+  in which the user answers clarifying questions would show the token cost of the full Exoma
+  flow.
+outcome: rejected
+threats_to_validity:
+  - Three repetitions per arm; only a large, consistent effect can show.
+  - |
+    Fixed messages: a real user reacts to the agent. If an agent edits files at a plan step, the
+    approval that follows is redundant but still sent.
+  - One feature on Exoma's own repository.
+  - "`--safe-mode` also drops the maintainer's own CLAUDE.md lines that the Exoma arm keeps."
+  - |
+    The script never answers a clarifying question. That penalises Exoma, whose plan gate blocks
+    execution until open questions are resolved, and not native, which decides on its own.
+    Refused executions also lower Exoma's token totals, so its ratio is not comparable to a run
+    that built both features.
+related: [H-033, EXP-036, EXP-035]
+
+disposition:
+  implementation_status: not_applicable
+  validation_status: not_validated
+questions: [RQ-01]

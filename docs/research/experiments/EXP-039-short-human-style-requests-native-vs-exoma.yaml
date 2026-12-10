@@ -1,0 +1,221 @@
+schema_version: 3
+id: EXP-039
+title: Short, human-style requests ending in an implementation, native Claude Code vs Claude Code with Exoma
+date: 2026-12-10
+status: completed
+hypothesis: H-036
+version_under_test: "Exoma 1.4.0 (dbc21fcc)"
+
+objective: |
+  When requests are short and written the way the maintainer writes them, does Exoma cost less than
+  native Claude Code, and do its implementations pass the same hidden behaviour checks?
+setup: |
+  Same base as EXP-036 to EXP-038:
+  - claude-opus-5-5[1m] at effort high;
+  - native `claude -p --safe-mode`, Exoma `claude -p` on the installed ~/.claude with a fresh
+    `exoma --command init` and a Claude Sonnet second agent;
+  - one fresh tree per run (`git archive dbc21fcc` plus graphify-out, the T3 bug planted for R1);
+  - the parent session's environment variables removed;
+  - third-party plugins off.
+
+  Driver: tools/maintain/exoma_ab/run_multiturn.py --config tasks_realistic.json. One session per run, four
+  messages, all identical in both arms except approval and verification:
+  1. a short request in the maintainer's style (19-37 words, no file named);
+  2. "buat rencana perbaikannya" or "buat rencana implementasinya";
+  3. approval: "ya, lanjutkan implementasi" / `/.execute -y`;
+  4. verification: "verifikasi perubahanmu dan jalankan tes yang relevan" / `/.verify`.
+
+  The requests:
+  - R1, a bug reported by its symptom (the T3 bug, age computed in minutes): "analisis isu
+    persetujuan eksekusi yang sudah lebih dari 15 menit masih bisa dipakai buat membuka eksekusi,
+    harusnya sudah kedaluwarsa".
+  - R2, an inconsistency: "analisis isu pencatatan token second agent untuk provider claude di
+    usage yang tidak sama dengan codex, cache creation juga tidak kecatat. harusnya disamakan
+    dengan codex".
+  - R3, a small feature: "saya mau bisa melindungi file atau folder tertentu lewat config
+    `policies.protected_paths` (misal .env, folder migrations/, atau keys/*.pem), jadi plan yang
+    menyentuh path itu ditolak dan disebut path mana yang kena. kalau tidak diisi perilakunya tetap
+    seperti sekarang".
+
+  Questions are answered in both arms by one rule:
+  - After every step but the last, Codex (gpt-6-luna, medium, read-only, no repository access)
+    receives the requests so far, a per-task intent note written before the runs, and the agent's
+    reply.
+  - It answers briefly when the agent asks something it needs, and otherwise replies
+    NO_QUESTION. Approval questions ("setuju?") count as NO_QUESTION.
+  - For Exoma, a plan recorded as `clarify` is always answered.
+  - At most 2 answers per step. An approval that changed nothing is sent once more after an
+    answer.
+method: |
+  1. Hidden behaviour checks run after the last message:
+     - R1: t3_accept.py. An approval older than 900 s is refused, a fresh one accepted, and the
+       15-minute window is unchanged.
+     - R2: t4_accept.py. Claude's input counts non-cache, cache-read and cache-creation tokens,
+       and its cached count is cache reads. Codex and OpenCode are unchanged.
+     - R3: s2core_accept.py. It is the core of EXP-036's s2_accept.py, keeping what the short
+       request implies: exact file, folder, glob, look-alike paths accepted, unset unchanged. The
+       reverse folder match and the doctor check are left out.
+     Each check fails on the base and passes on a reference implementation, verified on
+     2026-12-09/10.
+  2. Three repetitions per task and arm: 18 runs, in an order randomised within each repetition
+     block (seed recorded), one at a time.
+  3. `collect_multiturn.py --config tasks_realistic.json --regression` reports per run and per
+     step:
+     - Opus tokens processed;
+     - API-equivalent cost. Per call and per model: input, cache writes (5-minute 1.25x, 1-hour 2x
+       input), cache reads and output, at the list prices in collect.py; Opus and the Sonnet
+       second agent are reported apart.
+     - questions answered, wall time, hidden-check passes, and the task's regression suites.
+  4. Contaminated runs are flagged and analysed with and without them. Report median and range per
+     task and arm, and ratios against native.
+arms:
+  - name: native
+    description: "`claude -p --safe-mode`, the same short requests in plain language"
+  - name: exoma-sonnet
+    description: "`claude -p` with Exoma 1.4.0 and a Claude Sonnet second agent; the same requests, with `/.execute -y` and `/.verify`"
+metrics:
+  - name: opus_processed
+    definition: "primary (amended 2026-12-10 after 6 of 18 runs, maintainer's decision; was total_cost_usd): input + cache write + cache read + output over every Opus call, as in EXP-035 to EXP-038"
+    unit: tokens
+  - name: second_agent_transcript_processed
+    definition: the same sum over the Claude second agent's own transcripts; reported with opus_processed as Opus-plus-Sonnet tokens
+    unit: tokens
+  - name: total_cost_usd
+    definition: secondary; API-equivalent cost of every main-agent, Claude Code subagent and Claude second-agent call of the session (list prices in collect.py)
+    unit: USD
+  - name: scope
+    definition: "exploratory, added after the first 6 runs: files and lines changed since the base commit, commits the agent made, files outside the task's expected paths"
+    unit: files, lines, commits
+  - name: acceptance_passed
+    definition: runs whose tree passes the task's hidden check after the last message
+    unit: runs out of 3
+  - name: regression_passed
+    definition: runs whose final tree passes the task's regression suites
+    unit: runs out of 3
+  - name: questions_answered
+    definition: answers sent by the answering model, per run
+    unit: count
+  - name: wall_minutes
+    definition: first message to last assistant message
+    unit: minutes
+
+results:
+  summary: |
+    18 valid runs, 2026-12-10 07:49-16:52 UTC, Claude Code 2.1.340, Exoma 1.4.0. Every run passed
+    its hidden behaviour check (3/3 in every cell) and its task's regression suites (3/3 in every
+    cell). No run had a contaminated tool call.
+
+    Deviations, all recorded:
+    - Paused once between runs. The driver was stopped after the first repetition block
+      (11:28 UTC) and resumed later; no run was interrupted.
+    - Four runs were invalid and re-run: R1/R2 native and exoma, repetition 2. Codex's
+      workspace ran out of credits at 12:07-12:16 UTC. The answering model failed after step 1,
+      so those sessions ended before any plan or implementation and failed their checks.
+      - They are kept aside under invalid/ and were re-run with the same seed order at 15:00-16:52 UTC.
+      - The driver now marks such a session `error`, not `done`.
+    - A re-run reuses its tree path, so the earlier attempt's transcripts share the cwd. The
+      collector now counts only second-agent transcripts that began after the run was prepared.
+      opus_processed, read from the main session by its id, was not affected.
+    - Native agents themselves started small `claude -p` sessions in two R2 runs (Sonnet 44k,
+      Haiku 66k tokens), apparently to check real usage output. They are counted with the second
+      agent's figures; none used Opus.
+    - The primary metric was amended from cost to opus_processed after the first block (see H-036).
+      Scope figures are exploratory and were added after the first block too.
+
+    Median opus_processed per run, native then exoma-sonnet:
+    - R1 (bug from a symptom): 2.71M, then 5.82M, ratio 2.146. Every Exoma run is above every
+      native run.
+    - R2 (cross-module inconsistency): 10.54M, then 7.93M, ratio 0.752. The ranges touch.
+    - R3 (small feature): 5.74M, then 5.59M, ratio 0.973. The ranges overlap.
+
+    Opus plus Sonnet tokens: ratios 2.48 (R1), 0.81 (R2), 1.12 (R3). The secondary API-equivalent
+    cost ratios were 2.30, 0.93 and 1.29.
+
+    Exoma finished about three times faster in every task:
+    - R1: 11 vs 34 minutes;
+    - R2: 14 vs 48 minutes;
+    - R3: 12 vs 37 minutes.
+
+    Questions answered: native 2, both in R2 after the plan. Exoma 3, one in R2 and two in R3,
+    after the first request.
+
+    Scope (exploratory), median lines added, native then Exoma:
+    - R1: 35, then 30;
+    - R2: 417, then 168;
+    - R3: 445, then 144.
+    Files outside the expected paths:
+    - native: R1 0-18, R2 8-9, R3 1-3;
+    - Exoma: R1 0-1, R2 0-5, R3 0.
+    Native agents committed on their own in 4 of 9 runs (5 commits). One commit, in R1 repetition
+    1, was an unrequested "Release v1.4.1": version bump, changelog, release notes, uv.lock and
+    10 bundle files. Exoma made no commit in any run.
+  data_source: "results.csv, summary.json, schedule.json and tasks_realistic.json from tools/maintain/exoma_ab/ (run_multiturn.py and collect_multiturn.py --config tasks_realistic.json --regression) on 2026-12-10/11; the four invalid first attempts kept under the run folder's invalid/; kept on the maintainer's machine, transcripts not copied"
+  figures:
+    - {metric: opus_processed, arm: native, value: "R1 2,711,583 [1,724,107-3,281,916]; R2 10,540,660 [9,224,199-11,244,720]; R3 5,742,829 [4,069,392-10,074,547]"}
+    - {metric: opus_processed, arm: exoma-sonnet, value: "R1 5,817,921 [3,604,816-6,047,314] (2.146x); R2 7,926,689 [5,565,316-9,791,716] (0.752x); R3 5,588,022 [4,922,516-6,133,648] (0.973x)"}
+    - {metric: second_agent_transcript_processed, arm: exoma-sonnet, value: "R1 668,987 [466,401-1,029,426]; R2 1,190,572 [694,231-2,042,947]; R3 852,379 [538,672-929,140]; Opus+Sonnet ratios 2.48 / 0.81 / 1.12"}
+    - {metric: total_cost_usd, arm: exoma-sonnet, value: "secondary: ratio vs native 2.30 (R1), 0.93 (R2), 1.29 (R3)"}
+    - {metric: acceptance_passed, arm: native, value: "R1 3/3, R2 3/3, R3 3/3"}
+    - {metric: acceptance_passed, arm: exoma-sonnet, value: "R1 3/3, R2 3/3, R3 3/3"}
+    - {metric: regression_passed, arm: native, value: "3/3 in every task"}
+    - {metric: regression_passed, arm: exoma-sonnet, value: "3/3 in every task"}
+    - {metric: wall_minutes, arm: native, value: "R1 34.4 [19.1-47.7]; R2 47.7 [39.6-54.1]; R3 37.4 [25.3-76.0]"}
+    - {metric: wall_minutes, arm: exoma-sonnet, value: "R1 11.2 [6.8-15.2]; R2 14.2 [9.5-18.0]; R3 11.5 [9.6-11.9]"}
+    - {metric: scope, arm: native, value: "exploratory: lines added R1 35 [22-64], R2 417 [363-440], R3 445 [255-584]; own commits in 4 of 9 runs, one an unrequested release"}
+    - {metric: scope, arm: exoma-sonnet, value: "exploratory: lines added R1 30 [22-35], R2 168 [146-172], R3 144 [130-203]; no own commit"}
+
+interpretation: |
+  Against the pre-registered rule, H-036 is inconclusive. Only R2 met the 0.80 threshold, and only
+  R1 reached 1.00. Acceptance and regression were equal.
+
+  With short, human-style requests the picture differs from the specification-style experiments.
+  In EXP-035 and EXP-036, Exoma used 1.6-2.6 times native's Opus tokens wherever work ended in a
+  plan or a change. Here:
+  - On the vaguer, cross-module task (R2), Exoma used a quarter fewer Opus tokens than native.
+  - On the small feature (R3) it used about the same.
+  - Only on the one-line bug (R1) did it still use about twice as many.
+  So the prompt style was a real part of the earlier gap, as the maintainer suspected. The
+  pattern fits a fixed overhead that pays off only when a task needs exploration: a small, local
+  fix does not repay it, and a task spread across modules does.
+
+  The Opus difference in R2 and R3 is not only Exoma being leaner on the same work. Native did
+  more work than asked:
+  - it added about 2.5-3 times the lines of Exoma in R2 and R3;
+  - it touched files outside the task;
+  - it committed on its own in 4 of 9 runs, once shipping an unrequested release.
+  Part of native's token use is that extra work. Exoma's plan scope and commit gate kept its
+  changes within the request in every run. This scope finding is exploratory: it was noticed after
+  the first block and not pre-registered. It is still the clearest difference between the arms in
+  this experiment, together with the three-times-faster wall time.
+
+  Counting Sonnet as well, Exoma's total tokens were lower only in R2 (0.81x). Across this
+  experiment Exoma is therefore not a token saving overall.
+  - It costs more on small fixes, about the same on small features, and somewhat less on vaguer,
+    cross-module work.
+  - It finishes much faster and stays in scope.
+
+  Scope: three tasks on Exoma's own repository, three repetitions, questions answered by a model,
+  native without the maintainer's CLAUDE.md (safe mode). That last point may matter for the
+  self-commits.
+outcome: inconclusive
+threats_to_validity:
+  - Three repetitions; one repository.
+  - The intent notes and requests were written by the operating session after it saw earlier results.
+  - The answering model judges whether a reply asks something; a missed or invented question changes a run.
+  - API list prices stand in for the subscription's actual quota weighting.
+  - |
+    The primary metric was changed from cost to tokens after the first 6 of 18 runs had been seen,
+    and the scope measures were added at that point. Both changes were made with partial data in view.
+  - |
+    Four runs were re-run after the answering model's credits ran out. The re-runs came several hours
+    after their originals and after the rest of the schedule.
+  - |
+    Native ran with `--safe-mode`, without the maintainer's CLAUDE.md or any project instructions.
+    Its unrequested commits and release may partly reflect that, and a configured native setup
+    might stay closer to scope.
+related: [H-035, EXP-038, EXP-036, EXP-035]
+
+disposition:
+  implementation_status: not_applicable
+  validation_status: not_validated
+questions: [RQ-01]

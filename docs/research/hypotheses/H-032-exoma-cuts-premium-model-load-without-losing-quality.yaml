@@ -1,0 +1,92 @@
+schema_version: 3
+id: H-032
+title: On the same task, Exoma cuts the premium model's token load without lowering result quality
+date: 2026-12-09
+status: closed
+outcome: rejected
+provenance:
+  type: observed
+  confidence: low
+
+statement: |
+  For the same task, on the same commit, with the same main model, a Claude Code session with
+  Exoma installed processes at most 60% of the premium-model tokens of a native Claude Code
+  session (which may use its built-in subagents). The quality of the result is not worse:
+  analysis answers and edit plans cover the same ground on a blind-graded checklist.
+motivation: |
+  Raised by the maintainer on 2026-12-09: Exoma analyses of a codebase seemed to end around
+  120k tokens of main-agent context, with the second agent treated as free or cheaper.
+  A native Claude Code session in the Exoma repository analysed the whole codebase with three
+  Opus subagents, and was recounted against earlier Exoma sessions on the same repository.
+
+  Interim observation (maintainer's machine only: Claude Code transcripts of the Exoma
+  repository and its `.workflow/data/usage.jsonl`, recounted per API call as input + cache
+  write + cache read + output; counted by the main agent, not checked by the maintainer).
+  Figures are at the end of the first answer.
+  - Six earlier Exoma sessions that began with an analysis prompt:
+    - main-agent context 86k-159k tokens, median about 98k;
+    - premium tokens processed in that turn 0.39M-5.94M.
+  - The native session:
+    - main-agent context 156k, plus 501k shown for its three subagents;
+    - about 6.9M premium tokens processed across main and subagents.
+  - The Exoma sessions also started at 66k-79k tokens before any work, against 37k for the
+    native session.
+
+  The tasks, the code version and the dates differ, and the native session read through a
+  comment-stripped copy and three subagents by choice. So the observation suggests an effect but
+  proves none. Paired runs are needed, and they have to be collected prospectively. RQ-02
+  records that no pre-workflow transcripts survive for a retrospective arm.
+sources: []
+counter_evidence:
+  - |
+    H-017's interim observation (3.7.3 and 3.8.2 real use): delegating sessions did not keep
+    the primary context low. The median context at the first edit was 137k-181k with
+    delegation and 80k without; the delegate's full output was read whole 0.42-0.87 times per run.
+  - |
+    One of the six Exoma analysis sessions above processed 5.94M premium tokens in its first
+    turn, close to the native session's 6.9M.
+expected_effect: |
+  If it holds, Exoma's premium-token saving survives a paired comparison on equal tasks rather
+  than only showing in unpaired real use. If it fails on quality, the saving moves work out of
+  the main agent but loses something the answer or change needed.
+
+success_criteria:
+  primary_metric: opus_processed (EXP-035)
+  supported_when: |
+    On every task T1-T4:
+    - the median opus_processed of the exoma-sonnet arm is at most 0.60 of the native arm's;
+    - quality is non-inferior: the median blind-graded quality (checklist items minus false
+      claims) is at least native's minus 1. T1/T2 are analyses; T3/T4 are edit plans.
+    The outcome is partially_supported when both hold on some tasks but not all.
+  rejected_when: |
+    The ratio exceeds 0.60 on at least two tasks, or quality is inferior on at least two tasks.
+    Otherwise the outcome is inconclusive.
+  data_recorded: true
+  data_source: "EXP-035 results.csv, summary.json and blind/scores.csv (2026-12-09), kept on the maintainer's machine"
+
+experiments: [EXP-035]
+limitations:
+  - Three repetitions per arm and task detect a large, consistent effect, not a small one.
+  - The operator knows the arm. Scripted replies and a deviation log limit, but do not remove, the influence.
+  - |
+    Every run starts with an empty .workflow (cold start). Exoma is meant to accumulate facts
+    across sessions, so a cold start understates any warm-state benefit.
+  - |
+    The second agent's own cost is reported apart from the primary metric. For the Claude
+    provider, Exoma 1.4.0's usage.jsonl records a lower bound only: it drops cache creation
+    tokens and counts cache reads separately. The second agent's own `claude -p` transcripts are
+    therefore counted as well, in full.
+  - The tasks are on Exoma's own repository. Effects on other codebases are not measured.
+  - |
+    Every run is one headless turn (`claude -p`) that ends at an answer or a plan. Implementation,
+    verification and multi-turn use are not measured, so the premium tokens Exoma might save or
+    add while executing a plan are outside this test.
+  - |
+    The native arm runs with `--safe-mode`, which also drops the maintainer's own CLAUDE.md lines
+    (about 1.2k characters of commit, artifact and language preferences) that the Exoma arm keeps.
+related_decisions: []
+
+disposition:
+  implementation_status: not_applicable
+  validation_status: not_validated
+questions: [RQ-01]

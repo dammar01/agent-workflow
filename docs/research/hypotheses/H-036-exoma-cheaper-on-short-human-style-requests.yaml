@@ -1,0 +1,79 @@
+schema_version: 3
+id: H-036
+title: On short, human-style requests that end in an implementation, Exoma lowers the premium model's token load without lowering acceptance
+date: 2026-12-10
+status: closed
+outcome: inconclusive
+provenance:
+  type: observed
+  confidence: low
+
+statement: |
+  When a task is asked the way the maintainer actually writes, Exoma costs at most 80% of native.
+  - The way the maintainer writes: a short request of about 20-40 words, stated as a symptom or a
+    goal rather than a specification, then "buat rencana perbaikannya/implementasinya", approval
+    and verification, with any question the agent asks answered briefly.
+  - The cost compared is the API-equivalent cost of a Claude Code session with Exoma, the Sonnet
+    second agent included, against native Claude Code.
+  - The implementation must also pass the same hidden behaviour checks at least as often.
+motivation: |
+  The maintainer judged on 2026-12-10 that EXP-035 to EXP-038 used prompts that were too technical:
+  full specifications that any coding agent could carry out, leaving little room for the
+  exploration Exoma delegates.
+  - A profile of the maintainer's real Claude Code sessions gave the comparison point: short
+    first prompts that rarely named a file, plans asked for in plain words, and questions answered
+    in short bullet points. The profile was not saved, so its counts are not given here.
+  - The earlier experiments also measured tokens processed, which counts cache reads at the price
+    of fresh input; cache reads cost 0.05x input on these models. This hypothesis therefore takes
+    API-equivalent cost as its primary measure.
+sources: []
+counter_evidence:
+  - |
+    EXP-035 to EXP-038 (same repository, specification-style prompts): Exoma processed 1.37x-2.62x
+    native's Opus tokens wherever the work ended in a plan or an implementation. Its plan and
+    verify stages were the costly ones.
+expected_effect: |
+  If it holds, Exoma's economy shows once requests are short and the agent must find its own way,
+  and the earlier results reflect prompt style. If it fails, Exoma costs more even on
+  human-style requests, and the earlier conclusion extends to the way the maintainer works.
+
+success_criteria:
+  primary_metric: opus_processed per run (premium-model tokens, as in H-032 to H-035; EXP-039)
+  supported_when: |
+    AMENDED 2026-12-10, after 6 of the 18 runs (the first repetition block), by decision of the
+    maintainer. The primary metric was total_cost_usd and is now opus_processed, so that this
+    result reads on the same scale as H-032 to H-035. The thresholds are unchanged.
+    total_cost_usd and Opus-plus-Sonnet tokens are still reported as secondary figures.
+
+    - The median opus_processed of exoma-sonnet is at most 0.80 of native's in at least two of the
+      three tasks (R1, R2, R3).
+    - Its final hidden-check passes are at least native's in every task.
+  rejected_when: |
+    The median ratio is at least 1.00 in at least two tasks, or exoma-sonnet passes the hidden
+    check less often than native in at least two tasks. Otherwise the outcome is inconclusive.
+  data_recorded: true
+  data_source: "EXP-039 results.csv and summary.json (2026-12-10/11), kept on the maintainer's machine"
+
+experiments: [EXP-039]
+limitations:
+  - Three repetitions per arm and task detect a large, consistent effect, not a small one.
+  - |
+    The tasks are on Exoma's own repository. The prompts follow the maintainer's style but were
+    written for this experiment.
+  - |
+    The primary metric was changed from cost to tokens after the first 6 of 18 runs had been seen
+    (see success_criteria). The thresholds stayed the same, but the change was made with partial
+    data in view.
+  - |
+    The secondary cost figure is the API list-price equivalent, and a subscription's quota may
+    weight models and cache reads differently. It matched Claude Code's own reported cost to 0.0%
+    on EXP-035.
+  - |
+    Questions are answered by a model (Codex) holding an intent note, not by the maintainer. It
+    answers in both arms by the same rule.
+related_decisions: []
+
+disposition:
+  implementation_status: not_applicable
+  validation_status: not_validated
+questions: [RQ-01]

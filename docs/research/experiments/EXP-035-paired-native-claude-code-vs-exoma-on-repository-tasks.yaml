@@ -1,0 +1,243 @@
+schema_version: 3
+id: EXP-035
+title: Paired native Claude Code vs Claude Code with Exoma on four tasks in the Exoma repository
+date: 2026-12-09
+status: completed
+hypothesis: H-032
+version_under_test: "Exoma 1.4.0 (dbc21fcc)"
+
+objective: |
+  On equal tasks, on one commit, with one main model, does Exoma lower the premium model's
+  token load, and does result quality stay the same?
+setup: |
+  Every run is one headless Claude Code turn, started by tools/maintain/exoma_ab/run_headless.py:
+
+      claude -p --model claude-opus-5-5[1m] --effort high --permission-mode auto
+             --permission-prompts none --output-format json --session-id <uuid>
+             --settings <run-settings.json> [--safe-mode]
+
+  - The task prompt goes in on stdin, once. There are no follow-up messages.
+  - The working directory is the run tree.
+  - Both arms get the same settings file, which only switches off the third-party plugins
+    (caveman, ui-ux-pro-max).
+  - Variables of the parent Claude Code session (CLAUDECODE, CLAUDE_CODE_SAFE_MODE and the other
+    CLAUDE_CODE_* except the Git Bash path) are removed from the child environment.
+  - The session's `init` event (model, permission mode, plugins, skill count, Exoma commands)
+    is kept in run.json as evidence that the arm's configuration held.
+  - Claude Code and Exoma versions are recorded per run.
+
+  Each run gets a fresh tree:
+  - `git archive dbc21fcc` of a local Exoma clone, made into a one-commit repository named `base`;
+  - no history and no link to either repository;
+  - `graphify-out` copied in;
+  - the T3 bug planted before the commit.
+
+  Arms differ in configuration only:
+  - The native arm adds `--safe-mode`: no CLAUDE.md, hooks, skills, third-party plugins or
+    MCP servers, and no .workflow.
+  - The Exoma arms load the maintainer's installed ~/.claude after a fresh
+    `exoma --command init` of the tree.
+
+  Results are kept outside both repositories (~/exoma-ab).
+  Tooling: tools/maintain/exoma_ab/ (prepare.py, run_headless.py, collect.py, tasks.json, hidden/).
+method: |
+  1. Tasks (tasks.json, schema 2). No task changes a file; each ends at an answer or a plan.
+     - T1: targeted analysis of the execution approval gate, on a 13-item checklist.
+     - T2: broad analysis of the codebase's purpose and architecture, on a 14-item checklist.
+     - T3: edit plan for a planted bug (the approval token's age is computed in minutes),
+       on a 6-item checklist.
+     - T4: edit plan for counting the Claude provider's usage input as Codex does, on an
+       8-item checklist.
+  2. Three repetitions per task and arm: 24 runs, or 36 with exoma-codex. The order is randomised
+     within each repetition block (`prepare.py schedule`, seed recorded). Runs go one at a time.
+  3. `collect.py` reads:
+     - the main transcript, chosen by the session id the driver set, and its Task subagents;
+     - the tree's .workflow/data/usage.jsonl;
+     - the other transcripts whose cwd is the run tree. These are the Claude second agent's own
+       `claude -p` sessions, counted apart from the main model.
+     It flags runs whose tool calls touch either repository or the hidden files, and runs that
+     changed a file outside .workflow/ and graphify-out/.
+  4. Quality of all four tasks is graded blind:
+     - final answers are exported under random codes;
+     - each checklist item scores 1 when stated and correct;
+     - claims that contradict the code are counted;
+     - quality = items minus false claims;
+     - the key file is opened only after all scores are in.
+  5. Report median and range per task and arm, and the ratio against native. Contaminated,
+     failed, timed-out or file-changing runs are reported and analysed both with and without them.
+arms:
+  - name: native
+    description: "`claude -p --safe-mode`: Claude Code without Exoma or any customisation, no .workflow; built-in subagents allowed"
+  - name: exoma-sonnet
+    description: "`claude -p` with Exoma 1.4.0 installed; second agent Claude Sonnet (the repository's current provider setting)"
+  - name: exoma-codex
+    description: optional; as exoma-sonnet with a Codex second agent (quota separate from the main model's)
+metrics:
+  - name: opus_processed
+    definition: sum over every main-agent and Claude Code subagent API call of input + cache write + cache read + output tokens; what the premium model read
+    unit: tokens
+  - name: main_displayed
+    definition: the same sum for the main agent's last call; the figure Claude Code shows
+    unit: tokens
+  - name: main_start
+    definition: the same sum for the main agent's first call; the session's fixed overhead
+    unit: tokens
+  - name: second_agent_total
+    definition: Exoma second-agent input plus output from usage.jsonl; a lower bound for the Claude provider (cache creation not recorded)
+    unit: tokens
+  - name: second_agent_transcript_processed
+    definition: the opus_processed sum over the Claude second agent's own transcripts; its full count, cache creation included
+    unit: tokens
+  - name: quality
+    definition: blind checklist items stated correctly minus false claims
+    unit: checklist points
+  - name: wall_minutes
+    definition: first user prompt to last assistant message, per session
+    unit: minutes
+
+results:
+  summary: |
+    All 24 runs (2 arms x 4 tasks x 3 repetitions) ran on 2026-12-09, 14:25-15:27 UTC, with
+    Claude Code 2.1.340 and Exoma 1.4.0. Every run:
+    - finished with `success`, in one user turn, on claude-opus-5-5;
+    - changed no file outside .workflow/ and graphify-out/;
+    - had no contaminated tool call.
+    The `init` events confirm the arms: native loaded 20 built-in skills and no Exoma command;
+    Exoma loaded 37 skills including the Exoma commands. No third-party plugin loaded in either.
+    Every Exoma run delegated: `analyze` on T1/T2, `plan` on T3/T4, 1-2 second-agent calls each.
+    No native run spawned a Claude Code subagent.
+
+    Median opus_processed of exoma-sonnet against native, with the 0.60 threshold of H-032:
+    - T1: 0.896;
+    - T2: 0.650;
+    - T3: 2.407;
+    - T4: 2.623.
+
+    Median blind quality, native then exoma-sonnet:
+    - T1: 8 then 10;
+    - T2: 6 then 5;
+    - T3: 6 then 6;
+    - T4: 7 then 7.
+
+    The Exoma main agent started each session at 42.3k-50.1k tokens, against 24.2k-24.3k
+    for native. The Claude second agent's own transcripts held 0.18M-1.87M processed tokens per
+    run. Its usage.jsonl total was lower in every run, as expected from its lower bound.
+    Summed over the 12 runs of each arm:
+    - native: 7.92M Opus tokens;
+    - exoma-sonnet: 9.68M Opus tokens plus 8.10M Sonnet tokens.
+
+    Grading:
+    - Grader: `claude -p --safe-mode` on claude-opus-5-5 at effort high, through
+      tools/maintain/exoma_ab/grade.py.
+    - One session per task, with the six answers under random codes in a shuffled order
+      (seed 20261210).
+    - The grader had read-only tools on a fresh tree of dbc21fcc with the T3 bug planted, and
+      used them 12-27 times per task.
+    - It never saw the key. The operating session knew the run-to-arm mapping but did not score.
+
+    Second, independent grader (added on 2026-12-09 at the maintainer's request):
+    - `codex exec --sandbox read-only --ephemeral` on gpt-6-luna at effort high, through the same
+      grade.py, prompt, checklist and tree, in another shuffled order (seed 20261212).
+    - It read the code with 3-6 shell commands per task (rg / Get-Content).
+    - Its scores are kept apart (blind/scores-codex.csv); the figures and the outcome above use
+      the first grader.
+    - Item agreement between the graders was 0.83 (T1), 0.88 (T2), 0.97 (T3) and 0.90 (T4).
+      Cohen's kappa was 0.48, 0.76, 0.00 and 0.24. The T3 kappa is 0 because almost every item
+      scored 1 under both graders, so chance agreement is near 1.
+    - Median quality under Codex, native then exoma-sonnet: T1 10 then 9; T2 5 then 6; T3 6 then 6;
+      T4 7 then 8. Exoma stays within native minus 1 on every task under both graders. The T1
+      lead the first grader gave Exoma (+2) reverses under Codex (-1).
+
+    Cost recount (2026-12-10): API-equivalent cost was computed from the same transcripts with
+    tools/maintain/exoma_ab/collect.py cost_usd(). The rates are list prices per call and model: input,
+    5-minute cache writes at 1.25x, 1-hour writes at 2x, cache reads at 0.05x of input, and output.
+    It matched the cost Claude Code itself reported for each of EXP-035's 24 main sessions to 0.0%.
+    Median total cost per run, native then exoma-sonnet with the Sonnet second agent included, and the
+    total ratio:
+    - T1: $0.89, then $1.66 (1.86x);
+    - T2: $1.00, then $1.91 (1.91x);
+    - T3: $0.42, then $1.12 (2.64x);
+    - T4: $0.55, then $1.27 (2.31x).
+    Opus alone, the ratios were 0.95, 0.74, 1.91 and 1.71. Weighting by price leaves the conclusion
+    unchanged. On the analyses Exoma's Opus cost was slightly lower, but its Sonnet cost more than
+    made up the difference.
+  data_source: "results.csv, summary.json, schedule.json, blind/scores.csv, blind/scores-codex.csv, blind/grader.json and blind/grader-agreement.json written by tools/maintain/exoma_ab/ (run_headless.py, collect.py, grade.py) on 2026-12-09; kept on the maintainer's machine with the local research drafts, transcripts not copied"
+  figures:
+    - {metric: total_cost_usd, arm: native, value: "T1 $0.89 [0.86-0.90]; T2 $1.00 [0.82-1.32]; T3 $0.42 [0.36-0.48]; T4 $0.55 [0.48-0.57]"}
+    - {metric: total_cost_usd, arm: exoma-sonnet, value: "T1 $1.66 [1.41-1.71] (1.86x); T2 $1.91 [1.68-2.11] (1.91x); T3 $1.12 [0.93-1.21] (2.64x); T4 $1.27 [1.25-1.34] (2.31x); Opus alone 0.95x/0.74x/1.91x/1.71x"}
+    - {metric: opus_processed, arm: native, value: "T1 792,335 [752,396-814,031]; T2 1,033,074 [726,662-1,544,780]; T3 379,531 [327,315-506,662]; T4 361,734 [300,448-382,261]"}
+    - {metric: opus_processed, arm: exoma-sonnet, value: "T1 709,763 [696,709-745,048] (0.896x); T2 671,619 [585,859-702,995] (0.650x); T3 913,604 [897,418-991,915] (2.407x); T4 949,003 [860,338-959,323] (2.623x)"}
+    - {metric: main_displayed, arm: native, value: "T1 91,097 [90,700-91,933]; T2 101,238 [88,086-123,526]; T3 52,399 [47,372-55,182]; T4 63,944 [62,073-64,980]"}
+    - {metric: main_displayed, arm: exoma-sonnet, value: "T1 90,900 [88,369-95,490]; T2 87,241 [81,863-94,015]; T3 81,458 [74,694-84,776]; T4 92,797 [89,581-92,911]"}
+    - {metric: main_start, arm: native, value: "T1 24,182; T2 24,177; T3 24,237; T4 24,264 (range 24,161-24,274)"}
+    - {metric: main_start, arm: exoma-sonnet, value: "T1 45,005; T2 49,809; T3 42,573; T4 45,975 (range 42,288-50,052)"}
+    - {metric: second_agent_transcript_processed, arm: exoma-sonnet, value: "T1 785,973 [522,872-844,029]; T2 1,337,053 [982,510-1,865,523]; T3 229,816 [180,190-310,283]; T4 365,046 [303,076-371,089]"}
+    - {metric: second_agent_total, arm: exoma-sonnet, value: "lower bound from usage.jsonl: T1 662,994 [423,137-704,635]; T2 1,141,960 [818,152-1,658,361]; T3 177,337 [152,226-257,481]; T4 312,316 [258,317-313,518]"}
+    - {metric: quality, arm: native, value: "T1 8 [8-9] of 13; T2 6 [6-10] of 14; T3 6 [5-6] of 6; T4 7 [6-7] of 8"}
+    - {metric: quality, arm: exoma-sonnet, value: "T1 10 [9-10] of 13; T2 5 [5-7] of 14; T3 6 [5-6] of 6; T4 7 [7-8] of 8"}
+    - {metric: quality, arm: native, value: "second grader (codex gpt-6-luna): T1 10 [10-11]; T2 5 [5-7]; T3 6; T4 7"}
+    - {metric: quality, arm: exoma-sonnet, value: "second grader (codex gpt-6-luna): T1 9 [8-10]; T2 6 [4-6]; T3 6; T4 8"}
+    - {metric: wall_minutes, arm: native, value: "medians 1.0-1.7"}
+    - {metric: wall_minutes, arm: exoma-sonnet, value: "medians 2.5-4.2"}
+
+interpretation: |
+  On these four tasks, Exoma did not cut the premium model's load to 60% of native.
+  - On the two analyses, delegating to Sonnet lowered Opus tokens by 10% (T1) and 35% (T2).
+    Opus plus Sonnet together rose to about 1.9x (T1) and 1.9x (T2) of native's Opus alone.
+  - On the two edit plans, Exoma raised Opus tokens about 2.5x. Native read the relevant files
+    and answered in 8-10 calls and about a minute. Exoma took 14-15 calls through its plan route
+    and the second agent.
+  - Exoma's fixed overhead explains much of the gap. Every main-agent call re-reads about
+    18k-26k more tokens of instructions than native (42k-50k at the first call against 24k).
+    Over the 11-15 calls of a run, that alone is about 0.2M-0.4M processed tokens.
+
+  Quality held under both blind graders: Exoma stayed within one point of native on every task.
+  The graders did not agree on direction. Opus rated Exoma's T1 answers 2 points higher, Codex 1
+  point lower; on T2 it was the other way round. So no quality difference between the arms
+  is shown, in either direction.
+
+  The displayed context, the figure that started H-032, was not lower with Exoma either: it was
+  equal on T1, lower on T2, and higher on T3/T4. The maintainer's earlier native session used
+  three Opus subagents by choice (501k tokens). No headless native run here spawned one. So that
+  session's high cost came from that choice, not from the absence of Exoma.
+
+  Well-scoped tasks that one prompt can finish (maintainer's reading, 2026-12-09). T3 and T4 are
+  such tasks: a clear symptom or target behaviour and a change confined to one or two files. On
+  them Exoma was not effective. It added overhead and bought no quality:
+  - quality equal (6 vs 6, 7 vs 7);
+  - Opus tokens 2.4x-2.6x, with no overlap between the arms' ranges;
+  - Opus plus Sonnet tokens 3.0x-3.5x;
+  - 2-3 times the wall time.
+  The prompts named the symptom or the wanted behaviour, not the files; native found them itself
+  in 8-10 calls. The run ended at the plan, so this covers finding the change and planning it,
+  not carrying it out.
+
+  Scope: single cold-start headless turns on Exoma's own repository, ending at an answer or a
+  plan. Implementation and verification turns, accumulated facts, and other codebases may
+  change the balance.
+outcome: rejected
+threats_to_validity:
+  - Three repetitions per cell; only a large, consistent effect can show.
+  - |
+    One headless turn per run. There are no plan approval, implementation or verification
+    turns, and the agent cannot ask a question. Costs Exoma adds or saves while executing a plan
+    are not measured, and interactive use may behave differently.
+  - |
+    `--safe-mode` also drops the maintainer's own CLAUDE.md lines (about 1.2k characters: commit,
+    artifact and language preferences) that the Exoma arm keeps.
+  - Cold start for every Exoma run understates any benefit from accumulated facts.
+  - Prompt caching across consecutive runs shifts cache reads against cache writes, but not opus_processed or main_displayed.
+  - A 1M-token context window rarely compacts the native session; results may differ on a smaller window.
+  - The installed Exoma tool, not the pinned commit, runs the Exoma arm; both report 1.4.0, but whether the installed build matches the pin is not checked by the tooling.
+  - Tasks are on Exoma's own repository.
+  - |
+    Two graders (Opus and Codex) each scored each task in a single pass. Their item-level kappa
+    ranged from 0.00 to 0.76, and one point of quality is within their disagreement. Answer style
+    ([EVIDENCE] or [PLAN] blocks) can reveal the arm, even though the graders were told to score
+    content only.
+related: [H-017, EXP-005, EXP-027]
+
+disposition:
+  implementation_status: not_applicable
+  validation_status: not_validated
+questions: [RQ-01]

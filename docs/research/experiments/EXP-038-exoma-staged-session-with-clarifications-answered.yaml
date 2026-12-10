@@ -1,0 +1,155 @@
+schema_version: 3
+id: EXP-038
+title: Exoma arm of the staged session re-run with its clarifying questions answered by another model
+date: 2026-12-10
+status: completed
+hypothesis: H-035
+version_under_test: "Exoma 1.4.0 (dbc21fcc)"
+
+objective: |
+  What does Exoma's staged, user-led session cost in premium tokens, and does it pass the hidden
+  checks, when its clarifying questions are answered as a user would answer them?
+setup: |
+  Identical to the Exoma arm of EXP-037:
+  - same seven messages, tools, model, effort, versions and environment scrubbing;
+  - tools/maintain/exoma_ab/run_multiturn.py --config tasks_staged_answer.json.
+  One addition. After every step the driver reads Exoma's latest runtime/plan.json in the run tree.
+  If the plan is recorded as `clarify`, and this plan_id and revision have not been answered yet:
+  - Codex (`codex exec`, gpt-6-luna, effort medium, read-only sandbox, ephemeral, in an empty
+    folder with no repository access) receives the latest analyse/plan request, the plan's
+    open_questions and the agent's last reply. It is told to answer as a busy user: one decision
+    per question, following the agent's recommendation when sensible, no new requirements, no
+    questions back.
+  - Its answer goes to the Exoma session as the next user message.
+  - At most 2 answers per step.
+  - If the step was an approval (`/.execute -y`), the approval is sent once more after the answer.
+  - The answers, their token usage and timing are kept in run.json.
+  The hidden checks run after the last message of steps 4 and 7.
+method: |
+  1. Three Exoma runs (S3-exoma-sonnet-r1..r3, `run_multiturn.py --config tasks_staged_answer.json
+     schedule`), one at a time.
+  2. `collect_multiturn.py --config tasks_staged_answer.json --regression` gives the same per-step
+     and per-run figures as EXP-037.
+  3. Compare against EXP-037's native arm: median and range of opus_processed, the ratio, and
+     acceptance at both checkpoints. Report how many questions were asked and answered, the extra
+     user turns, and the answerer's tokens.
+arms:
+  - name: exoma-sonnet (EXP-038)
+    description: "`claude -p` with Exoma 1.4.0 and a Claude Sonnet second agent; clarifying questions answered by Codex playing the user"
+  - name: native (EXP-037)
+    description: "the native arm of EXP-037, unchanged: it asked no question in any run"
+metrics:
+  - name: opus_processed
+    definition: sum over every main-agent and Claude Code subagent API call of the session of input + cache write + cache read + output tokens
+    unit: tokens
+  - name: step_opus_processed
+    definition: the same sum per message, answers included
+    unit: tokens
+  - name: clarifications
+    definition: plans recorded as clarify, and answers sent
+    unit: count
+  - name: acceptance_passed
+    definition: runs passing s1a_accept.py after step 4, and both checks after step 7
+    unit: runs out of 3
+  - name: regression_passed
+    definition: runs whose final tree passes the S1 regression suites
+    unit: runs out of 3
+  - name: second_agent_transcript_processed
+    definition: the Claude second agent's own transcripts, the same sum
+    unit: tokens
+  - name: wall_minutes
+    definition: first message to last assistant message
+    unit: minutes
+
+results:
+  summary: |
+    The three Exoma runs ran on 2026-12-10, 05:57-07:05 UTC, with Claude Code 2.1.340 and Exoma
+    1.4.0. All seven steps ran in every run, and no run had a contaminated tool call.
+
+    Clarifying questions:
+    - Exoma recorded 5 of its 6 plans as `clarify`: both plans in r1 and r2, and the first plan
+      in r3.
+    - Each was answered once by Codex playing the user, for example: "Tampilkan default; jangan
+      masukkan key itu ke `overrides`, dan sertakan peringatannya."
+    - After one answer, every plan was re-recorded and executed. No approval was refused, and no
+      second answer was needed.
+    - The five answers cost Codex 121,822 tokens in all.
+
+    Hidden acceptance passed at both checkpoints in 3/3 runs. Regression suites passed in 2/3: in
+    r1 the agent added `_test_config_show` but did not call it from tests/scenario.py, the same
+    defect as one EXP-036 run.
+
+    opus_processed: median 16.29M, range 12.58M-18.51M. EXP-037's native median was 11.89M
+    (8.16M-14.91M), so the ratio is 1.370.
+
+    Per step, Opus tokens (EXP-038 Exoma vs EXP-037 native):
+    - analyse: 0.67M-0.81M vs 0.54M-0.68M;
+    - plan A: 1.16M-1.67M plus a 0.27M answer, vs 1.04M-1.28M;
+    - implement A: 2.41M-3.88M vs 1.69M-4.51M;
+    - verify: 1.76M-4.11M vs 1.09M-2.61M;
+    - plan B: 1.76M-2.25M plus a 0.41M-0.48M answer, vs 0.15M-0.18M;
+    - implement B: 1.94M-3.15M vs 2.05M-4.21M;
+    - verify: 1.80M-2.15M vs 1.01M-1.57M.
+
+    Other figures:
+    - The Sonnet second agent added 2.65M-5.17M tokens per run.
+    - Context at the end of the session was 234k-274k, against native's 175k-230k.
+    - Wall time was 20-25 minutes (median 23), against native's 13-75 (median 57).
+
+    Cost recount (2026-12-10): API-equivalent cost was computed from the same transcripts with
+    tools/maintain/exoma_ab/collect.py cost_usd(). The rates are list prices per call and model: input,
+    5-minute cache writes at 1.25x, 1-hour writes at 2x, cache reads at 0.05x of input, and output.
+    It matched the cost Claude Code itself reported for each of EXP-035's 24 main sessions to 0.0%.
+    Median total cost per session: exoma-sonnet $9.19 ($7.64-9.24), against EXP-037 native's $5.42
+    ($4.17-6.66). That is 1.70x, or 1.24x for Opus alone. Every Exoma run cost more than the most
+    expensive native run.
+  data_source: "results.csv, summary.json and schedule.json written by tools/maintain/exoma_ab/ (run_multiturn.py and collect_multiturn.py --config tasks_staged_answer.json --regression) on 2026-12-10, plus each run's answers in run.json; compared with EXP-037's native figures; kept on the maintainer's machine, transcripts not copied"
+  figures:
+    - {metric: total_cost_usd, arm: exoma-sonnet (EXP-038), value: "$9.19 [7.64-9.24]; 1.70x the EXP-037 native median $5.42 [4.17-6.66]; Opus alone 1.24x"}
+    - {metric: opus_processed, arm: exoma-sonnet (EXP-038), value: "16,294,959 [12,578,289-18,510,622]; 1.370x the EXP-037 native median (11,890,411)"}
+    - {metric: opus_processed, arm: native (EXP-037), value: "11,890,411 [8,157,053-14,914,624]"}
+    - {metric: step_opus_processed, arm: exoma-sonnet (EXP-038), value: "analyse 0.67-0.81M; plan A 1.16-1.67M; answer 0.27M; execute A 2.41-3.88M; verify 1.76-4.11M; plan B 1.76-2.25M; answer 0.41-0.48M; execute B 1.94-3.15M; verify 1.80-2.15M"}
+    - {metric: clarifications, arm: exoma-sonnet (EXP-038), value: "5 of 6 plans recorded as clarify; 5 answers (121,822 Codex tokens); 0 refused approvals afterwards"}
+    - {metric: acceptance_passed, arm: exoma-sonnet (EXP-038), value: "after step 4: 3/3; after step 7: 3/3"}
+    - {metric: acceptance_passed, arm: native (EXP-037), value: "after step 4: 3/3; after step 7: 3/3"}
+    - {metric: regression_passed, arm: exoma-sonnet (EXP-038), value: "2/3 (registry: new check not called from tests/scenario.py)"}
+    - {metric: second_agent_transcript_processed, arm: exoma-sonnet (EXP-038), value: "2,864,327 [2,654,133-5,168,271]"}
+    - {metric: wall_minutes, arm: exoma-sonnet (EXP-038), value: "22.6 [20.0-24.8]"}
+
+interpretation: |
+  With its questions answered, Exoma's staged flow ran to the end every time. It passed every
+  hidden check, as native did, so EXP-037's failures came from the unanswered questions, not from
+  the implementations. Completing the flow raised its cost: median Opus tokens rose to 1.37 times
+  native's, every run cost more than native's median, and Sonnet added 2.7M-5.2M more. H-035 is
+  rejected on its token criterion.
+
+  The extra cost is spread over Exoma's own stages:
+  - each plan step: about 1.2M-2.3M, against native's 0.15M-0.18M for the second plan;
+  - an answer turn: about 0.3M-0.5M;
+  - verification through the second agent: 1.8M-4.1M per step, against native's 1.0M-2.6M.
+  Its implementation steps were within native's range, not below it. Its context ended larger
+  than native's, so the long-session advantage expected from delegation did not appear here
+  either.
+
+  Two things set Exoma apart. It finished in about 20-25 minutes against native's median of 57.
+  And it asked before deciding: it raised clarifying questions on 5 of 6 plans, where native asked
+  none and decided by itself. Whether that is worth more premium tokens and more user turns is a
+  judgement about how much the user wants to be consulted, which this experiment does not measure.
+
+  Scope: one feature on Exoma's own repository, three repetitions, answers from a model rather
+  than the maintainer, native figures reused from EXP-037.
+outcome: rejected
+threats_to_validity:
+  - The native arm is reused from EXP-037 rather than run alongside.
+  - An answering model can choose differently from the maintainer, which may help or hurt the hidden checks.
+  - Three repetitions; one feature on Exoma's own repository.
+  - |
+    EXP-037's Exoma runs that went ahead without questions cost less (r1: 11.69M) than these
+    runs. Run-to-run variation is large at three repetitions, so the size of the answer turns'
+    effect on the later steps is not separable from noise.
+related: [H-034, EXP-037]
+
+disposition:
+  implementation_status: not_applicable
+  validation_status: not_validated
+questions: [RQ-01]
