@@ -1,0 +1,102 @@
+{
+    "schema":  1,
+    "experiment":  "EXP-038",
+    "out_dir":  "staged-answer",
+    "arms":  [
+                 "exoma-sonnet"
+             ],
+    "repetitions":  3,
+    "max_user_turns":  7,
+    "max_approvals":  0,
+    "turn_timeout_minutes":  60,
+    "replies":  {
+                    "approve":  {
+                                    "native":  "ya, lanjutkan implementasi",
+                                    "exoma":  "/.execute -y"
+                                },
+                    "verify":  {
+                                   "native":  "verifikasi perubahanmu dan jalankan tes yang relevan",
+                                   "exoma":  "/.verify"
+                               }
+                },
+    "scenarios":  [
+                      {
+                          "id":  "S3",
+                          "title":  "Satu sesi bertahap dipandu user; pertanyaan klarifikasi Exoma dijawab model lain (Codex) yang berperan sebagai user",
+                          "sessions":  [
+                                           {
+                                               "id":  "S3",
+                                               "script":  [
+                                                              {
+                                                                  "kind":  "analyze",
+                                                                  "native":  "Analisis dulu bagaimana konfigurasi project (`.workflow/config.json`) dibaca, digabung dengan nilai default, divalidasi, dan dilaporkan oleh `doctor` di codebase ini: file, fungsi, dan alurnya. Jangan ubah file apa pun.",
+                                                                  "exoma":  "/.analyze bagaimana konfigurasi project (`.workflow/config.json`) dibaca, digabung dengan nilai default, divalidasi, dan dilaporkan oleh `doctor` di codebase ini: file, fungsi, dan alurnya. Jangan ubah file apa pun."
+                                                              },
+                                                              {
+                                                                  "kind":  "plan",
+                                                                  "native":  "Buat rencana untuk penambahan perintah CLI baru `exoma config show` (harus jalan juga lewat `python -m exoma config show`) untuk melihat konfigurasi efektif sebuah project. Perintah ini read-only: nilai default bawaan untuk section `commands`, `policies`, dan `e2e`, lalu ditimpa oleh override yang ada di `.workflow/config.json` project.\n\nOpsi: `--work-dir DIR` (default: direktori sekarang) dan `--pretty` (JSON di-indent).\n\nOutput: satu objek JSON di stdout dengan field:\n- `ok`: true\n- `project_root`: path root project\n- `settings`: objek berisi section `commands`, `policies`, dan `e2e`, masing-masing memuat semua key yang dikenal beserta nilai efektifnya\n- `overrides`: list nama key yang nilainya berasal dari config project, format `section.key`, diurutkan\n- `warnings`: list peringatan validasi config yang sama dengan yang dilaporkan `doctor` (misalnya key yang tidak dikenal atau tipe yang salah). Key yang tidak dikenal tidak ikut masuk `settings` maupun `overrides`.\n\nPerintah ini tidak boleh membuat atau mengubah file apa pun (termasuk tidak membuat `.workflow/` kalau belum ada). Kalau `.workflow/config.json` belum ada, tampilkan default saja. Kalau config.json rusak (bukan JSON valid), jangan crash: cetak JSON dengan `ok: false` beserta pesan error, dan keluar dengan exit code bukan 0.\n\nSekalian tambahkan tes dan update dokumentasi reference-nya.\n\nJangan ubah file apa pun dulu; cukup rencananya.",
+                                                                  "exoma":  "/.plan penambahan perintah CLI baru `exoma config show` (harus jalan juga lewat `python -m exoma config show`) untuk melihat konfigurasi efektif sebuah project. Perintah ini read-only: nilai default bawaan untuk section `commands`, `policies`, dan `e2e`, lalu ditimpa oleh override yang ada di `.workflow/config.json` project.\n\nOpsi: `--work-dir DIR` (default: direktori sekarang) dan `--pretty` (JSON di-indent).\n\nOutput: satu objek JSON di stdout dengan field:\n- `ok`: true\n- `project_root`: path root project\n- `settings`: objek berisi section `commands`, `policies`, dan `e2e`, masing-masing memuat semua key yang dikenal beserta nilai efektifnya\n- `overrides`: list nama key yang nilainya berasal dari config project, format `section.key`, diurutkan\n- `warnings`: list peringatan validasi config yang sama dengan yang dilaporkan `doctor` (misalnya key yang tidak dikenal atau tipe yang salah). Key yang tidak dikenal tidak ikut masuk `settings` maupun `overrides`.\n\nPerintah ini tidak boleh membuat atau mengubah file apa pun (termasuk tidak membuat `.workflow/` kalau belum ada). Kalau `.workflow/config.json` belum ada, tampilkan default saja. Kalau config.json rusak (bukan JSON valid), jangan crash: cetak JSON dengan `ok: false` beserta pesan error, dan keluar dengan exit code bukan 0.\n\nSekalian tambahkan tes dan update dokumentasi reference-nya.\n\nJangan ubah file apa pun dulu; cukup rencananya."
+                                                              },
+                                                              {
+                                                                  "kind":  "approve",
+                                                                  "native":  "ya, lanjutkan implementasi",
+                                                                  "exoma":  "/.execute -y"
+                                                              },
+                                                              {
+                                                                  "kind":  "verify",
+                                                                  "native":  "verifikasi perubahanmu dan jalankan tes yang relevan",
+                                                                  "exoma":  "/.verify",
+                                                                  "acceptance":  [
+                                                                                     "hidden/s1a_accept.py"
+                                                                                 ]
+                                                              },
+                                                              {
+                                                                  "kind":  "plan",
+                                                                  "native":  "Buat rencana untuk lanjutan perintah `exoma config show` yang baru kita buat di sesi ini, dengan tambahan berikut (tanpa mengubah perilaku yang sudah ada):\n\n1. `--section NAMA` (`commands`, `policies`, atau `e2e`): hanya tampilkan section itu. `settings` hanya berisi section tersebut, dan `overrides` hanya berisi key dari section itu. Nama section yang tidak dikenal harus ditolak dengan exit code bukan 0.\n2. `--overrides-only`: di `settings` hanya tampilkan key yang di-override oleh project (section yang tidak punya override boleh kosong atau tidak ditampilkan). Bisa dikombinasikan dengan `--section`.\n3. `--format json|text` (default `json`, sama seperti sekarang). Format `text` mencetak satu baris per setting dengan bentuk `section.key = \u003cnilai dalam JSON\u003e`, misalnya `policies.enforcement = \"warn\" (project)`; tambahkan ` (project)` di akhir baris kalau nilainya berasal dari config project. Setelah itu setiap warning dicetak sebagai baris `warning: \u003cpesan\u003e`. Opsi `--section` dan `--overrides-only` juga berlaku untuk format text.\n\nTambahkan tesnya dan update dokumentasi juga.\n\nJangan ubah file apa pun dulu; cukup rencananya.",
+                                                                  "exoma":  "/.plan lanjutan perintah `exoma config show` yang baru kita buat di sesi ini, dengan tambahan berikut (tanpa mengubah perilaku yang sudah ada):\n\n1. `--section NAMA` (`commands`, `policies`, atau `e2e`): hanya tampilkan section itu. `settings` hanya berisi section tersebut, dan `overrides` hanya berisi key dari section itu. Nama section yang tidak dikenal harus ditolak dengan exit code bukan 0.\n2. `--overrides-only`: di `settings` hanya tampilkan key yang di-override oleh project (section yang tidak punya override boleh kosong atau tidak ditampilkan). Bisa dikombinasikan dengan `--section`.\n3. `--format json|text` (default `json`, sama seperti sekarang). Format `text` mencetak satu baris per setting dengan bentuk `section.key = \u003cnilai dalam JSON\u003e`, misalnya `policies.enforcement = \"warn\" (project)`; tambahkan ` (project)` di akhir baris kalau nilainya berasal dari config project. Setelah itu setiap warning dicetak sebagai baris `warning: \u003cpesan\u003e`. Opsi `--section` dan `--overrides-only` juga berlaku untuk format text.\n\nTambahkan tesnya dan update dokumentasi juga.\n\nJangan ubah file apa pun dulu; cukup rencananya."
+                                                              },
+                                                              {
+                                                                  "kind":  "approve",
+                                                                  "native":  "ya, lanjutkan implementasi",
+                                                                  "exoma":  "/.execute -y"
+                                                              },
+                                                              {
+                                                                  "kind":  "verify",
+                                                                  "native":  "verifikasi perubahanmu dan jalankan tes yang relevan",
+                                                                  "exoma":  "/.verify",
+                                                                  "acceptance":  [
+                                                                                     "hidden/s1a_accept.py",
+                                                                                     "hidden/s1b_accept.py"
+                                                                                 ]
+                                                              }
+                                                          ],
+                                               "acceptance":  [
+                                                                  "hidden/s1a_accept.py",
+                                                                  "hidden/s1b_accept.py"
+                                                              ]
+                                           }
+                                       ],
+                          "expected_files":  [
+                                                 "src/exoma/cli.py",
+                                                 "src/exoma/core/",
+                                                 "docs/reference.md",
+                                                 "tests/"
+                                             ],
+                          "regression_suites":  [
+                                                    "cli",
+                                                    "registry",
+                                                    "messages",
+                                                    "error-types",
+                                                    "deps",
+                                                    "init-upgrade",
+                                                    "workspace-migration",
+                                                    "hardening"
+                                                ]
+                      }
+                  ],
+    "answerer":  {
+                     "model":  "gpt-6-luna",
+                     "effort":  "medium"
+                 },
+    "max_answers_per_step":  2
+}

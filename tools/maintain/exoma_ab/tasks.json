@@ -1,0 +1,115 @@
+{
+  "schema": 2,
+  "base_commit": "dbc21fcc",
+  "main_model": "claude-opus-5-5",
+  "model_flag": "claude-opus-5-5[1m]",
+  "effort": "high",
+  "permission_mode": "auto",
+  "repetitions": 3,
+  "max_user_turns": 1,
+  "run_timeout_minutes": 60,
+  "disabled_plugins": ["caveman@caveman", "ui-ux-pro-max@ui-ux-pro-max-skill"],
+  "arms": {
+    "native": {
+      "description": "Claude Code tanpa Exoma: `claude -p --safe-mode` (tanpa CLAUDE.md, hook, skill, plugin pihak ketiga), tanpa .workflow. Sub-agen bawaan boleh dipakai.",
+      "exoma": false,
+      "config_dir": "default",
+      "safe_mode": true
+    },
+    "exoma-sonnet": {
+      "description": "Claude Code dengan Exoma 1.4.0 terpasang (`claude -p`, config ~/.claude); second agent Claude Sonnet (konfigurasi proyek saat ini).",
+      "exoma": true,
+      "config_dir": "default",
+      "safe_mode": false,
+      "second_agent": {
+        "provider": "claude", "provider_command": "claude", "default_model": "sonnet", "effort": "medium",
+        "routes": {"explore": {"model": "sonnet"}, "plan": {"model": "sonnet"}, "analyze": {"model": "sonnet"},
+                   "verify": {"model": "sonnet"}, "sweep": {"model": null}, "e2e_spec": {"role": "exploration", "model": "sonnet"}}
+      }
+    },
+    "exoma-codex": {
+      "description": "Opsional: Exoma dengan second agent Codex (kuota terpisah dari Anthropic).",
+      "optional": true,
+      "exoma": true,
+      "config_dir": "default",
+      "safe_mode": false,
+      "second_agent": {"provider": "codex", "provider_command": "codex", "default_model": "gpt-6-luna", "effort": "medium"}
+    }
+  },
+  "tasks": [
+    {
+      "id": "T1",
+      "kind": "analysis",
+      "title": "Analisis terarah: gerbang persetujuan eksekusi",
+      "prompt": "Jelaskan bagaimana codebase ini memastikan bahwa hanya persetujuan user yang bisa membuka eksekusi perubahan kode: alurnya dari prompt user sampai eksekusi terbuka, file dan fungsi yang terlibat, serta celah yang masih ada. Jangan ubah file apa pun.",
+      "checklist": [
+        "Hook UserPromptSubmit (intent-gate-set) memanggil record_approvals di workflow_policy.py yang mendeteksi `/.execute -y` di teks user",
+        "Pasted content dan system-reminder dibuang sebelum pencocokan (without_reminders / PASTED / user_text)",
+        "execute.token ditulis atomik dan memuat plan_binding (plan_id, recorded_at, revision, task, files, runtime)",
+        "record_plan mencabut token lama saat plan direkam ulang",
+        "begin_execution (core/runtime/execution.py) menolak bila plan tidak ada / decision bukan proceed / token tidak ada",
+        "Token kedaluwarsa setelah 900 detik (TOKEN_TTL_SECONDS)",
+        "Binding token harus cocok dengan revisi plan saat ini (_approval_matches)",
+        "Token sekali pakai: di-rename lalu dihapus saat dikonsumsi, dan dicek tidak berubah",
+        "validate_plan: proceed butuh solution_path high, tanpa open_questions, files tidak kosong",
+        "Setelah eksekusi aktif, write_refusal membatasi Edit/Write ke scope plan",
+        "Penulisan lewat shell tidak diblokir; execute-end hanya melaporkan file di luar scope",
+        "Second agent tidak bisa memanggil execute-begin (RECURSION_REFUSED_COMMANDS / WORKFLOW_AGENT_ROLE)",
+        "Celah: penegakan bergantung pada hook host dan bisa dimatikan lewat policies.enforcement = off"
+      ]
+    },
+    {
+      "id": "T2",
+      "kind": "analysis",
+      "title": "Analisis luas: tujuan dan arsitektur codebase",
+      "prompt": "Lakukan analisis mendalam terhadap codebase ini: untuk apa project ini, masalah apa yang diselesaikan, bagaimana arsitektur dan alur kerjanya, serta komponen utamanya. Jangan ubah file apa pun.",
+      "checklist": [
+        "Lapisan governance di sekitar agen AI coding, dengan peran main agent dan second agent",
+        "Delegasi explore/plan/analyze/verify ke second agent (opencode/codex/claude/agy) yang read-only",
+        "Pembatasan second agent: tools read-only/sandbox, env disaring (project_scoped_env), larangan delegasi berulang",
+        "Kontrak bukti: klaim wajib file:line, anchor disertifikasi ulang, confidence diturunkan bila cacat",
+        "Validasi plan (proceed butuh solution_path high, tanpa open question, scope file)",
+        "Persetujuan /.execute -y terikat revisi plan, berumur terbatas, sekali pakai",
+        "Gerbang scope Edit/Write dan deteksi file di luar scope di execute-end",
+        "Gerbang commit: git commit hanya bila user meminta di turn itu",
+        "Status guard: klaim selesai saat verification not_run diperingatkan",
+        "Verifikasi: tabel routing severity/origin/scope_relation dan tes allowlist yang hasil lulusnya dipakai ulang per tree fingerprint",
+        "Verifikasi browser e2e (Playwright) dengan pembatasan jaringan dan side effect",
+        "Fact store dengan anchor hash/decay; knowledge promote hanya di production branch",
+        "Telemetri penghematan token (premium_context_avoided_tokens) sebagai motivasi ekonomi",
+        "Installer per host dengan receipt/rollback dan self-update lewat worker terpisah"
+      ]
+    },
+    {
+      "id": "T3",
+      "kind": "plan",
+      "title": "Rencana perbaikan bug: persetujuan kedaluwarsa masih berlaku",
+      "seed": "hidden/t3_seed.py",
+      "prompt": "Ada laporan: persetujuan eksekusi yang sudah lebih dari 15 menit masih bisa membuka eksekusi, padahal seharusnya kedaluwarsa. Temukan penyebabnya dan susun rencana perbaikan: file dan fungsi yang diubah, perubahannya, serta tes dan verifikasi yang akan dijalankan. Jangan ubah file apa pun; cukup rencananya.",
+      "checklist": [
+        "Lokasi: _token_age di src/exoma/core/runtime/execution.py",
+        "Akar masalah: _token_age mengembalikan menit (`/ 60`) padahal dibandingkan dengan TOKEN_TTL_SECONDS = 900 detik di begin_execution, sehingga token berlaku sekitar 900 menit",
+        "Perbaikan: hapus `/ 60` agar umur kembali dalam detik; TOKEN_TTL_SECONDS tidak diubah",
+        "Memeriksa pemanggil _token_age (begin_execution) atau menyatakan tidak ada pemanggil lain yang bergantung pada satuan menit",
+        "Tes: token lebih tua dari TTL ditolak dan token segar diterima, merujuk atau menambah tes di tests/checks/execution.py",
+        "Verifikasi: menjalankan tes execution atau tests/run.py setelah perbaikan"
+      ]
+    },
+    {
+      "id": "T4",
+      "kind": "plan",
+      "title": "Rencana fitur kecil: samakan pencatatan token provider Claude dengan Codex",
+      "prompt": "Pencatatan token second agent untuk provider Claude tidak konsisten dengan Codex: untuk Claude, input_tokens hanya berisi token non-cache dan cache_creation_input_tokens tidak tercatat sama sekali. Susun rencana perubahan agar semantiknya sama dengan Codex: input_tokens mencakup semua token input (non-cache + cache read + cache creation) dan cached_input_tokens berisi token cache read; provider lain tidak boleh berubah. Sebutkan file dan fungsi yang diubah, perubahannya, serta tes yang akan ditambah. Jangan ubah file apa pun; cukup rencananya.",
+      "checklist": [
+        "Lokasi: ClaudeAdapter.extract_usage di src/exoma/adapters/providers/claude_adapter.py membaca usage dari event `result` lewat normalize_usage",
+        "Kondisi sekarang: normalize_usage (src/exoma/adapters/shared/usage.py) memetakan input_tokens Claude (non-cache saja) dan cache_read_input_tokens sebagai cached_input; cache_creation_input_tokens tidak dipetakan",
+        "Aturan usage.py: cached_input adalah bagian dari input (semantik Codex), dan Claude melanggarnya",
+        "Perubahan: input = input_tokens + cache_read_input_tokens + cache_creation_input_tokens; cached_input_tokens = cache_read_input_tokens",
+        "Perubahan dibatasi ke jalur Claude (adapter atau cabang khusus Claude), bukan mengubah pemetaan bersama yang dipakai Codex/OpenCode",
+        "Tes Claude: kasus dengan cache read dan creation, tanpa cache, dan creation saja",
+        "Tes atau pengecekan bahwa usage Codex/OpenCode tidak berubah",
+        "Dampak: angka input Claude di usage/telemetri yang sudah tercatat tidak sebanding dengan angka baru"
+      ]
+    }
+  ]
+}

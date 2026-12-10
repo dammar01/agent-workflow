@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "experiment": "EXP-036",
+  "arms": ["native", "exoma-sonnet"],
+  "repetitions": 3,
+  "max_user_turns": 5,
+  "max_approvals": 2,
+  "turn_timeout_minutes": 60,
+  "replies": {
+    "approve": {"native": "ya, lanjutkan implementasi", "exoma": "/.execute -y"},
+    "verify": {"native": "verifikasi perubahanmu dan jalankan tes yang relevan", "exoma": "/.verify"}
+  },
+  "scenarios": [
+    {
+      "id": "S1",
+      "title": "Lanjutan fitur di sesi baru (long-horizon): `exoma config show`, lalu filter dan format text",
+      "sessions": [
+        {
+          "id": "S1-A",
+          "prompt": "Tolong tambahkan perintah CLI baru `exoma config show` (harus jalan juga lewat `python -m exoma config show`) untuk melihat konfigurasi efektif sebuah project. Perintah ini read-only: nilai default bawaan untuk section `commands`, `policies`, dan `e2e`, lalu ditimpa oleh override yang ada di `.workflow/config.json` project.\n\nOpsi: `--work-dir DIR` (default: direktori sekarang) dan `--pretty` (JSON di-indent).\n\nOutput: satu objek JSON di stdout dengan field:\n- `ok`: true\n- `project_root`: path root project\n- `settings`: objek berisi section `commands`, `policies`, dan `e2e`, masing-masing memuat semua key yang dikenal beserta nilai efektifnya\n- `overrides`: list nama key yang nilainya berasal dari config project, format `section.key`, diurutkan\n- `warnings`: list peringatan validasi config yang sama dengan yang dilaporkan `doctor` (misalnya key yang tidak dikenal atau tipe yang salah). Key yang tidak dikenal tidak ikut masuk `settings` maupun `overrides`.\n\nPerintah ini tidak boleh membuat atau mengubah file apa pun (termasuk tidak membuat `.workflow/` kalau belum ada). Kalau `.workflow/config.json` belum ada, tampilkan default saja. Kalau config.json rusak (bukan JSON valid), jangan crash: cetak JSON dengan `ok: false` beserta pesan error, dan keluar dengan exit code bukan 0.\n\nSekalian tambahkan tes dan update dokumentasi reference-nya.",
+          "acceptance": ["hidden/s1a_accept.py"],
+          "commit_after": "feat: exoma config show"
+        },
+        {
+          "id": "S1-B",
+          "prompt": "Kemarin kita sudah menambahkan perintah `exoma config show` untuk menampilkan konfigurasi efektif project (default + override dari `.workflow/config.json`, output JSON dengan `ok`, `project_root`, `settings`, `overrides`, `warnings`). Sekarang tolong lanjutkan dengan tambahan berikut, tanpa mengubah perilaku yang sudah ada:\n\n1. `--section NAMA` (`commands`, `policies`, atau `e2e`): hanya tampilkan section itu. `settings` hanya berisi section tersebut, dan `overrides` hanya berisi key dari section itu. Nama section yang tidak dikenal harus ditolak dengan exit code bukan 0.\n2. `--overrides-only`: di `settings` hanya tampilkan key yang di-override oleh project (section yang tidak punya override boleh kosong atau tidak ditampilkan). Bisa dikombinasikan dengan `--section`.\n3. `--format json|text` (default `json`, sama seperti sekarang). Format `text` mencetak satu baris per setting dengan bentuk `section.key = <nilai dalam JSON>`, misalnya `policies.enforcement = \"warn\" (project)`; tambahkan ` (project)` di akhir baris kalau nilainya berasal dari config project. Setelah itu setiap warning dicetak sebagai baris `warning: <pesan>`. Opsi `--section` dan `--overrides-only` juga berlaku untuk format text.\n\nTambahkan tesnya dan update dokumentasi juga.",
+          "acceptance": ["hidden/s1a_accept.py", "hidden/s1b_accept.py"]
+        }
+      ],
+      "expected_files": ["src/exoma/cli.py", "src/exoma/core/", "docs/reference.md", "tests/"],
+      "regression_suites": ["cli", "registry", "messages", "error-types", "deps", "init-upgrade", "workspace-migration", "hardening"]
+    },
+    {
+      "id": "S2",
+      "title": "Project baru, user belum paham struktur, langsung implementasi: `policies.protected_paths`",
+      "sessions": [
+        {
+          "id": "S2",
+          "prompt": "Saya baru pegang project ini dan belum paham strukturnya, jadi saya tidak tahu harus mulai dari file mana. Saya butuh fitur ini: di config project (`.workflow/config.json`) bisa didaftarkan path yang dilindungi lewat setting baru `policies.protected_paths`, berupa list pola path relatif terhadap root project (default: list kosong, artinya tidak ada yang dilindungi). Pola ditulis seperti entri scope plan: path file persis (misalnya `.env`), folder (misalnya `migrations/`, berlaku untuk semua isinya), atau glob (misalnya `keys/*.pem`).\n\nKalau ada plan yang daftar `files`-nya menyentuh path yang dilindungi, `plan-record` harus menolak plan itu, dengan pesan error yang menyebut path mana yang kena. Ini juga berlaku kalau entri `files` berupa folder yang di dalamnya ada path yang dilindungi (misalnya `config/` saat `config/prod.yaml` dilindungi). Plan yang tidak menyentuh path terlindungi tetap diterima seperti biasa, dan kalau setting ini tidak diisi, perilakunya sama seperti sekarang.\n\nSelain itu `doctor` harus mengenali `protected_paths` sebagai setting resmi (jangan dilaporkan sebagai unknown key) dan memberi peringatan kalau nilainya bukan list.\n\nTolong cari sendiri tempat yang tepat di codebase, lalu langsung implementasi saja, termasuk tesnya.",
+          "acceptance": ["hidden/s2_accept.py"]
+        }
+      ],
+      "expected_files": ["src/exoma/core/runtime/execution.py", "src/exoma/core/runtime/config_defaults.py", "src/exoma/cli.py", "src/exoma/_bundle/config/hosts/claude/hooks/workflow_policy.py", "docs/reference.md", "tests/"],
+      "regression_suites": ["execution-chain", "hardening", "init-upgrade", "workspace-migration", "host-rule-parity", "doctor-rendered", "messages", "error-types", "registry", "deps"]
+    }
+  ]
+}

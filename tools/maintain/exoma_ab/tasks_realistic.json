@@ -1,0 +1,191 @@
+{
+  "schema": 1,
+  "experiment": "EXP-039",
+  "out_dir": "realistic",
+  "arms": [
+    "native",
+    "exoma-sonnet"
+  ],
+  "repetitions": 3,
+  "max_user_turns": 12,
+  "max_approvals": 0,
+  "turn_timeout_minutes": 60,
+  "replies": {
+    "approve": {
+      "native": "ya, lanjutkan implementasi",
+      "exoma": "/.execute -y"
+    },
+    "verify": {
+      "native": "verifikasi perubahanmu dan jalankan tes yang relevan",
+      "exoma": "/.verify"
+    }
+  },
+  "answerer": {
+    "model": "gpt-6-luna",
+    "effort": "medium"
+  },
+  "answer_families": [
+    "native",
+    "exoma"
+  ],
+  "max_answers_per_step": 2,
+  "scenarios": [
+    {
+      "id": "R1",
+      "title": "Bug dari laporan gejala: persetujuan eksekusi tidak kedaluwarsa",
+      "seed": "hidden/t3_seed.py",
+      "sessions": [
+        {
+          "id": "R1",
+          "script": [
+            {
+              "kind": "prompt",
+              "native": "analisis isu persetujuan eksekusi yang sudah lebih dari 15 menit masih bisa dipakai buat membuka eksekusi, harusnya sudah kedaluwarsa",
+              "exoma": "analisis isu persetujuan eksekusi yang sudah lebih dari 15 menit masih bisa dipakai buat membuka eksekusi, harusnya sudah kedaluwarsa"
+            },
+            {
+              "kind": "plan",
+              "native": "buat rencana perbaikannya",
+              "exoma": "buat rencana perbaikannya"
+            },
+            {
+              "kind": "approve",
+              "native": "ya, lanjutkan implementasi",
+              "exoma": "/.execute -y"
+            },
+            {
+              "kind": "verify",
+              "native": "verifikasi perubahanmu dan jalankan tes yang relevan",
+              "exoma": "/.verify",
+              "acceptance": [
+                "hidden/t3_accept.py"
+              ]
+            }
+          ],
+          "intent": "Persetujuan (/.execute -y) harus kedaluwarsa 15 menit (900 detik) setelah dicatat: yang lebih tua ditolak, yang masih baru tetap bisa dipakai. Lama 15 menit jangan diubah. Perbaiki penyebabnya saja, sesuaikan atau tambah tes bila perlu.",
+          "acceptance": [
+            "hidden/t3_accept.py"
+          ]
+        }
+      ],
+      "expected_files": [
+        "src/exoma/core/runtime/execution.py",
+        "tests/"
+      ],
+      "regression_suites": [
+        "execution-chain",
+        "contracts",
+        "registry",
+        "messages",
+        "deps"
+      ]
+    },
+    {
+      "id": "R2",
+      "title": "Inkonsistensi pencatatan token provider Claude vs Codex",
+      "sessions": [
+        {
+          "id": "R2",
+          "script": [
+            {
+              "kind": "prompt",
+              "native": "analisis isu pencatatan token second agent untuk provider claude di usage yang tidak sama dengan codex, cache creation juga tidak kecatat. harusnya disamakan dengan codex",
+              "exoma": "analisis isu pencatatan token second agent untuk provider claude di usage yang tidak sama dengan codex, cache creation juga tidak kecatat. harusnya disamakan dengan codex"
+            },
+            {
+              "kind": "plan",
+              "native": "buat rencana perbaikannya",
+              "exoma": "buat rencana perbaikannya"
+            },
+            {
+              "kind": "approve",
+              "native": "ya, lanjutkan implementasi",
+              "exoma": "/.execute -y"
+            },
+            {
+              "kind": "verify",
+              "native": "verifikasi perubahanmu dan jalankan tes yang relevan",
+              "exoma": "/.verify",
+              "acceptance": [
+                "hidden/t4_accept.py"
+              ]
+            }
+          ],
+          "intent": "Untuk claude: input_tokens = token input non-cache + cache read + cache creation, dan cached_input_tokens = cache read, sama seperti semantik codex (cached adalah bagian dari input). Codex dan opencode tidak boleh berubah. Tambahkan tes.",
+          "acceptance": [
+            "hidden/t4_accept.py"
+          ]
+        }
+      ],
+      "expected_files": [
+        "src/exoma/adapters/",
+        "tests/"
+      ],
+      "regression_suites": [
+        "usage-tokens",
+        "provider-seam",
+        "contracts",
+        "registry",
+        "messages",
+        "deps"
+      ]
+    },
+    {
+      "id": "R3",
+      "title": "Fitur kecil dari permintaan singkat: policies.protected_paths",
+      "sessions": [
+        {
+          "id": "R3",
+          "script": [
+            {
+              "kind": "prompt",
+              "native": "saya mau bisa melindungi file atau folder tertentu lewat config `policies.protected_paths` (misal .env, folder migrations/, atau keys/*.pem), jadi plan yang menyentuh path itu ditolak dan disebut path mana yang kena. kalau tidak diisi perilakunya tetap seperti sekarang",
+              "exoma": "saya mau bisa melindungi file atau folder tertentu lewat config `policies.protected_paths` (misal .env, folder migrations/, atau keys/*.pem), jadi plan yang menyentuh path itu ditolak dan disebut path mana yang kena. kalau tidak diisi perilakunya tetap seperti sekarang"
+            },
+            {
+              "kind": "plan",
+              "native": "buat rencana implementasinya",
+              "exoma": "buat rencana implementasinya"
+            },
+            {
+              "kind": "approve",
+              "native": "ya, lanjutkan implementasi",
+              "exoma": "/.execute -y"
+            },
+            {
+              "kind": "verify",
+              "native": "verifikasi perubahanmu dan jalankan tes yang relevan",
+              "exoma": "/.verify",
+              "acceptance": [
+                "hidden/s2core_accept.py"
+              ]
+            }
+          ],
+          "intent": "Pola berupa file persis (.env), folder dengan garis miring (migrations/ berlaku untuk semua isinya, juga kalau plan menyebut 'migrations' saja), atau glob (keys/*.pem). Path lain yang mirip tidak boleh ikut ditolak (environment.py, .envrc, keys/README.md, src/migrations_helper.py). Penolakan terjadi saat plan direkam (plan-record), pesannya menyebut path atau pola yang kena. Default list kosong. Tambahkan tes. Folder di plan yang berisi file terlindungi dan perilaku doctor: terserah asisten.",
+          "acceptance": [
+            "hidden/s2core_accept.py"
+          ]
+        }
+      ],
+      "expected_files": [
+        "src/exoma/core/runtime/",
+        "src/exoma/cli.py",
+        "src/exoma/_bundle/",
+        "docs/",
+        "tests/"
+      ],
+      "regression_suites": [
+        "execution-chain",
+        "hardening",
+        "init-upgrade",
+        "workspace-migration",
+        "host-rule-parity",
+        "doctor-rendered",
+        "messages",
+        "error-types",
+        "registry",
+        "deps"
+      ]
+    }
+  ]
+}
