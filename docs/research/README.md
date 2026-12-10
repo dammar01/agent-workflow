@@ -27,7 +27,10 @@ counterpart `EXP-033`) records quality-gated evidence reuse (see
 [1.4.0 knowledge re-run](../evaluation/followup-1.4.0-rerun/README.md) and
 [1.4.0 weak-cache probe](../evaluation/stage2-1.4.0-rerun/README.md)); `EXP-031` (`H-030`)
 records the replay that chose its uncited-decay defaults on `05b9d25`
-([calibration](../evaluation/decay-calibration-2026-12-09/README.md)).
+([calibration](../evaluation/decay-calibration-2026-12-09/README.md)). `EXP-040` (`H-037`)
+pairs it task by task against `1.3.3` on three masked real projects and finds no arm that
+separates the builds; `CASE-037` records the codex Windows sandbox confound that run had to
+detect (see [paired 1.3.3 vs 1.4.0](../evaluation/paired-1.3.3-vs-1.4.0/README.md)).
 `EXP-028`..`EXP-030` re-run the knowledge and experience-transfer evaluations on Exoma
 `1.3.3` (`3f9c73ad`) with a corrected follow-up harness (see
 [7-project summary](../evaluation/exp023-7proj-2026-12-06/README.md)). `EXP-023`..`EXP-027`,
@@ -259,6 +262,7 @@ the check fails when it is stale. Research questions per record: [questions.md](
 | [CASE-034](real-cases/CASE-034-codex-host-cannot-submit-exoma-job-outside-workspace.yaml) | Codex as Exoma main host cannot submit a delegated job when the global job guard is outside its writable workspace | negative | implemented | observed | — |
 | [CASE-035](real-cases/CASE-035-ticket-publication-and-held-out-replay-results.yaml) | Held-out tests rejected one published ticket candidate and left another unscored | mixed | not_applicable | observed | — |
 | [CASE-036](real-cases/CASE-036-real-use-exoma.yaml) | Real-use Exoma cohort (0.3.0 to 1.2.3) — task outcomes, session cost, and test reuse across 16 projects | mixed | implemented | observed | — |
+| [CASE-037](real-cases/CASE-037-codex-windows-sandbox-confounds-real-project-runs.yaml) | On Windows the codex sandbox fails the second agent's first command, so knowledge arms can run without their sidecars and calls fail without error text | negative | not_applicable | observed | — |
 | [DEC-001](decisions/DEC-001-verify-browser-delegated.yaml) | `/.verify-browser` is a delegated command | accepted | implemented | validated | dd70afd |
 | [DEC-004](decisions/DEC-004-data-e2e-only-test-attribute.yaml) | `data-e2e` is the only test attribute | accepted | implemented | observed | dd70afd |
 | [DEC-005](decisions/DEC-005-repeat-brake-releases-on-change.yaml) | The repeat brake releases on a project change and is remembered as knowledge | accepted | implemented | observed | dd70afd |
@@ -353,6 +357,7 @@ the check fails when it is stale. Research questions per record: [questions.md](
 | [EXP-032](experiments/EXP-032-knowledge-arm-rerun-on-exoma-1-4-0.yaml) | Six-arm knowledge isolation re-run on Exoma 1.4.0 with uncited decay and quality-gated reuse | completed | not_applicable | observed | — |
 | [EXP-033](experiments/EXP-033-anchor-only-reuse-serves-weak-cache-on-exoma-1-3-3.yaml) | Distractor facts and a weak cached warmup on Exoma 1.3.3 (Stage 2 probe EXP-A2b) | completed | not_applicable | observed | — |
 | [EXP-034](experiments/EXP-034-quality-gated-reuse-refuses-weak-cache-on-exoma-1-4-0.yaml) | Distractor facts and a weak cached warmup on Exoma 1.4.0 with quality-gated reuse | completed | not_applicable | observed | — |
+| [EXP-040](experiments/EXP-040-paired-real-project-exoma-1-3-3-vs-1-4-0.yaml) | Paired real-project comparison of Exoma 1.3.3 and 1.4.0 on frozen tasks and sources | completed | not_applicable | observed | — |
 | [H-004](hypotheses/H-004-stored-knowledge-reduces-reexploration.yaml) | Stored repository knowledge reduces repeated exploration | closed | not_applicable | observed | — |
 | [H-014](hypotheses/H-014-work-accepted-on-main-is-mostly-correct.yaml) | Work that entered main in real use is mostly correct and of acceptable quality | closed | not_applicable | partially_validated | — |
 | [H-019](hypotheses/H-019-bash-launcher-no-slower-than-powershell-hooks.yaml) | On Windows, the bash launcher of a hook (Git Bash + Python) costs no more wall time than its PowerShell 5.1 flavour | closed | not_applicable | rejected | — |
@@ -364,6 +369,7 @@ the check fails when it is stale. Research questions per record: [questions.md](
 | [H-029](hypotheses/H-029-decomposition-scaling-curve-and-fanout.yaml) | Two-agent serial decomposition improves cross-module signal over single-agent CLI while K-subagent fan-out degrades net efficiency on bounded repositories | closed | not_applicable | observed | — |
 | [H-030](hypotheses/H-030-tiered-uncited-decay-raises-citation-precision.yaml) | Tiered uncited decay raises fact citation precision without evicting cited facts | closed | not_applicable | observed | — |
 | [H-031](hypotheses/H-031-quality-gated-reuse-refuses-weak-cached-answers.yaml) | Evidence reuse gated only on anchor freshness serves a weak stored answer; a quality check refuses it | closed | not_applicable | observed | — |
+| [H-037](hypotheses/H-037-exoma-1-4-0-matches-1-3-3-on-real-projects.yaml) | On real projects Exoma 1.4.0 does not lower task outcomes against 1.3.3 in any knowledge arm | closed | not_applicable | observed | — |
 | [SYN-005](synthesis/SYN-005-literature-to-exoma-1-3-1-architecture-mapping.yaml) | Literature-to-architecture-to-evidence mapping for Exoma 1.3.1 problem-solving and knowledge utilization | final | not_applicable | not_validated | — |
 | [SYN-006](synthesis/SYN-006-exoma-1-4-x-architecture-and-governance-blueprint.yaml) | Empirical Stage 0-2 findings on Exoma 1.3.3 and architecture blueprint for v1.4.x epistemic governance | final | not_implemented | observed | — |
 | [LIT-001](literature/LIT-001-raven-harness-of-harnesses.yaml) | Raven: The Harness of Harnesses for Composable Agentic Intelligence | — | not_applicable | not_validated | — |

@@ -731,6 +731,7 @@ def _test_runner_hardening(kexp) -> None:
         )
 
     _test_sandbox_failure_handling(kexp)
+    _test_sidecar_read_and_pairing(kexp)
 
 
 def _write_codex_session(home: Path, cwd: Path, started: str, outputs: list[str]) -> Path:
@@ -942,3 +943,320 @@ def _test_sandbox_failure_handling(kexp) -> None:
         if old_env is not None:
             os.environ["AW_EXP_WORKSPACE_ROOT"] = old_env
         kexp.set_workspace_root(None)
+
+
+def _write_codex_calls(home: Path, cwd: Path, started: str, calls: list[tuple[str, str, str]]) -> Path:
+    """A codex rollout with tool calls and their outputs: (call type, call input, output text)."""
+    day = home / "sessions" / started[:4] / started[5:7] / started[8:10]
+    day.mkdir(parents=True, exist_ok=True)
+    path = day / f"rollout-calls-{len(list(day.iterdir()))}.jsonl"
+    lines = [json.dumps({"timestamp": started, "type": "session_meta", "payload": {"cwd": str(cwd), "timestamp": started}})]
+    for idx, (kind, spec, output) in enumerate(calls):
+        field = "input" if kind == "custom_tool_call" else "arguments"
+        out_kind = "custom_tool_call_output" if kind == "custom_tool_call" else "function_call_output"
+        lines.append(json.dumps({"timestamp": started, "type": "response_item", "payload": {"type": kind, "call_id": f"k{idx}", field: spec}}))
+        lines.append(json.dumps({"timestamp": started, "type": "response_item", "payload": {"type": out_kind, "call_id": f"k{idx}", "output": [{"type": "input_text", "text": output}]}}))
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def _test_sidecar_read_and_pairing(kexp) -> None:
+    """Sidecar reads are detected from codex logs, an unread call in a memory/knowledge arm is
+    repeated with the workspace's Exoma state restored, warmups and per-task rows are recorded,
+    reports carry the Exoma build, merge refuses mixed builds, and --compare pairs two builds
+    task by task with symmetric exclusions."""
+    import os
+    import time
+    from datetime import datetime, timezone
+
+    read_cmd = "const r = await tools.exec_command({cmd:\"Get-Content -LiteralPath '.workflow/data/sessions/s1/runtime/leads.json'\",workdir:\"E:\\\\x\"})"
+    launch_fail = "Script failed\nScript error:\nexec_command failed: CreateProcessWithLogonW failed: 267"
+    not_found = "Script completed\nOutput:\nGet-Content : Cannot find path 'C:\\x\\runtime\\leads.json' because it does not exist."
+    read_ok = "Script completed\nWall time 1.0 seconds\nOutput:\n{\"leads\": []}"
+
+    with tempfile.TemporaryDirectory(prefix="aw-kexp-sidecar-") as tmp:
+        root = Path(tmp)
+        home = root / "codex-home"
+        old_home = os.environ.get("CODEX_HOME")
+        os.environ["CODEX_HOME"] = str(home)
+        try:
+            # 1. Detection: no log -> None; failed or missing reads -> unread; any clean read -> read.
+            since = time.time()
+            now = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+            ws_none, ws_fail, ws_recover, ws_func, ws_noread = (root / n for n in ("n", "f", "r", "fc", "nr"))
+            for ws in (ws_none, ws_fail, ws_recover, ws_func, ws_noread):
+                ws.mkdir()
+            assert_true(kexp.codex_sidecar_read(ws_none, since) is None, "no codex log -> sidecar None")
+            _write_codex_calls(home, ws_fail, now, [("custom_tool_call", read_cmd, launch_fail), ("custom_tool_call", read_cmd, not_found)])
+            assert_true(kexp.codex_sidecar_read(ws_fail, since) == "unread", "launch failure then path-not-found -> unread")
+            _write_codex_calls(home, ws_recover, now, [("custom_tool_call", read_cmd, launch_fail), ("custom_tool_call", read_cmd, read_ok)])
+            assert_true(kexp.codex_sidecar_read(ws_recover, since) == "read", "a later clean read -> read")
+            _write_codex_calls(home, ws_func, now, [("function_call", "{\"command\": \"cat C:\\\\w\\\\runtime\\\\facts.json\"}", "{\"facts\": []}")])
+            assert_true(kexp.codex_sidecar_read(ws_func, since) == "read", "function_call with a backslash path -> read")
+            _write_codex_calls(home, ws_noread, now, [("custom_tool_call", "rg -n token src", read_ok)])
+            assert_true(kexp.codex_sidecar_read(ws_noread, since) == "unread", "a session that never asks for the sidecars -> unread")
+            assert_true(kexp.codex_sidecar_read(ws_recover, since + 3600) is None, "sessions before `since` are ignored")
+            assert_true(kexp.codex_sandbox_signal(ws_fail, since) == "launch_failed", "sandbox tiers still read after the refactor")
+
+            # Content check (harness path, with session_id): read only when text from every
+            # non-empty sidecar of that session appears in a tool output.
+            fact = "invoice totals are recomputed by RecalculateInvoiceJob nightly"
+            knowledge = {"title": "Billing", "body": "Tenant billing runs through the BillingCycleService pipeline"}
+
+            def _session(ws: Path, sid: str, facts, know) -> None:
+                rt = Path(workflow_paths(ws)["sessions_dir"]) / f"{sid}--abc123" / "runtime"
+                rt.mkdir(parents=True, exist_ok=True)
+                (rt / "leads.json").write_text("null", encoding="utf-8")
+                (rt / "facts.json").write_text(json.dumps(facts, indent=2), encoding="utf-8")
+                (rt / "knowledge.json").write_text(json.dumps(know, indent=2), encoding="utf-8")
+
+            ws_c1, ws_c2, ws_c3, ws_c4 = (root / n for n in ("c1", "c2", "c3", "c4"))
+            for ws in (ws_c1, ws_c2, ws_c3, ws_c4):
+                ws.mkdir()
+                _session(ws, "s_fk", [fact], [knowledge])
+                _session(ws, "s_fk_r1", ["a different retry fact that must not be matched"], [])
+            both = "Script completed\nOutput:\n[\n  \"" + fact + "\"\n]\n[{\"title\": \"Billing\", \"body\": \"" + knowledge["body"] + "\"}]"
+            _write_codex_calls(home, ws_c1, now, [("custom_tool_call", "$p='E:\\\\w'; Get-Content (Join-Path $p 'x')", "Get-Content : Cannot find path 'y' because it does not exist.\n" + both)])
+            assert_true(kexp.codex_sidecar_read(ws_c1, since, "s_fk") == "read", "content from every non-empty sidecar seen -> read, whatever the command or error text around it")
+            _write_codex_calls(home, ws_c2, now, [("custom_tool_call", "Get-Content runtime/facts.json", "Script completed\nOutput:\n" + fact)])
+            assert_true(kexp.codex_sidecar_read(ws_c2, since, "s_fk") == "unread", "facts read but knowledge.json never seen -> unread")
+            _write_codex_calls(home, ws_c3, now, [("custom_tool_call", "Get-Content runtime/leads.json", launch_fail)])
+            assert_true(kexp.codex_sidecar_read(ws_c3, since, "s_fk") == "unread", "a failed read shows no sidecar text -> unread")
+            _session(ws_c4, "s_empty", [], [])
+            _write_codex_calls(home, ws_c4, now, [("custom_tool_call", "rg x", read_ok)])
+            assert_true(kexp.codex_sidecar_read(ws_c4, since, "s_empty") == "empty", "sidecars with nothing in them -> empty")
+            assert_true(kexp.codex_sidecar_read(ws_c4, since, "s_missing") == "empty", "a session without sidecar files -> empty")
+        finally:
+            if old_home is None:
+                os.environ.pop("CODEX_HOME", None)
+            else:
+                os.environ["CODEX_HOME"] = old_home
+
+        # 2. Retry on unread sidecars with the workspace's Exoma state restored before each repeat.
+        ws = root / "ws"
+        data = Path(workflow_paths(ws)["data_dir"])
+        (data / "sessions").mkdir(parents=True)
+        (data / "facts.jsonl").write_text("seed\n", encoding="utf-8")
+        usage = Path(workflow_paths(ws)["usage_stream"])
+        usage.write_text("", encoding="utf-8")
+        state_root = root / "state-root"
+        kexp.set_workspace_root(state_root)
+        orig_raw = kexp._run_delegated_task_raw
+        try:
+            seen: list[str] = []
+            plan = {"reads": ["unread", "unread", "read"]}
+
+            def _sidecar_flaky(repo, bash, *, session_id, command, prompt, timeout):
+                seen.append(session_id)
+                n = len(seen) - 1
+                with (data / "evidence.jsonl").open("a", encoding="utf-8") as fh:
+                    fh.write(f"attempt{n}\n")
+                (data / "facts.jsonl").write_text(f"seed\nlearned{n}\n", encoding="utf-8")
+                (data / "sessions" / f"s{n}").mkdir(exist_ok=True)
+                with usage.open("a", encoding="utf-8") as fh:
+                    fh.write(json.dumps({"actual_input_tokens": 10}) + "\n")
+                return {"ok": True, "usage": {"actual_input_tokens": 10}, "wall_seconds": 1.0,
+                        "sandbox_suspected": True, "sandbox_signal": "launch_failed", "sidecar_read": plan["reads"][n]}
+
+            ckpt = root / "sidecar.jsonl"
+            budget = kexp.CallBudget(checkpoint=ckpt, run_id="sc")
+            kexp.set_active_budget(budget)
+            kexp._run_delegated_task_raw = _sidecar_flaky
+            out = kexp.run_delegated_task(ws, "bash", session_id="main_exp_PA_memory_eval_0", command="analyze", prompt="p", timeout=1.0, require_sidecar=True)
+            assert_true(
+                seen == ["main_exp_PA_memory_eval_0", "main_exp_PA_memory_eval_0_r1", "main_exp_PA_memory_eval_0_r2"]
+                and out["attempt"] == 2 and out["sidecar_read"] == "read" and out["sidecar_required"] is True,
+                f"unread sidecars are repeated until read: {seen} {out.get('attempt')} {out.get('sidecar_read')}",
+            )
+            assert_true(
+                (data / "evidence.jsonl").read_text(encoding="utf-8") == "attempt2\n"
+                and (data / "facts.jsonl").read_text(encoding="utf-8") == "seed\nlearned2\n",
+                "state left by the disrupted attempts is rolled back before each repeat",
+            )
+            assert_true(
+                len(usage.read_text(encoding="utf-8").splitlines()) == 3
+                and sorted(p.name for p in (data / "sessions").iterdir()) == ["s0", "s1", "s2"],
+                "the usage stream and session logs are kept across restores",
+            )
+            assert_true(not any(state_root.iterdir()), f"saved state is removed afterwards: {list(state_root.iterdir())}")
+            rows = [json.loads(line) for line in ckpt.read_text(encoding="utf-8").splitlines()]
+            assert_true(
+                [r.get("sidecar_read") for r in rows] == ["unread", "unread", "read"]
+                and all(r.get("sidecar_required") is True for r in rows)
+                and budget.consecutive_sandbox_failures == 0,
+                f"checkpoint records sidecar reads; a read resets the sandbox counter: {rows} {budget.consecutive_sandbox_failures}",
+            )
+            plan["reads"] = ["unread"] * 6
+            seen.clear()
+            kexp.run_delegated_task(ws, "bash", session_id="s_never", command="analyze", prompt="p", timeout=1.0, require_sidecar=True)
+            assert_true(len(seen) == 3 and budget.consecutive_sandbox_failures == 3, f"unread after every retry counts toward the sandbox cap: {budget.consecutive_sandbox_failures}")
+            seen.clear()
+            kexp.set_active_budget(None)
+            out = kexp.run_delegated_task(ws, "bash", session_id="s_baseline", command="analyze", prompt="p", timeout=1.0)
+            assert_true(seen == ["s_baseline"] and out["sidecar_required"] is False, "without require_sidecar an unread call is not repeated")
+        finally:
+            kexp._run_delegated_task_raw = orig_raw
+            kexp.set_active_budget(None)
+            kexp.set_workspace_root(None)
+
+        ca = kexp.summarize_checkpoint(ckpt)
+        assert_true(
+            ca["sidecar_read_calls"] == 1 and ca["sidecar_unread_calls"] == 5 and ca["sidecar_unread_required_calls"] == 5,
+            f"summarize_checkpoint counts sidecar reads: {ca}",
+        )
+        agg = kexp._aggregate_rows([
+            {"ok": True, "sidecar_read": "read"},
+            {"ok": True, "sidecar_read": "unread"},
+            {"ok": True, "sidecar_read": "empty"},
+            {"ok": True, "sidecar_read": None},
+        ])
+        pooled = kexp._pool_summary_buckets([agg, {"tasks": 1, "passed": 0}])
+        assert_true(
+            agg["sidecar_read_tasks"] == 1 and agg["sidecar_unread_tasks"] == 1 and agg["sidecar_empty_tasks"] == 1
+            and pooled["sidecar_read_tasks"] == 1 and pooled["sidecar_unread_tasks"] == 1 and pooled["sidecar_empty_tasks"] == 1,
+            f"aggregates count sidecar read/unread/empty and pool them: {agg} {pooled}",
+        )
+        empty_ckpt = root / "empty.jsonl"
+        empty_ckpt.write_text(
+            json.dumps({"ok": True, "sidecar_read": "empty", "sidecar_required": True, "session_id": "x"}) + "\n"
+            + json.dumps({"ok": True, "sidecar_read": "empty", "session_id": "y"}) + "\n",
+            encoding="utf-8",
+        )
+        ca_empty = kexp.summarize_checkpoint(empty_ckpt)
+        assert_true(
+            ca_empty["sidecar_empty_calls"] == 2 and ca_empty["sidecar_empty_required_calls"] == 1,
+            f"summarize_checkpoint counts empty sidecar checks, and those in arms that need them: {ca_empty}",
+        )
+        assert_true(
+            kexp.warmup_record({"ok": True, "sidecar_read": "unread"})["valid"] is False
+            and kexp.warmup_record({"ok": True, "sidecar_read": "read", "attempt": 1}) == {"ok": True, "sidecar_read": "read", "sandbox_signal": None, "attempt": 1, "valid": True}
+            and kexp.warmup_record(None)["valid"] is False,
+            "warmup validity needs ok and no unread sidecars",
+        )
+
+        # 3. Task digests, source fingerprints and the Exoma build stamp.
+        task = kexp.ExpTask("t1", "analyze", "why", ("a.py",), (("x",),), "diagnosis")
+        other = kexp.ExpTask("t1", "analyze", "why not", ("a.py",), (("x",),), "diagnosis")
+        assert_true(kexp.task_digest(task) == kexp.task_digest(task) != kexp.task_digest(other), "task digest is stable and prompt-sensitive")
+        metrics_row = kexp._extract_metrics(task, {"ok": True, "sidecar_read": "read"}, {"passed": True, "signal_score": 1.0, "file_coverage": 1.0, "certified_citations": 1, "total_citations": 1})
+        assert_true(metrics_row["task_digest"] == kexp.task_digest(task) and metrics_row["sidecar_read"] == "read", "rows carry digest and sidecar state")
+        src = root / "src"
+        src.mkdir()
+        _git(src, "init", "-q")
+        _git(src, "config", "user.email", "t@example.invalid")
+        _git(src, "config", "user.name", "t")
+        (src / "a.py").write_text("x = 1\n", encoding="utf-8")
+        _git(src, "add", "-A")
+        _git(src, "commit", "-qm", "init")
+        facts = Path(workflow_paths(src)["facts_store"])
+        facts.parent.mkdir(parents=True, exist_ok=True)
+        facts.write_text("{\"claim\": \"a\"}\n", encoding="utf-8")
+        fp1 = kexp.source_fingerprint(src)
+        assert_true(fp1 == kexp.source_fingerprint(src) and re.fullmatch(r"[0-9a-f]{16}", fp1), f"fingerprint is stable: {fp1}")
+        facts.write_text("{\"claim\": \"b\"}\n", encoding="utf-8")
+        assert_true(kexp.source_fingerprint(src) != fp1, "fingerprint changes with the source facts")
+        build = kexp.exoma_build()
+        assert_true(build["version"] and build["commit"] and re.fullmatch(r"[0-9a-f]{12}", build["commit"]), f"exoma_build reads version and commit: {build}")
+
+        # 4. Reports, merge and --compare.
+        def _row(idx, *, ok=True, passed=True, sidecar="read", signal="none", tokens=100):
+            return {"index": idx, "task_digest": f"d{idx:015d}", "kind": "diagnosis", "ok": ok, "passed": passed,
+                    "reuse_outcome": "miss", "sandbox_signal": signal, "sidecar_read": sidecar, "signal_score": 1.0 if passed else 0.5,
+                    "file_coverage": 1.0, "input_tokens": tokens, "cached_input_tokens": 0, "output_tokens": 10,
+                    "duration_seconds": 5.0, "attempt": 0}
+
+        def _report(commit, memory_rows, baseline_rows, *, warm_valid=True, fingerprint="0123456789abcdef"):
+            summary = {"baseline": kexp._aggregate_rows(baseline_rows), "memory": kexp._aggregate_rows(memory_rows)}
+            return {
+                "experiment_id": "EXP-023", "mode": "real", "timestamp": "2026-12-09T00:00:00Z",
+                "provider": "codex", "model": "m", "effort": "medium",
+                "exoma": {"version": "1.4.0", "commit": commit}, "projects_count": 1,
+                "per_project": {"PA": {"summary": summary}}, "summary": summary,
+                "by_project": {"PA": {
+                    "source_fingerprint": fingerprint,
+                    "task_rows": {"baseline": baseline_rows, "memory": memory_rows},
+                    "warmup": {"memory": {"ok": True, "sidecar_read": "read", "sandbox_signal": "none", "attempt": 0, "valid": warm_valid}},
+                }},
+            }
+
+        rep_a = _report("aaaaaaaaaaaa",
+                        [_row(0, passed=True), _row(1, passed=True), _row(2, passed=False, tokens=300)],
+                        [_row(0, ok=False, passed=False, sidecar=None), _row(1, sidecar=None)])
+        rep_b = _report("bbbbbbbbbbbb",
+                        [_row(0, passed=False), _row(1, sidecar="unread"), _row(2, passed=True, tokens=100)],
+                        [_row(0, sidecar=None), _row(1, sidecar=None, signal="shell_fallback")])
+        pa, pb = root / "a.json", root / "b.json"
+        metrics.write_export(kexp.build_export_report(rep_a), pa, forbidden=["secret-repo"])
+        metrics.write_export(kexp.build_export_report(rep_b), pb, forbidden=["secret-repo"])
+        paired = kexp.compare_paired_reports(pa, pb)
+        mem, base = paired["by_arm"]["memory"], paired["by_arm"]["baseline"]
+        assert_true(
+            mem["pairs"] == 3 and mem["valid_pairs"] == 2 and mem["excluded"] == {"sidecar_unread": 1}
+            and mem["a_only_passed"] == 1 and mem["b_only_passed"] == 1 and mem["sign_test_p"] == 1.0
+            and mem["mean_delta_input_tokens"] == -100.0,
+            f"memory pairs: one sidecar exclusion, one win each, token delta B-A: {mem}",
+        )
+        assert_true(
+            mem["shell_fallback_pairs"] == 0 and mem["without_shell_fallback"]["valid_pairs"] == 2
+            and mem["without_shell_fallback"]["b_only_passed"] == 1
+            and mem["a_sidecar_empty"] == 0 and mem["b_sidecar_empty"] == 0,
+            f"without shell fallbacks the sensitivity subset equals the compared pairs: {mem}",
+        )
+        assert_true(
+            base["valid_pairs"] == 1 and base["excluded"] == {"failed_call": 1}
+            and base["shell_fallback_pairs"] == 1 and base["a_shell_fallback"] == 0 and base["b_shell_fallback"] == 1
+            and base["without_shell_fallback"]["valid_pairs"] == 0,
+            f"a failed call is excluded; a shell fallback stays in and is left out only of the sensitivity subset: {base}",
+        )
+        metrics.write_export(paired, root / "paired.json", forbidden=["secret-repo"])
+        table = kexp.format_paired_table(paired)
+        assert_true("Sensitivity" in table and "shell_fallback=1 (A 0, B 1)" in table, f"paired table renders both views: {table}")
+
+        rep_b_warm = _report("bbbbbbbbbbbb", [_row(0), _row(1), _row(2)], [_row(0, sidecar=None), _row(1, sidecar=None)], warm_valid=False)
+        pbw = root / "bw.json"
+        metrics.write_export(kexp.build_export_report(rep_b_warm), pbw)
+        mem_w = kexp.compare_paired_reports(pa, pbw)["by_arm"]["memory"]
+        assert_true(mem_w["excluded"] == {"warmup_invalid": 3}, f"an invalid warmup excludes the whole arm: {mem_w}")
+
+        def _refused(path_b, what):
+            try:
+                kexp.compare_paired_reports(pa, path_b)
+            except ValueError:
+                return
+            raise AssertionError(f"--compare must refuse {what}")
+
+        same = root / "same.json"
+        metrics.write_export(kexp.build_export_report(_report("aaaaaaaaaaaa", [_row(0), _row(1), _row(2)], [_row(0), _row(1)])), same)
+        _refused(same, "two reports of the same Exoma build")
+        moved = root / "moved.json"
+        metrics.write_export(kexp.build_export_report(_report("cccccccccccc", [_row(0), _row(1), _row(2)], [_row(0), _row(1)], fingerprint="fedcba9876543210")), moved)
+        _refused(moved, "a different source fingerprint")
+        other_task = _report("cccccccccccc", [_row(0), _row(1), _row(2)], [_row(0), _row(1)])
+        other_task["by_project"]["PA"]["task_rows"]["memory"][2]["task_digest"] = "ffffffffffffffff"
+        changed = root / "changed.json"
+        metrics.write_export(kexp.build_export_report(other_task), changed)
+        _refused(changed, "a different task at the same index")
+        unstamped = _report("cccccccccccc", [_row(0), _row(1), _row(2)], [_row(0), _row(1)])
+        unstamped.pop("exoma")
+        legacy = root / "legacy.json"
+        metrics.write_export(kexp.build_export_report(unstamped), legacy)
+        _refused(legacy, "a report without an Exoma build stamp")
+
+        merged = kexp.merge_real_reports([pa, pa])
+        assert_true(
+            merged["exoma"] == rep_a["exoma"] and sorted(merged["by_project"]) == ["PA", "PB"]
+            and merged["by_project"]["PB"]["source_fingerprint"] == "0123456789abcdef",
+            f"merge keeps the build stamp and relabels per-project detail: {sorted(merged.get('by_project') or {})}",
+        )
+        try:
+            kexp.merge_real_reports([pa, pb])
+        except ValueError as exc:
+            assert_true("Exoma" in str(exc), f"mixed-build refusal names Exoma: {exc}")
+        else:
+            raise AssertionError("merge_real_reports must refuse reports from different Exoma builds")
+        try:
+            kexp.merge_real_reports([pa, legacy])
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("merge_real_reports must refuse mixing stamped and unstamped reports")

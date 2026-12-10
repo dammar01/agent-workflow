@@ -1,0 +1,70 @@
+schema_version: 3
+id: CASE-037
+title: On Windows the codex sandbox fails the second agent's first command, so knowledge arms can run without their sidecars and calls fail without error text
+recorded_on: 2026-12-10
+visibility: sanitized
+environment: maintainer_development
+repository_identity: agent-workflow
+evidence_tier: controlled_experiment
+
+context: |
+  Real-project runs of `tools/maintain/run_knowledge_exp.py` with codex as the second agent
+  (EXP-029 on 1.3.3, the first 1.4.0 runs) showed calls that ended `ok=false` with 0 tokens and
+  no error text, unevenly across arms. Exoma passes facts and knowledge to the second agent as
+  sidecar files (`runtime/leads.json`, `facts.json`, `knowledge.json`) that it must read itself.
+task: |
+  Find why those calls failed, and whether calls that returned had in fact used the facts and
+  knowledge their arm was meant to test.
+workflow: |
+  The codex session logs (`~/.codex/sessions`) of each experiment workspace were matched to
+  the harness calls by working directory and start time, and their tool calls and outputs were
+  counted. The harness was then changed to record per call a sandbox tier and whether sidecar
+  text appeared in any tool output, and to repeat disrupted calls (EXP-040 setup), and the
+  paired run of EXP-040 was made with it.
+observation: |
+  - The sandboxed command launch fails with `CreateProcessWithLogonW failed: 267`, mostly when
+    a command carries a `workdir` (about 19% of such commands against about 3% without, in the
+    sessions of 2026-12-09); the shell can then start outside the workspace and be refused
+    (`Set-Location : Access is denied`, `rg` reporting `Access is denied. (os error 5)`).
+  - The first command of a session is usually the sidecar read, issued with a relative path:
+    it failed in every one of 66 sessions in an outside-`%TEMP%` root on 2026-12-09. Codex
+    mostly recovered with absolute paths; when it did not, the call still returned grounded
+    evidence and ended `ok`, so a `memory` or `full-knowledge` call ran without its knowledge
+    while counted as that arm.
+  - Workspaces under `%TEMP%` showed the disruption far more often (about 22% of all sessions
+    and most experiment sessions, against about 3% for project roots on `E:`); a call whose
+    answer had no grounded evidence was refused by Exoma and surfaced as `ok=false`, 0 tokens,
+    no error text — the pattern EXP-029 recorded (9 of 77 calls).
+  - Exoma's codex adapter tags the failure only when no command succeeded and no anchor is
+    grounded, so recovered calls carry no sign of it in the Exoma result.
+  - With detection and repeats in place (EXP-040): 12 and 13 required calls per build first
+    returned `unread` and were repeated; after repeats 2 task calls and 1 warmup stayed unread
+    and were excluded; `launch_failed` or `shell_fallback` appeared in 52/70 and 54/72 calls.
+evidence:
+  source: |
+    The harness checkpoints (one JSON row per call: sandbox tier, sidecar state, attempt,
+    Exoma error type) and the codex session logs of the experiment workspaces, 2026-12-06 to
+    2026-12-10, on the maintainer's Windows 11 machine; project names masked.
+  counted_by: main agent
+  counted_on: 2026-12-10
+outcome: negative
+unexpected_behavior:
+  - "Codex issues the sidecar read with a relative path plus `workdir` although Exoma's prompt names the files by absolute path."
+  - "A call that never read its sidecars still returns grounded evidence and passes Exoma's checks, so the omission is invisible without the codex session log."
+limitations:
+  - One machine, one codex CLI release (0.173.0), one model; other Windows setups may differ.
+  - The `workdir` and location rates come from one day's sessions and pattern matching on tool output.
+  - The cause inside codex's Windows sandbox is not established; only the observable failure and its effect on the runs are.
+related: [CASE-016, CASE-021, EXP-029, EXP-040]
+related_notes: |
+  Same codex Windows sandbox as CASE-016 and CASE-021, a different failure: those concern
+  resumed threads; this one the launch of individual commands in fresh sessions.
+
+implementation:
+  version: 1.4.0
+  feature: real-project knowledge experiment harness (tools/maintain/run_knowledge_exp.py)
+
+disposition:
+  implementation_status: not_applicable
+  validation_status: observed
+questions: [RQ-06]

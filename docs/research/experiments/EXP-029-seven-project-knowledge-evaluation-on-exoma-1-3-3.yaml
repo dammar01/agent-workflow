@@ -76,9 +76,10 @@ threats_to_validity:
   - "Projects were run one at a time and merged, not as one batch; provider variance across days is not controlled."
   - "Inputs are private: figures are recountable on the maintainer machine only."
   - "The export records no Exoma pin; `3f9c73ad` is taken from the evaluation README."
+  - "Later result (2026-12-10, CASE-037): the 9 failed calls match a codex Windows sandbox failure in `%TEMP%` workspaces (the sandboxed command launch failed, the answer carried no grounded evidence and Exoma refused it). Calls that returned may also have run without reading their sidecar facts and knowledge, which this run did not record, so arm differences here may understate the stored knowledge's effect. EXP-040 repeats the comparison with that detected and handled."
 
 outcome: partially_supported
-related: [EXP-023, EXP-028]
+related: [EXP-023, EXP-028, CASE-037, EXP-040]
 disposition:
   implementation_status: not_applicable
   validation_status: observed

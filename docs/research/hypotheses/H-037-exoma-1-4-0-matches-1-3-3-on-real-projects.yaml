@@ -1,0 +1,48 @@
+schema_version: 3
+id: H-037
+title: On real projects Exoma 1.4.0 does not lower task outcomes against 1.3.3 in any knowledge arm
+date: 2026-12-10
+status: closed
+outcome: inconclusive
+provenance:
+  type: synthesized
+  confidence: low
+  basis: "EXP-032 and EXP-034 (1.4.0 matched or beat 1.3.3 on the synthetic micro-corpus and closed the weak-cache gap); real-project runs had not compared the two builds on the same tasks and sources."
+
+statement: |
+  On the same real-project tasks and the same frozen sources, Exoma 1.4.0 (tiered uncited
+  decay, `context_changed` and quality-gated evidence reuse) passes no fewer task pairs than
+  Exoma 1.3.3 in the `baseline`, `memory` and `full-knowledge` arms.
+motivation: |
+  Exoma 1.4.0 changes fact ranking and evidence reuse. The synthetic micro-corpus runs (EXP-032,
+  EXP-034) showed no regression and a closed weak-cache gap, but a five-file corpus says little
+  about real repositories, and the earlier real-project runs (EXP-029 on 1.3.3) could not be
+  set against a 1.4.0 run on the same tasks and sources. Whether the new reuse checks cost
+  quality or tokens on real work was open.
+sources: [EXP-029, EXP-032, EXP-034]
+external_sources: []
+counter_evidence: []
+expected_effect: |
+  Per arm, 1.4.0 passes about as many paired tasks as 1.3.3, with no arm where 1.3.3 wins
+  significantly more pairs; 1.4.0 records `context_changed` or `low_quality` reuse outcomes
+  that 1.3.3 cannot.
+
+success_criteria:
+  primary_metric: "Per-arm passes on compared task pairs and the two-sided exact sign test over discordant pairs (EXP-040)"
+  supported_when: "Every arm has at least 30 compared pairs, no arm's sign test favours 1.3.3 at p < 0.05, and 1.4.0 passes at least as many compared pairs as 1.3.3 minus 10% of the compared pairs."
+  rejected_when: "Any arm's sign test favours 1.3.3 at p < 0.05."
+  data_recorded: true
+  data_source: "docs/evaluation/paired-1.3.3-vs-1.4.0/compare.json"
+
+experiments: [EXP-040]
+limitations:
+  - "The success criteria were written after EXP-040 had run; the prediction itself comes from EXP-032 and EXP-034, recorded before it."
+  - "With 12-18 compared pairs per arm the run cannot meet the 30-pair floor, so neither outcome is reachable except a large regression; `inconclusive` is the only honest reading."
+  - "Three private projects, six tasks each, one provider/model (codex `gpt-6-luna`, `effort: medium`), one run per build."
+  - "The codex Windows sandbox disrupted most calls on both builds (CASE-037); disrupted calls that still read their sidecars are compared, and the subset without disruption is too small to read."
+related_decisions: []
+
+disposition:
+  implementation_status: not_applicable
+  validation_status: observed
+questions: [RQ-06]

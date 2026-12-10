@@ -1,0 +1,113 @@
+schema_version: 3
+id: EXP-040
+title: Paired real-project comparison of Exoma 1.3.3 and 1.4.0 on frozen tasks and sources
+date: 2026-12-10
+status: completed
+hypothesis: H-037
+version_under_test: "Exoma 1.3.3 (3f9c73ad, run through a `uv run --with` overlay) against Exoma 1.4.0 candidate (dbc21fcc, the pin in pyproject.toml); each report records its build"
+
+objective: |
+  Compare the two Exoma builds task by task on real projects, with the same tasks, the same
+  frozen sources and the same provider, so that only the runtime differs, and with calls the
+  codex Windows sandbox disrupted (CASE-037) detected and handled the same way on both builds.
+
+setup: |
+  `tools/maintain/run_knowledge_exp.py --mode real`, three private projects (masked `PA`,
+  `PB`, `PC`), six tasks per project frozen once in a local tasks file (one `near_repeat`, five
+  `diagnosis`, derived from each project's knowledge), arms `baseline`, `memory` and
+  `full-knowledge`, `codex` / `gpt-6-luna` / `effort: medium`, workspaces under a root outside
+  `%TEMP%` (`--workspace-root`), `--max-tokens 9000000` per run. `PA` and `PB` were read from a
+  frozen copy (one clone at a fixed HEAD plus a copy of its facts and knowledge) because the
+  live projects changed during an earlier attempt; `PC` was read live and its source did not
+  change between the two builds' runs.
+  Harness changes made for this run (not in EXP-029 or EXP-032):
+  - `sidecar_read` per call: whether text from every non-empty sidecar Exoma wrote for the
+    session (`runtime/facts.json`, `knowledge.json`, `leads.json`) appears in a codex tool
+    output (`read`, `unread`, or `empty` when the sidecars carry nothing).
+  - A `memory`/`full-knowledge` call or warmup that returned `unread`, or failed with a codex
+    sandbox launch sign, is repeated up to twice with the workspace's Exoma state restored first.
+  - Each report records its Exoma build and a source fingerprint per project (hash of HEAD,
+    facts and knowledge); `--merge` refuses mixed builds; `--compare` pairs two reports task by
+    task and refuses differing fingerprints, task digests or settings.
+
+method: |
+  Per project the two builds ran back to back, in alternating order (`PA` 1.3.3 then 1.4.0,
+  `PB` 1.4.0 then 1.3.3, `PC` 1.3.3 then 1.4.0), each as
+  `uv run [--with "exoma @ git+…@3f9c73ad…"] python tools/maintain/run_knowledge_exp.py --mode real --projects-root <frozen root> --projects <name> --tasks-file <frozen tasks> --provider codex --model gpt-6-luna --effort medium --workspace-root <root> --max-tokens 9000000 --checkpoint <ckpt> --output-json <report>`,
+  then `--merge` per build and `--compare <1.3.3> <1.4.0>`.
+  A task pair is compared when both calls returned and, in `memory`/`full-knowledge`, both read
+  their sidecars after a warmup that did; excluded pairs are counted by reason. A pair where a
+  codex shell fell back outside the workspace (`shell_fallback`) stays in and is reported as a
+  covariate, with the statistics repeated over the pairs without one. Deltas are 1.4.0 minus
+  1.3.3; the sign test is two-sided and exact over discordant pairs.
+
+arms:
+  - name: baseline
+    description: "Fresh workspace per task, no facts, no project knowledge."
+  - name: memory
+    description: "Seeded sanitized facts, one warmup call, then the tasks in one workspace; no project knowledge."
+  - name: full-knowledge
+    description: "Seeded facts and project knowledge, one warmup call, then the tasks in one workspace."
+
+metrics:
+  - name: compared_pair_passes
+    definition: Passes per build over compared task pairs, pairs passed by only one build, and the exact sign test p over those discordant pairs.
+    unit: task pairs
+  - name: mean_paired_delta
+    definition: Mean of 1.4.0 minus 1.3.3 over compared pairs for signal score, file coverage and input tokens.
+    unit: ratio or tokens per task
+  - name: arm_pass_rate
+    definition: Passed tasks over all 18 tasks per arm and build, with the Wilson 95% interval from the export.
+    unit: ratio over tasks
+
+results:
+  summary: |
+    All 18 tasks per arm and build ended with a returned call (4 failed attempts per build were
+    repeated). Compared pairs: `baseline` 18/18, `memory` 16/18 (2 `sidecar_unread`, one per
+    build), `full-knowledge` 12/18 (all 6 `PB` pairs excluded: the 1.3.3 warmup never read its
+    sidecars in three attempts, confirmed in the codex logs). Passes on compared pairs, 1.3.3
+    then 1.4.0: `baseline` 7 and 7 (3 pairs passed by each build only, sign p 1.0); `memory` 11
+    and 9 (2 by 1.3.3 only, p 0.5); `full-knowledge` 6 and 8 (1 by 1.3.3 only, 3 by 1.4.0 only,
+    p 0.625). Mean input-token delta per compared task: `baseline` +17,464, `memory` +17,731,
+    `full-knowledge` -9,301. At least one side fell back outside the workspace in 13, 11 and 10
+    of the compared pairs; the pairs without one (5, 5 and 2) are too few to read. 1.4.0
+    recorded `context_changed` on the `full-knowledge` `near_repeat` task of `PA` and `PB`, where
+    1.3.3 recorded `no_prior` (`PA`) and `hit` (`PB`, an excluded pair); on `PC` 1.3.3 recorded
+    `no_prior` and 1.4.0 `hit`. `memory` reused on the `near_repeat` task of all three projects
+    on both builds.
+    In `memory`/`full-knowledge` every final call read its sidecars except the excluded ones;
+    no call returned `empty` there.
+  data_source: docs/evaluation/paired-1.3.3-vs-1.4.0/compare.json, results-1.3.3.json and results-1.4.0.json (call accounting from the local checkpoints, summarized in that folder's README)
+  figures:
+    - {metric: compared_pair_passes, arm: baseline, value: "18/18 compared; 7 vs 7; 1.3.3-only 3, 1.4.0-only 3; sign p 1.0; signal delta 0.0, coverage delta -0.056, input tokens +17,464"}
+    - {metric: compared_pair_passes, arm: memory, value: "16/18 compared (sidecar_unread 2); 11 vs 9; 1.3.3-only 2, 1.4.0-only 0; sign p 0.5; signal delta -0.0625, input tokens +17,731"}
+    - {metric: compared_pair_passes, arm: full-knowledge, value: "12/18 compared (warmup_invalid 6); 6 vs 8; 1.3.3-only 1, 1.4.0-only 3; sign p 0.625; signal delta +0.056, input tokens -9,301"}
+    - {metric: arm_pass_rate, arm: baseline, value: "1.3.3 7/18 (CI95 [0.203, 0.6138]); 1.4.0 7/18 (CI95 [0.203, 0.6138])"}
+    - {metric: arm_pass_rate, arm: memory, value: "1.3.3 12/18 (CI95 [0.4375, 0.8372]); 1.4.0 10/18 (CI95 [0.3372, 0.7544])"}
+    - {metric: arm_pass_rate, arm: full-knowledge, value: "1.3.3 11/18 (CI95 [0.3862, 0.797]); 1.4.0 13/18 (CI95 [0.4913, 0.875])"}
+    - {metric: mean_paired_delta, value: "pairs without a shell fallback on either side: baseline 5 (1 vs 1), memory 5 (5 vs 3, p 0.5), full-knowledge 2 (2 vs 1)"}
+
+interpretation: |
+  No arm separates the builds: every sign test is far from significance, and the `baseline`
+  arm, which no stored knowledge touches, already shows 6 of 18 pairs flipping between runs and
+  a +17k token shift, which bounds the run-to-run noise. The `memory` and `full-knowledge`
+  differences point in opposite directions and are within that noise. The run shows no
+  regression from 1.4.0 at this size, not that the builds are equivalent. The one
+  build-specific signal is a reuse outcome only 1.4.0 can record: `context_changed` on two
+  `full-knowledge` tasks, where 1.3.3 reused once and found no prior evidence once; one run
+  per build does not show whether it changes task outcomes.
+
+threats_to_validity:
+  - "Small sample: 12-18 compared pairs per arm from three projects and one run per build; a difference of a few pairs is within the noise the `baseline` arm shows."
+  - "The codex Windows sandbox disrupted most calls on both builds (`launch_failed` or `shell_fallback` in 52/70 and 54/72 calls); disrupted calls that read their sidecars are compared, so some answers come from sessions with refused commands (CASE-037)."
+  - "The sidecar check is lenient: text from a sidecar seen in any tool output counts as read, so a matching line reached another way would count too."
+  - "`PC` was not frozen; its source fingerprint matched across the two builds' runs, so its tasks ran on the same HEAD, facts and knowledge."
+  - "Within an arm, tasks share one workspace, so facts and evidence accumulate in task order, the same order on both builds."
+  - "Inputs are private to the maintainer machine; the masked reports and checkpoints are recountable there only."
+
+outcome: inconclusive
+related: [EXP-029, EXP-032, EXP-034, CASE-037]
+disposition:
+  implementation_status: not_applicable
+  validation_status: observed
+questions: [RQ-06]

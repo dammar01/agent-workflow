@@ -20,7 +20,10 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 import contextlib
+import hashlib
+import importlib.metadata
 import json
+import math
 import os
 import re
 import shutil
@@ -1016,6 +1019,19 @@ def sandbox_suspected_from_signal(signal: str | None) -> bool | None:
     return None if signal is None else signal != "none"
 
 
+def _codex_events(lines: list[str]):
+    """The `payload` dicts of a codex rollout file's event lines (header excluded)."""
+    for line in lines[1:]:
+        try:
+            event = json.loads(line)
+            item = event.get("payload") or {}
+            item.get("type")
+        except (ValueError, AttributeError):
+            continue
+        if isinstance(item, dict):
+            yield item
+
+
 def codex_sandbox_signal(workspace: Path, since: float) -> str | None:
     """Worst codex sandbox tier seen in `workspace` since `since`.
 
@@ -1024,16 +1040,150 @@ def codex_sandbox_signal(workspace: Path, since: float) -> str | None:
     and scans every tool output. Returns `shell_fallback` over `launch_failed` over `none`;
     None when no matching session exists (another provider, or no log).
     """
+    sessions = _matched_codex_sessions(workspace, since)
+    if not sessions:
+        return None
+    worst = 0
+    for lines in sessions:
+        for item in _codex_events(lines):
+            if item.get("type") not in _TOOL_OUTPUT_TYPES:
+                continue
+            text = json.dumps(item.get("output"), ensure_ascii=False).lower()
+            if any(sign in text for sign in _SHELL_FALLBACK_SIGNS):
+                return SANDBOX_SIGNAL_TIERS[2]
+            if any(sign in text for sign in _LAUNCH_FAILED_SIGNS):
+                worst = max(worst, 1)
+    return SANDBOX_SIGNAL_TIERS[worst]
+
+
+# Exoma hands the second agent its memory/knowledge as sidecar files (`runtime/leads.json`,
+# `runtime/facts.json`) that it must read itself. On Windows codex often issues that read with
+# a relative path plus `workdir`, the sandboxed launch fails, and some sessions never read them:
+# the call still returns evidence, so a memory/knowledge arm silently ran without its knowledge.
+_SIDECAR_PATH = re.compile(r"runtime[\\/]+(?:leads|facts)\.json", re.I)
+_TOOL_CALL_TYPES = ("function_call", "custom_tool_call", "local_shell_call")
+_READ_FAILED_SIGNS = (
+    "script failed",
+    "exec_command failed",
+    "cannot find path",
+    "does not exist",
+    "no such file",
+    "access is denied",
+    "createprocess",
+)
+SIDECAR_READ_STATES = ("read", "unread", "empty")
+# Sidecars Exoma writes per session (`runtime/<name>`); `knowledge.json` carries the reviewed
+# project knowledge, `facts.json` the runtime facts, `leads.json` the graph leads.
+_SIDECAR_FILES = ("leads.json", "facts.json", "knowledge.json")
+_SNIPPET_RUN = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_ ]{22,}[A-Za-z0-9_]")
+_SNIPPETS_PER_FILE = 8
+
+
+def _json_strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _json_strings(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _json_strings(item)
+
+
+def _sidecar_snippets(workspace: Path, session_id: str) -> dict[str, list[str]]:
+    """Distinctive text runs from each non-empty sidecar Exoma wrote for `session_id`.
+
+    Session directories are `<session_id>` or `<session_id>--<hash>`; a retry id such as
+    `<session_id>_r1` is a different session and is not matched.
+    """
+    sessions_dir = Path(workflow_paths(workspace)["sessions_dir"])
+    if not sessions_dir.is_dir():
+        return {}
+    out: dict[str, list[str]] = {}
+    for sdir in sessions_dir.iterdir():
+        if sdir.name != session_id and not sdir.name.startswith(f"{session_id}--"):
+            continue
+        for name in _SIDECAR_FILES:
+            try:
+                data = json.loads((sdir / "runtime" / name).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            snippets: list[str] = []
+            for text in _json_strings(data):
+                match = _SNIPPET_RUN.search(text)
+                if match:
+                    snippets.append(match.group(0)[:40])
+                if len(snippets) >= _SNIPPETS_PER_FILE:
+                    break
+            if snippets:
+                out.setdefault(name, []).extend(snippets)
+    return out
+
+
+def _output_text(item: dict) -> str:
+    """Plain text of a codex tool output (a string, or a list of `{type, text}` parts)."""
+    output = item.get("output")
+    if isinstance(output, str):
+        return output
+    if isinstance(output, list):
+        return "\n".join(str(part.get("text") or "") for part in output if isinstance(part, dict))
+    return json.dumps(output, ensure_ascii=False)
+
+
+def codex_sidecar_read(workspace: Path, since: float, session_id: str | None = None) -> str | None:
+    """Whether codex read Exoma's sidecar files in `workspace` since `since`.
+
+    With `session_id` (the harness path) the check is by content: `read` when text from every
+    non-empty sidecar Exoma wrote for that session appears in some tool output, `unread` when
+    any did not, `empty` when the session's sidecars carry nothing. Content beats parsing the
+    commands: codex reads the files many ways (relative or absolute paths, several files per
+    command, `Join-Path`), and a sidecar's own text can contain words that look like errors.
+    Without `session_id` it falls back to the command check: `read` when a tool call naming
+    `runtime/leads.json` or `runtime/facts.json` returned without a failure sign.
+    None when no matching codex session exists.
+    """
+    sessions = _matched_codex_sessions(workspace, since)
+    if not sessions:
+        return None
+    if session_id is not None:
+        snippets = _sidecar_snippets(workspace, session_id)
+        if not snippets:
+            return SIDECAR_READ_STATES[2]
+        texts = "\n".join(
+            _output_text(item)
+            for lines in sessions
+            for item in _codex_events(lines)
+            if item.get("type") in _TOOL_OUTPUT_TYPES
+        )
+        seen_all = all(any(snip in texts for snip in snips) for snips in snippets.values())
+        return SIDECAR_READ_STATES[0] if seen_all else SIDECAR_READ_STATES[1]
+    for lines in sessions:
+        sidecar_calls: set[str] = set()
+        for item in _codex_events(lines):
+            kind = item.get("type")
+            if kind in _TOOL_CALL_TYPES:
+                spec = item.get("input") or item.get("arguments") or item.get("action") or ""
+                text = spec if isinstance(spec, str) else json.dumps(spec, ensure_ascii=False)
+                if _SIDECAR_PATH.search(text):
+                    sidecar_calls.add(str(item.get("call_id") or ""))
+            elif kind in _TOOL_OUTPUT_TYPES and str(item.get("call_id") or "") in sidecar_calls:
+                out = json.dumps(item.get("output"), ensure_ascii=False).lower()
+                if not any(sign in out for sign in _READ_FAILED_SIGNS):
+                    return SIDECAR_READ_STATES[0]
+    return SIDECAR_READ_STATES[1]
+
+
+def _matched_codex_sessions(workspace: Path, since: float) -> list[list[str]]:
+    """Lines of each codex rollout whose `cwd` is `workspace`, started at or after `since`."""
     sessions = _codex_home() / "sessions"
     if not sessions.is_dir():
-        return None
+        return []
     try:
         target = os.path.normcase(str(Path(workspace).resolve()))
     except OSError:
-        return None
+        return []
     since_utc = datetime.fromtimestamp(since - 5, timezone.utc)
-    matched = False
-    worst = 0
+    found: list[list[str]] = []
     for day in _session_dirs(sessions, since):
         for path in day.glob("*.jsonl"):
             try:
@@ -1064,22 +1214,8 @@ def codex_sandbox_signal(workspace: Path, since: float) -> str | None:
                         continue
             except (OSError, ValueError, TypeError):
                 continue
-            matched = True
-            for line in lines[1:]:
-                try:
-                    event = json.loads(line)
-                    item = event.get("payload") or {}
-                    kind = item.get("type")
-                except (ValueError, AttributeError):
-                    continue
-                if kind not in _TOOL_OUTPUT_TYPES:
-                    continue
-                text = json.dumps(item.get("output"), ensure_ascii=False).lower()
-                if any(sign in text for sign in _SHELL_FALLBACK_SIGNS):
-                    return SANDBOX_SIGNAL_TIERS[2]
-                if any(sign in text for sign in _LAUNCH_FAILED_SIGNS):
-                    worst = max(worst, 1)
-    return SANDBOX_SIGNAL_TIERS[worst] if matched else None
+            found.append(lines)
+    return found
 
 
 class CallBudget:
@@ -1130,8 +1266,8 @@ class CallBudget:
                 reason = f"{self.consecutive_failures} consecutive failed calls (throttle suspected)"
             if reason is None and self.consecutive_sandbox_failures >= self.max_consecutive_sandbox_failures:
                 reason = (
-                    f"{self.consecutive_sandbox_failures} consecutive failed calls with a codex sandbox "
-                    "launch failure (check --workspace-root)"
+                    f"{self.consecutive_sandbox_failures} consecutive calls disrupted by the codex sandbox "
+                    "(failed with a launch failure, or never read the required sidecars; check --workspace-root)"
                 )
             if reason is not None:
                 self.stop_reason = reason
@@ -1148,13 +1284,19 @@ class CallBudget:
         ok = bool(payload.get("ok"))
         err_text = "" if ok else str(payload.get("error") or "")
         sandbox = payload.get("sandbox_suspected")
+        sidecar = _ident(payload.get("sidecar_read"))
+        required = bool(payload.get("sidecar_required"))
         with self._lock:
             self.in_flight = max(0, self.in_flight - 1)
             self.calls += 1
             self.tokens += used
             # A codex sandbox launch failure is environmental, not provider throttling: it does
-            # not count toward the consecutive-failure (throttle) guard.
-            if ok:
+            # not count toward the consecutive-failure (throttle) guard. A call that returned but
+            # never read sidecars it needed counts as sandbox-disrupted.
+            if ok and required and sidecar == "unread":
+                self.consecutive_failures = 0
+                self.consecutive_sandbox_failures += 1
+            elif ok:
                 self.consecutive_failures = 0
                 self.consecutive_sandbox_failures = 0
             elif sandbox is True:
@@ -1182,6 +1324,10 @@ class CallBudget:
             signal = _ident(payload.get("sandbox_signal"))
             if signal:
                 row["sandbox_signal"] = signal
+            if sidecar:
+                row["sidecar_read"] = sidecar
+            if required:
+                row["sidecar_required"] = True
             if not ok:
                 row["error_category"] = _classify_error(err_text)
                 for key in ("exoma_error_type", "exoma_reason"):
@@ -1296,25 +1442,98 @@ def run_delegated_task(
     command: str,
     prompt: str,
     timeout: float,
+    require_sidecar: bool = False,
 ) -> dict:
-    """Run one delegated call, repeating it when codex's sandbox failed to launch.
+    """Run one delegated call, repeating it when codex's sandbox disrupted it.
 
-    A call that failed (`ok` false) while its codex session shows a sandbox launch failure
-    (`sandbox_suspected` true) is repeated under a fresh session id, at most
-    `MAX_SANDBOX_RETRIES` times. Every attempt is budgeted and recorded; the returned payload
-    carries `attempt` (0 for the first try).
+    A call is repeated under a fresh session id, at most `MAX_SANDBOX_RETRIES` times, when it
+    failed (`ok` false) while its codex session shows a sandbox launch failure
+    (`sandbox_suspected` true), or, with `require_sidecar`, when it returned but never read
+    Exoma's sidecar files (`sidecar_read` == `unread`): an arm that needs memory/knowledge then
+    ran without it. With `require_sidecar` the workspace's Exoma state (`.workflow/data` minus
+    sessions, reports and the usage stream) is saved first and restored before each repeat, so a
+    repeat does not inherit facts, evidence or provider threads the disrupted attempt left.
+    Every attempt is budgeted and recorded; the returned payload carries `attempt` (0 for the
+    first try) and `sidecar_required`.
     """
-    attempt = 0
-    current = session_id
-    while True:
-        payload = _run_budgeted_once(
-            repo, bash, session_id=current, command=command, prompt=prompt, timeout=timeout, attempt=attempt
-        )
-        payload["attempt"] = attempt
-        if payload.get("ok") or payload.get("sandbox_suspected") is not True or attempt >= MAX_SANDBOX_RETRIES:
-            return payload
-        attempt += 1
-        current = f"{session_id}_r{attempt}"
+    saved = _save_exoma_state(repo) if require_sidecar else None
+    try:
+        attempt = 0
+        current = session_id
+        while True:
+            payload = _run_budgeted_once(
+                repo,
+                bash,
+                session_id=current,
+                command=command,
+                prompt=prompt,
+                timeout=timeout,
+                attempt=attempt,
+                sidecar_required=require_sidecar,
+            )
+            payload["attempt"] = attempt
+            payload["sidecar_required"] = require_sidecar
+            if attempt >= MAX_SANDBOX_RETRIES or not _needs_repeat(payload, require_sidecar=require_sidecar):
+                return payload
+            if saved is not None:
+                _restore_exoma_state(repo, saved)
+            attempt += 1
+            current = f"{session_id}_r{attempt}"
+    finally:
+        if saved is not None:
+            shutil.rmtree(saved, ignore_errors=True)
+
+
+def _needs_repeat(payload: dict, *, require_sidecar: bool) -> bool:
+    if not payload.get("ok"):
+        return payload.get("sandbox_suspected") is True
+    return require_sidecar and payload.get("sidecar_read") == "unread"
+
+
+# Workspace Exoma state left out of a save/restore: per-session logs and pointers, local
+# reports, and the usage stream the harness reads token accounting from.
+_STATE_KEEP_KEYS = ("sessions_dir", "usage_stream")
+_STATE_KEEP_NAMES = ("reports",)
+
+
+def _state_kept(repo: Path) -> set[str]:
+    paths = workflow_paths(repo)
+    return {Path(paths[key]).name for key in _STATE_KEEP_KEYS} | set(_STATE_KEEP_NAMES)
+
+
+def _save_exoma_state(repo: Path) -> Path | None:
+    """Copy the workspace's `.workflow/data` (minus kept entries) beside it; None if absent."""
+    data_dir = Path(workflow_paths(repo)["data_dir"])
+    if not data_dir.is_dir():
+        return None
+    kept = _state_kept(repo)
+    saved = Path(tempfile.mkdtemp(prefix="aw-kexp-state-", dir=workspace_root()))
+    for entry in data_dir.iterdir():
+        if entry.name in kept:
+            continue
+        if entry.is_dir():
+            shutil.copytree(entry, saved / entry.name)
+        else:
+            shutil.copy2(entry, saved / entry.name)
+    return saved
+
+
+def _restore_exoma_state(repo: Path, saved: Path) -> None:
+    """Put `.workflow/data` back to `saved`, leaving the kept entries as they are."""
+    data_dir = Path(workflow_paths(repo)["data_dir"])
+    kept = _state_kept(repo)
+    for entry in list(data_dir.iterdir()):
+        if entry.name in kept:
+            continue
+        if entry.is_dir():
+            shutil.rmtree(entry)
+        else:
+            entry.unlink()
+    for entry in saved.iterdir():
+        if entry.is_dir():
+            shutil.copytree(entry, data_dir / entry.name)
+        else:
+            shutil.copy2(entry, data_dir / entry.name)
 
 
 MAX_SANDBOX_RETRIES = 2
@@ -1329,6 +1548,7 @@ def _run_budgeted_once(
     prompt: str,
     timeout: float,
     attempt: int,
+    sidecar_required: bool = False,
 ) -> dict:
     """Budget-guarded single call: reserves capacity atomically, runs one call, records it."""
     budget = _ACTIVE_BUDGET
@@ -1344,6 +1564,7 @@ def _run_budgeted_once(
                 repo, bash, session_id=session_id, command=command, prompt=prompt, timeout=timeout
             )
             payload["attempt"] = attempt
+            payload["sidecar_required"] = sidecar_required
             budget.record(session_id=session_id, command=command, payload=payload)
             recorded = True
             return payload
@@ -1419,6 +1640,7 @@ def _run_delegated_task_raw(
             "usage": after_rows[-1] if len(after_rows) > before_rows else {},
             "sandbox_signal": signal,
             "sandbox_suspected": sandbox_suspected_from_signal(signal),
+            "sidecar_read": codex_sidecar_read(repo, started_at, session_id),
             **_failure_meta(pointer),
         }
 
@@ -1448,6 +1670,7 @@ def _run_delegated_task_raw(
         "wall_seconds": wall_seconds,
         "sandbox_signal": signal,
         "sandbox_suspected": sandbox_suspected_from_signal(signal),
+        "sidecar_read": codex_sidecar_read(repo, started_at, session_id),
     }
 
 
@@ -1528,8 +1751,19 @@ def _extract_metrics(task: ExpTask, run_payload: dict, grade: dict) -> dict:
         "total_citations": grade["total_citations"],
         "sandbox_suspected": run_payload.get("sandbox_suspected"),
         "sandbox_signal": run_payload.get("sandbox_signal"),
+        "sidecar_read": run_payload.get("sidecar_read"),
         "attempt": int(run_payload.get("attempt") or 0),
+        "task_digest": task_digest(task),
     }
+
+
+def task_digest(task: ExpTask) -> str:
+    """Short hash of what a task asks and how it is graded, to check two runs posed the same task."""
+    spec = json.dumps(
+        [task.command, task.prompt, list(task.expected_files), [list(g) for g in task.signal_groups], task.kind],
+        ensure_ascii=False,
+    )
+    return hashlib.sha256(spec.encode("utf-8")).hexdigest()[:16]
 
 
 def _sandbox_degraded(row: dict) -> bool:
@@ -1580,6 +1814,12 @@ def _aggregate_rows(rows: list[dict], *, include_breakdown: bool = False) -> dic
             sorted(Counter(str(r["sandbox_signal"]) for r in rows if _ident(r.get("sandbox_signal"))).items())
         ),
         "retried_tasks": sum(1 for r in rows if int(r.get("attempt") or 0) > 0),
+        # Whether codex read Exoma's sidecar files (None for other providers: not counted).
+        "sidecar_read_tasks": sum(1 for r in rows if r.get("sidecar_read") == "read"),
+        "sidecar_unread_tasks": sum(1 for r in rows if r.get("sidecar_read") == "unread"),
+        # `empty`: the call's sidecars carried nothing (or none were found for its session);
+        # in a memory/knowledge arm a high count means the check saw nothing to verify.
+        "sidecar_empty_tasks": sum(1 for r in rows if r.get("sidecar_read") == "empty"),
         "reuse_hit_calls": len(hit_rows),
         "active_llm_calls": active_n,
         "mean_signal_score": round(statistics.mean(float(r.get("signal_score") or 0.0) for r in rows), 4) if rows else 0.0,
@@ -1693,6 +1933,9 @@ def _pool_summary_buckets(buckets: list[dict], *, include_breakdown: bool = True
         "sandbox_suspected_tasks": sum(int(b.get("sandbox_suspected_tasks") or 0) for b in buckets),
         "sandbox_degraded_tasks": sum(int(b.get("sandbox_degraded_tasks") or 0) for b in buckets),
         "retried_tasks": sum(int(b.get("retried_tasks") or 0) for b in buckets),
+        "sidecar_read_tasks": sum(int(b.get("sidecar_read_tasks") or 0) for b in buckets),
+        "sidecar_unread_tasks": sum(int(b.get("sidecar_unread_tasks") or 0) for b in buckets),
+        "sidecar_empty_tasks": sum(int(b.get("sidecar_empty_tasks") or 0) for b in buckets),
         "sandbox_signals": dict(sorted(signals.items())),
         "reuse_hit_calls": reuse_hit_calls,
         "active_llm_calls": active_calls,
@@ -1790,7 +2033,100 @@ def summarize_checkpoint(checkpoint_path: Path, *, arms: list[str] | tuple[str, 
             sorted(Counter(str(r["sandbox_signal"]) for r in rows if _ident(r.get("sandbox_signal"))).items())
         ),
         "retried_calls": sum(1 for r in rows if int(r.get("attempt") or 0) > 0),
+        "sidecar_read_calls": sum(1 for r in rows if r.get("sidecar_read") == "read"),
+        "sidecar_unread_calls": sum(1 for r in rows if r.get("sidecar_read") == "unread"),
+        "sidecar_unread_required_calls": sum(
+            1 for r in rows if r.get("sidecar_read") == "unread" and r.get("sidecar_required")
+        ),
+        "sidecar_empty_calls": sum(1 for r in rows if r.get("sidecar_read") == "empty"),
+        "sidecar_empty_required_calls": sum(
+            1 for r in rows if r.get("sidecar_read") == "empty" and r.get("sidecar_required")
+        ),
         "by_arm": by_arm,
+    }
+
+
+def exoma_build() -> dict:
+    """The Exoma build this process imports: version and, for a git install, its commit."""
+    try:
+        dist = importlib.metadata.distribution("exoma")
+    except importlib.metadata.PackageNotFoundError:
+        return {"version": None, "commit": None}
+    commit = None
+    try:
+        direct = json.loads(dist.read_text("direct_url.json") or "{}")
+        commit = _ident(str((direct.get("vcs_info") or {}).get("commit_id") or "")[:12])
+    except (ValueError, AttributeError):
+        commit = None
+    return {"version": _ident(dist.version), "commit": commit}
+
+
+def source_fingerprint(src_repo: Path) -> str:
+    """Short hash of what a real-project run reads from `src_repo`: HEAD, facts and knowledge.
+
+    Two runs meant as a pair must start from the same fingerprint; the raw commit and file
+    contents never leave the machine.
+    """
+    h = hashlib.sha256()
+    try:
+        h.update(_git(src_repo, "rev-parse", "HEAD").encode("utf-8"))
+    except RuntimeError:
+        h.update(b"no-head")
+    facts = workflow_paths(src_repo)["facts_store"]
+    h.update(b"\0facts\0")
+    if Path(facts).is_file():
+        h.update(Path(facts).read_bytes())
+    kdir = knowledge_store.knowledge_dir(src_repo)
+    h.update(b"\0knowledge\0")
+    if kdir.is_dir():
+        for path in sorted(p for p in kdir.rglob("*") if p.is_file()):
+            h.update(path.relative_to(kdir).as_posix().encode("utf-8") + b"\0")
+            h.update(path.read_bytes())
+    return h.hexdigest()[:16]
+
+
+_TASK_ROW_NUMBERS = (
+    "signal_score",
+    "file_coverage",
+    "input_tokens",
+    "cached_input_tokens",
+    "output_tokens",
+    "duration_seconds",
+    "attempt",
+)
+
+
+def task_rows(rows: list[dict]) -> list[dict]:
+    """Export-safe per-task rows (index, digest, outcome, cost, disruption) for paired analysis."""
+    out = []
+    for idx, row in enumerate(rows):
+        item = {
+            "index": idx,
+            "task_digest": _ident(row.get("task_digest")),
+            "kind": _ident(row.get("kind")),
+            "ok": bool(row.get("ok")),
+            "passed": bool(row.get("passed")),
+            "reuse_outcome": _ident(row.get("reuse_outcome")),
+            "sandbox_signal": _ident(row.get("sandbox_signal")),
+            "sidecar_read": _ident(row.get("sidecar_read")),
+        }
+        for key in _TASK_ROW_NUMBERS:
+            item[key] = row.get(key) if isinstance(row.get(key), (int, float)) else 0
+        out.append(item)
+    return out
+
+
+def warmup_record(payload: dict | None) -> dict:
+    """Export-safe warmup outcome; `valid` is false when it failed or never read its sidecars."""
+    payload = payload or {}
+    ok = bool(payload.get("ok"))
+    sidecar = _ident(payload.get("sidecar_read"))
+    return {
+        "ok": ok,
+        "sidecar_read": sidecar,
+        "sandbox_signal": _ident(payload.get("sandbox_signal")),
+        "attempt": int(payload.get("attempt") or 0),
+        "valid": ok and sidecar != "unread",
     }
 
 
@@ -1809,8 +2145,14 @@ def merge_real_reports(report_paths: list[Path], *, checkpoint_path: Path | None
 
     arm_order: list[str] = list((loaded[0].get("summary") or {}).keys())
     per_project: dict[str, dict] = {}
+    by_project: dict[str, dict] = {}
     arm_buckets: dict[str, list[dict]] = {arm: [] for arm in arm_order}
     proj_idx = 0
+    # Reports from different Exoma builds must never pool. Reports that predate the stamp
+    # (none carries `exoma`) may still merge among themselves.
+    builds = {json.dumps(rep.get("exoma"), sort_keys=True) for rep in loaded}
+    if len(builds) > 1:
+        raise ValueError("refusing to merge reports from different or unrecorded Exoma builds")
 
     for idx, rep in enumerate(loaded):
         for k in ("experiment_id", "mode", "provider", "model", "effort"):
@@ -1824,13 +2166,16 @@ def merge_real_reports(report_paths: list[Path], *, checkpoint_path: Path | None
         if list((rep.get("summary") or {}).keys()) != arm_order:
             raise ValueError(f"report #{idx + 1} has mismatched arms: {list((rep.get('summary') or {}).keys())}")
 
-        for _old_label, proj_entry in proj_map.items():
+        details = rep.get("by_project") if isinstance(rep.get("by_project"), dict) else {}
+        for old_label, proj_entry in proj_map.items():
             proj_summary = proj_entry.get("summary") if isinstance(proj_entry, dict) and "summary" in proj_entry else proj_entry
             if not isinstance(proj_summary, dict):
                 raise ValueError(f"report #{idx + 1} has invalid per_project summary")
             new_label = f"P{metrics.project_letters(proj_idx)}"
             proj_idx += 1
             per_project[new_label] = {"summary": proj_summary}
+            if isinstance(details.get(old_label), dict):
+                by_project[new_label] = details[old_label]
             for arm in arm_order:
                 arm_buckets[arm].append(proj_summary[arm])
 
@@ -1846,6 +2191,10 @@ def merge_real_reports(report_paths: list[Path], *, checkpoint_path: Path | None
         "per_project": per_project,
         "summary": merged_summary,
     }
+    if loaded[0].get("exoma") is not None:
+        merged["exoma"] = loaded[0]["exoma"]
+    if by_project:
+        merged["by_project"] = by_project
     if checkpoint_path is not None:
         merged["call_accounting"] = summarize_checkpoint(checkpoint_path, arms=arm_order)
     return merged
@@ -1870,7 +2219,190 @@ def build_export_report(report: dict) -> dict:
         }
     if isinstance(report.get("call_accounting"), dict):
         out["call_accounting"] = report["call_accounting"]
+    if isinstance(report.get("exoma"), dict):
+        out["exoma"] = report["exoma"]
+    if isinstance(report.get("by_project"), dict):
+        out["by_project"] = report["by_project"]
     return out
+
+
+# Arms whose memory/knowledge reaches the second agent only through Exoma's sidecar files.
+KNOWLEDGE_ARMS = ("memory", "full-knowledge")
+
+
+def _pair_exclusion(arm: str, row_a: dict, row_b: dict, warm_a: dict | None, warm_b: dict | None) -> str | None:
+    """Why a task pair cannot be compared (first reason that applies), or None when it can.
+
+    A codex `shell_fallback` (some commands ran outside the workspace and were refused) is not
+    a reason: such a call still returned and, in memory/knowledge arms, read its sidecars. It is
+    a covariate instead, reported through the `without_shell_fallback` sensitivity subset.
+    """
+    if not (row_a.get("ok") and row_b.get("ok")):
+        return "failed_call"
+    if arm in KNOWLEDGE_ARMS:
+        if "unread" in (row_a.get("sidecar_read"), row_b.get("sidecar_read")):
+            return "sidecar_unread"
+        if not ((warm_a or {}).get("valid") and (warm_b or {}).get("valid")):
+            return "warmup_invalid"
+    return None
+
+
+def sign_test_p(wins: int, losses: int) -> float:
+    """Two-sided exact sign test over discordant pairs (ties dropped)."""
+    n = wins + losses
+    if n == 0:
+        return 1.0
+    tail = sum(math.comb(n, i) for i in range(min(wins, losses) + 1)) / 2**n
+    return round(min(1.0, 2 * tail), 4)
+
+
+def _shell_fallback_pair(row_a: dict, row_b: dict) -> bool:
+    return "shell_fallback" in (row_a.get("sandbox_signal"), row_b.get("sandbox_signal"))
+
+
+def _pair_stats(valid: list[tuple[dict, dict]]) -> dict:
+    """Pass counts, discordant pairs, sign test and mean deltas (B - A) over compared pairs."""
+    a_only = sum(1 for a, b in valid if a.get("passed") and not b.get("passed"))
+    b_only = sum(1 for a, b in valid if b.get("passed") and not a.get("passed"))
+
+    def mean_delta(key: str) -> float:
+        if not valid:
+            return 0.0
+        return round(statistics.mean(float(b.get(key) or 0) - float(a.get(key) or 0) for a, b in valid), 4)
+
+    return {
+        "valid_pairs": len(valid),
+        "a_passed": sum(1 for a, _ in valid if a.get("passed")),
+        "b_passed": sum(1 for _, b in valid if b.get("passed")),
+        "a_only_passed": a_only,
+        "b_only_passed": b_only,
+        "concordant": len(valid) - a_only - b_only,
+        "sign_test_p": sign_test_p(b_only, a_only),
+        "mean_delta_signal_score": mean_delta("signal_score"),
+        "mean_delta_file_coverage": mean_delta("file_coverage"),
+        "mean_delta_input_tokens": mean_delta("input_tokens"),
+        "mean_delta_duration_seconds": mean_delta("duration_seconds"),
+    }
+
+
+def _summarize_pairs(items: list[tuple[dict, dict, str | None]]) -> dict:
+    valid = [(a, b) for a, b, reason in items if reason is None]
+    clean = [(a, b) for a, b in valid if not _shell_fallback_pair(a, b)]
+    return {
+        "pairs": len(items),
+        "excluded": dict(sorted(Counter(reason for _, _, reason in items if reason).items())),
+        **_pair_stats(valid),
+        # Covariate: compared pairs where either side's shell fell back outside the workspace,
+        # per side, and the same statistics over the pairs where neither did.
+        "shell_fallback_pairs": len(valid) - len(clean),
+        "a_shell_fallback": sum(1 for a, _ in valid if a.get("sandbox_signal") == "shell_fallback"),
+        "b_shell_fallback": sum(1 for _, b in valid if b.get("sandbox_signal") == "shell_fallback"),
+        "without_shell_fallback": _pair_stats(clean),
+        # Compared pairs whose sidecar check saw nothing to verify, per side.
+        "a_sidecar_empty": sum(1 for a, _ in valid if a.get("sidecar_read") == "empty"),
+        "b_sidecar_empty": sum(1 for _, b in valid if b.get("sidecar_read") == "empty"),
+    }
+
+
+def compare_paired_reports(path_a: Path, path_b: Path) -> dict:
+    """Pair two real-mode reports task by task: same tasks and sources, different Exoma builds.
+
+    Refuses unless both reports carry the same experiment settings, an Exoma build stamp each
+    (different commits), per-project task rows, equal source fingerprints and matching task
+    digests. A pair is compared only when both calls returned and, for memory/knowledge arms,
+    both read their sidecars after a valid warmup; excluded pairs are counted by reason. Pairs
+    where a codex shell fell back outside the workspace stay in, are counted per side, and are
+    left out of the `without_shell_fallback` sensitivity figures. Deltas are B minus A.
+    """
+    rep_a = json.loads(Path(path_a).read_text(encoding="utf-8"))
+    rep_b = json.loads(Path(path_b).read_text(encoding="utf-8"))
+    for key in ("experiment_id", "mode", "provider", "model", "effort"):
+        if rep_a.get(key) != rep_b.get(key):
+            raise ValueError(f"--compare: {key} differs: {rep_a.get(key)!r} != {rep_b.get(key)!r}")
+    if rep_a.get("mode") != "real":
+        raise ValueError("--compare only supports real-mode reports")
+    build_a, build_b = rep_a.get("exoma"), rep_b.get("exoma")
+    if not (isinstance(build_a, dict) and build_a.get("commit") and isinstance(build_b, dict) and build_b.get("commit")):
+        raise ValueError("--compare: both reports need an Exoma build stamp (re-run with this harness)")
+    if build_a["commit"] == build_b["commit"]:
+        raise ValueError("--compare: both reports come from the same Exoma build")
+    proj_a, proj_b = rep_a.get("by_project"), rep_b.get("by_project")
+    if not (isinstance(proj_a, dict) and proj_a and isinstance(proj_b, dict) and proj_b):
+        raise ValueError("--compare: both reports need per-task rows (by_project)")
+    if set(proj_a) != set(proj_b):
+        raise ValueError(f"--compare: project labels differ: {sorted(proj_a)} != {sorted(proj_b)}")
+
+    arm_items: dict[str, list] = {}
+    per_project: dict[str, dict] = {}
+    for label in sorted(proj_a):
+        det_a, det_b = proj_a[label], proj_b[label]
+        fp = det_a.get("source_fingerprint")
+        if not fp or fp != det_b.get("source_fingerprint"):
+            raise ValueError(f"--compare: {label} source fingerprint differs or is missing")
+        rows_a, rows_b = det_a.get("task_rows") or {}, det_b.get("task_rows") or {}
+        if set(rows_a) != set(rows_b):
+            raise ValueError(f"--compare: {label} arms differ: {sorted(rows_a)} != {sorted(rows_b)}")
+        per_project[label] = {}
+        for arm in rows_a:
+            list_a, list_b = rows_a[arm], rows_b[arm]
+            if len(list_a) != len(list_b):
+                raise ValueError(f"--compare: {label}/{arm} task counts differ")
+            items = []
+            for row_a, row_b in zip(list_a, list_b):
+                digest = row_a.get("task_digest")
+                if not digest or digest != row_b.get("task_digest"):
+                    raise ValueError(f"--compare: {label}/{arm} task #{row_a.get('index')} differs between reports")
+                reason = _pair_exclusion(
+                    arm, row_a, row_b, (det_a.get("warmup") or {}).get(arm), (det_b.get("warmup") or {}).get(arm)
+                )
+                items.append((row_a, row_b, reason))
+            per_project[label][arm] = _summarize_pairs(items)
+            arm_items.setdefault(arm, []).extend(items)
+
+    return {
+        "experiment_id": str(rep_a.get("experiment_id") or "EXP-023"),
+        "mode": "paired",
+        "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "provider": str(rep_a.get("provider") or "unknown"),
+        "model": str(rep_a.get("model") or "unknown"),
+        "effort": str(rep_a.get("effort") or "default"),
+        "a": build_a,
+        "b": build_b,
+        "projects_count": len(per_project),
+        "by_arm": {arm: _summarize_pairs(items) for arm, items in arm_items.items()},
+        "per_project": per_project,
+    }
+
+
+def format_paired_table(report: dict) -> str:
+    a, b = report.get("a") or {}, report.get("b") or {}
+    header = (
+        "| Arm | Valid/Pairs | Excluded | Pass A | Pass B | A only | B only | Sign p | dSignal | dCov | dInTok |",
+        "| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    )
+
+    def row(arm: str, s: dict, pairs: int, excluded: str) -> str:
+        return (
+            f"| {arm} | {s['valid_pairs']}/{pairs} | {excluded} | {s['a_passed']} | {s['b_passed']} | "
+            f"{s['a_only_passed']} | {s['b_only_passed']} | {s['sign_test_p']} | {s['mean_delta_signal_score']:+.3f} | "
+            f"{s['mean_delta_file_coverage']:+.3f} | {s['mean_delta_input_tokens']:+.0f} |"
+        )
+
+    by_arm = report.get("by_arm") or {}
+    lines = [
+        f"A = Exoma {a.get('version')} ({a.get('commit')}), B = Exoma {b.get('version')} ({b.get('commit')}); deltas are B - A",
+        "",
+        "All compared pairs:",
+        *header,
+    ]
+    for arm, s in by_arm.items():
+        lines.append(row(arm, s, s["pairs"], ", ".join(f"{k}={v}" for k, v in s["excluded"].items()) or "-"))
+    lines += ["", "Sensitivity, pairs without a codex shell fallback on either side:", *header]
+    for arm, s in by_arm.items():
+        lines.append(
+            row(arm, s["without_shell_fallback"], s["valid_pairs"], f"shell_fallback={s['shell_fallback_pairs']} (A {s['a_shell_fallback']}, B {s['b_shell_fallback']})")
+        )
+    return "\n".join(lines)
 
 
 def run_dry_check(
@@ -2094,6 +2626,7 @@ def run_real_experiment(
     base_dir = Path(tempfile.mkdtemp(prefix="aw-kexp-real-", dir=workspace_root())) if keep_workspaces else Path(tmp_ctx.name)
     pooled_runs: dict[str, list[dict]] = {arm: [] for arm in arms}
     per_project: dict[str, dict] = {}
+    by_project: dict[str, dict] = {}
 
     try:
         for label, src_repo in discovered:
@@ -2101,6 +2634,7 @@ def run_real_experiment(
             # Build sanitized snapshot once per real project, then clone quickly per arm.
             base_snap = base_dir / label / "_base"
             base_snap.mkdir(parents=True, exist_ok=True)
+            fingerprint = source_fingerprint(src_repo)
             base_meta = _create_base_real_snapshot(src_repo, base_snap)
             probe_dir = base_dir / label / "_probe"
             probe_dir.mkdir(parents=True, exist_ok=True)
@@ -2124,6 +2658,7 @@ def run_real_experiment(
                 )
 
             proj_runs: dict[str, list[dict]] = {arm: [] for arm in arms}
+            warmups: dict[str, dict] = {}
             for arm in arms:
                 print(f"[EXP-023] {label} arm={arm} ({len(tasks)} tasks)...", file=sys.stderr, flush=True)
                 if arm == "baseline":
@@ -2162,16 +2697,31 @@ def run_real_experiment(
                         base_meta=base_meta,
                     )
                     w_sid = f"main_exp_{label}_{arm}_warm"
-                    run_delegated_task(
-                        ws, bash, session_id=w_sid, command=warmup_task[0], prompt=warmup_task[1], timeout=timeout
+                    # Memory/knowledge arms reach the second agent only through sidecar files, so
+                    # a call that never read them is repeated (state restored) before it counts.
+                    w_payload = run_delegated_task(
+                        ws,
+                        bash,
+                        session_id=w_sid,
+                        command=warmup_task[0],
+                        prompt=warmup_task[1],
+                        timeout=timeout,
+                        require_sidecar=True,
                     )
+                    warmups[arm] = warmup_record(w_payload)
                     if isolate_warmup_facts:
                         _reset_facts_after_warmup(src_repo, ws)
                     for idx, task in enumerate(tasks):
                         # Isolate each eval task session so provider thread continuation does not confound sidecar effects.
                         eval_sid = f"main_exp_{label}_{arm}_eval_{idx}"
                         payload = run_delegated_task(
-                            ws, bash, session_id=eval_sid, command=task.command, prompt=task.prompt, timeout=timeout
+                            ws,
+                            bash,
+                            session_id=eval_sid,
+                            command=task.command,
+                            prompt=task.prompt,
+                            timeout=timeout,
+                            require_sidecar=True,
                         )
                         grade = grade_response(ws, task, payload)
                         row = _extract_metrics(task, payload, grade)
@@ -2181,6 +2731,11 @@ def run_real_experiment(
             per_project[label] = {
                 "runs": proj_runs,
                 "summary": summarize_results(proj_runs),
+            }
+            by_project[label] = {
+                "source_fingerprint": fingerprint,
+                "task_rows": {arm: task_rows(rows) for arm, rows in proj_runs.items()},
+                "warmup": warmups,
             }
     finally:
         if tmp_ctx is not None:
@@ -2193,8 +2748,10 @@ def run_real_experiment(
         "provider": provider,
         "model": model,
         "effort": effort or "default",
+        "exoma": exoma_build(),
         "projects_count": len(discovered),
         "per_project": per_project,
+        "by_project": by_project,
         "summary": summarize_results(pooled_runs),
     }
     return report, raw_names, label_map
@@ -2224,7 +2781,15 @@ def main(argv: list[str] | None = None) -> int:
     add_budget_args(parser)
     parser.add_argument("--dry-run", action="store_true", help="verify setup/knowledge/grader locally without provider calls")
     parser.add_argument("--merge", nargs="+", type=Path, default=None, help="merge real-mode JSON reports offline without provider calls")
-    parser.add_argument("--forbidden-names", default="", help="comma-separated raw project names refused by write_export during --merge")
+    parser.add_argument(
+        "--compare",
+        nargs=2,
+        type=Path,
+        default=None,
+        metavar=("A", "B"),
+        help="pair two real-mode reports from different Exoma builds task by task, offline (deltas are B - A)",
+    )
+    parser.add_argument("--forbidden-names", default="", help="comma-separated raw project names refused by write_export during --merge/--compare")
     parser.add_argument("--show-names", action="store_true", help="print local masked-label mapping on stdout (refused with --export)")
     parser.add_argument("--export", type=Path, default=None, help="write sanitized, shareable report checked by metrics.write_export")
     parser.add_argument("--output-json", type=Path, default=None, help="local output report path (still masked for real mode)")
@@ -2262,6 +2827,23 @@ def main(argv: list[str] | None = None) -> int:
             for idx, raw in enumerate(raw_names):
                 print(f"# P{metrics.project_letters(idx)} = {raw}")
         print(json.dumps(report, indent=2))
+        return 0
+
+    if args.compare:
+        forbidden = [name.strip() for name in args.forbidden_names.split(",") if name.strip()]
+        if selected_projects:
+            forbidden.extend(p for p in selected_projects if p not in forbidden)
+        report = compare_paired_reports(*args.compare)
+        out_path = args.output_json or args.export or (
+            REPO_ROOT / ".workflow" / "data" / "reports" / f"knowledge-exp-paired-{datetime.now().strftime('%Y%m%d-%H%M%S')}.json"
+        )
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        metrics.write_export(report, out_path, forbidden=forbidden)
+        if args.export and args.export != out_path:
+            args.export.parent.mkdir(parents=True, exist_ok=True)
+            metrics.write_export(report, args.export, forbidden=forbidden)
+        print(format_paired_table(report))
+        print(f"\nPaired report written to: {out_path}")
         return 0
 
     if args.merge:
