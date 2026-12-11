@@ -6,9 +6,13 @@ status: unanswered
 what_exists: |
   Fact store (recurrence and durable facts), anchored evidence reuse, graph leads, and
   promoted knowledge are injected into exploration and reasoning prompts. Controlled
-  measurements exist (EXP-023 paired 3-arm synthetic/masked real runs and EXP-024 factorial
-  isolation/drift/provenance checks on Exoma 1.3.0), while a live longitudinal outcome-to-update
-  loop and multi-project causal generalization remain open.
+  measurements exist: EXP-023 and EXP-024 on Exoma 1.3.0 (paired arms, factorial isolation,
+  drift and provenance checks), EXP-028 and EXP-029 on 1.3.3, EXP-031 to EXP-034 on the 1.4.0
+  candidate (decay calibration replay, six-arm re-run, weak-cache probes), and EXP-040 pairing
+  1.3.3 with 1.4.0 on three masked real projects, read against CASE-037's sandbox confound.
+  Exact-context evidence reuse and quality-gated reuse work as mechanisms; injected facts can
+  distract. A live longitudinal outcome-to-update loop and multi-project causal generalization
+  remain open.
 records: [CASE-004, CASE-009, DEC-016, DEC-035, DEC-040, DEC-044, DEC-065, DEC-066, DEC-070, H-021, EXP-013, H-023, EXP-016, H-004, EXP-023, EXP-024, EXP-028, EXP-029, H-030, EXP-031, H-031, EXP-032, EXP-033, EXP-034, H-037, EXP-040, CASE-037, SYN-005, SYN-006]
 notes: |
   Converted from the questions.md table on 2026-09-29 (DEC-017); the question was first
@@ -57,5 +61,14 @@ notes: |
   sandbox let knowledge arms run without reading their sidecars and explains EXP-029's failed
   calls; earlier real-project arm differences may understate the knowledge effect. Question
   status unchanged.
+
+  2026-12-11 update: the stored data behind EXP-023/024, EXP-028 to EXP-034 and EXP-040 was
+  re-read against each record (docs/evaluation/research-closure-2026-12-11/). The recorded
+  figures match their data files; EXP-029's 9 of 77 failed calls come from a checkpoint that is
+  no longer kept and cannot be recounted. Zero-token reuse is not success by itself: EXP-024's
+  reusing arms answered 3/6 and 2/6 at 0 tokens, and EXP-033's weak cache was served 3/3 at 0
+  tokens and failed 3/3. A post-hoc strict audit of EXP-040's sidecar reads leaves `baseline`
+  and `memory` unchanged and cuts `full-knowledge` to 5 compared pairs (2 vs 3); the outcome
+  stays inconclusive. Question status unchanged.
 
   2026-11-10 maintainer closure: H-021 is rejected and EXP-013 is validated as the completed evaluation with that rejected outcome; H-023/EXP-016 is validated only for the equal-cap replay claim. Both active disposition reviews are closed. New recorded-served-facts or downstream-quality work is a separate question; persistent knowledge benefit remains unanswered and DEC-072 is not implemented by this closure.

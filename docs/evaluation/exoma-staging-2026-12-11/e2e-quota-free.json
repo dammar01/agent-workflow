@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "timestamp": "2026-12-11T03:18:35.501166+00:00",
+  "verdict": "not_run",
+  "mode": "informational",
+  "requests": [
+    {
+      "provider": "opencode",
+      "model": null
+    }
+  ],
+  "identity": {},
+  "limits_seconds": {
+    "setup": 120.0,
+    "delegated": 900.0
+  },
+  "required_stages": [],
+  "stages": {},
+  "checks": [
+    {
+      "name": "delegation not run",
+      "status": "SKIPPED",
+      "detail": "informational only; opt in via --full"
+    }
+  ],
+  "coverage": {
+    "delegated_commands": [],
+    "local_commands": [],
+    "plan_approval_execute_verify": "not_run",
+    "deployed_hooks": "not_verified",
+    "scientific_validation": "not_assessed",
+    "command_lists": "Accepted stages only; failed or timed-out attempts remain in stages.",
+    "identity_limit": "Git pin and installed metadata, not byte-for-byte package or hook verification.",
+    "cleanup_limit": "Owned process tree only; detached runtime jobs are not independently verified."
+  }
+}

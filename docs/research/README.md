@@ -21,8 +21,13 @@ decisions and deferred experiments are kept as local drafts. Publication scope i
 from scientific disposition: existing outcomes, validation and maintainer decisions remain
 in the records. A structural check does not establish scientific completion.
 
-The current pin in `pyproject.toml` and `uv.lock` is the Exoma `1.4.0` candidate `dbc21fc`.
-On it, `EXP-032` re-runs the six knowledge arms and `EXP-034` (`H-031`, with its `1.3.3`
+The current pin in `pyproject.toml` and `uv.lock` is Exoma `1.4.1` (`2ec2b48`), staged on
+2026-12-11 after its release ([receipt](../evaluation/exoma-staging-2026-12-11/README.md)); no
+experiment has run on it yet. The records below ran on the earlier pins they name.
+On the Exoma `1.4.0` candidate `dbc21fc`, `EXP-035`..`EXP-039` (`H-032`..`H-036`) compare
+native Claude Code with Claude Code plus Exoma on Exoma's own repository, and were recounted
+offline on 2026-12-11 with every value unchanged
+([research closure audit](../evaluation/research-closure-2026-12-11/README.md)). `EXP-032` re-runs the six knowledge arms and `EXP-034` (`H-031`, with its `1.3.3`
 counterpart `EXP-033`) records quality-gated evidence reuse (see
 [1.4.0 knowledge re-run](../evaluation/followup-1.4.0-rerun/README.md) and
 [1.4.0 weak-cache probe](../evaluation/stage2-1.4.0-rerun/README.md)); `EXP-031` (`H-030`)
@@ -30,7 +35,9 @@ records the replay that chose its uncited-decay defaults on `05b9d25`
 ([calibration](../evaluation/decay-calibration-2026-12-09/README.md)). `EXP-040` (`H-037`)
 pairs it task by task against `1.3.3` on three masked real projects and finds no arm that
 separates the builds; `CASE-037` records the codex Windows sandbox confound that run had to
-detect (see [paired 1.3.3 vs 1.4.0](../evaluation/paired-1.3.3-vs-1.4.0/README.md)).
+detect (see [paired 1.3.3 vs 1.4.0](../evaluation/paired-1.3.3-vs-1.4.0/README.md)); a post-hoc
+strict sidecar audit (2026-12-11) thins its `full-knowledge` evidence to 5 compared pairs and leaves
+the outcome unchanged.
 `EXP-028`..`EXP-030` re-run the knowledge and experience-transfer evaluations on Exoma
 `1.3.3` (`3f9c73ad`) with a corrected follow-up harness (see
 [7-project summary](../evaluation/exp023-7proj-2026-12-06/README.md)). `EXP-023`..`EXP-027`,
@@ -357,11 +364,11 @@ the check fails when it is stale. Research questions per record: [questions.md](
 | [EXP-032](experiments/EXP-032-knowledge-arm-rerun-on-exoma-1-4-0.yaml) | Six-arm knowledge isolation re-run on Exoma 1.4.0 with uncited decay and quality-gated reuse | completed | not_applicable | observed | — |
 | [EXP-033](experiments/EXP-033-anchor-only-reuse-serves-weak-cache-on-exoma-1-3-3.yaml) | Distractor facts and a weak cached warmup on Exoma 1.3.3 (Stage 2 probe EXP-A2b) | completed | not_applicable | observed | — |
 | [EXP-034](experiments/EXP-034-quality-gated-reuse-refuses-weak-cache-on-exoma-1-4-0.yaml) | Distractor facts and a weak cached warmup on Exoma 1.4.0 with quality-gated reuse | completed | not_applicable | observed | — |
-| [EXP-035](experiments/EXP-035-paired-native-claude-code-vs-exoma-on-repository-tasks.yaml) | Paired native Claude Code vs Claude Code with Exoma on four tasks in the Exoma repository | completed | not_applicable | not_validated | — |
-| [EXP-036](experiments/EXP-036-multi-turn-and-cross-session-native-vs-exoma-implementation.yaml) | Multi-turn and cross-session implementation work, native Claude Code vs Claude Code with Exoma | completed | not_applicable | not_validated | — |
-| [EXP-037](experiments/EXP-037-staged-user-led-session-native-vs-exoma.yaml) | One staged, user-led session (analyse, plan, approve, verify, extend), native Claude Code vs Claude Code with Exoma | completed | not_applicable | not_validated | — |
-| [EXP-038](experiments/EXP-038-exoma-staged-session-with-clarifications-answered.yaml) | Exoma arm of the staged session re-run with its clarifying questions answered by another model | completed | not_applicable | not_validated | — |
-| [EXP-039](experiments/EXP-039-short-human-style-requests-native-vs-exoma.yaml) | Short, human-style requests ending in an implementation, native Claude Code vs Claude Code with Exoma | completed | not_applicable | not_validated | — |
+| [EXP-035](experiments/EXP-035-paired-native-claude-code-vs-exoma-on-repository-tasks.yaml) | Paired native Claude Code vs Claude Code with Exoma on four tasks in the Exoma repository | completed | not_applicable | observed | — |
+| [EXP-036](experiments/EXP-036-multi-turn-and-cross-session-native-vs-exoma-implementation.yaml) | Multi-turn and cross-session implementation work, native Claude Code vs Claude Code with Exoma | completed | not_applicable | observed | — |
+| [EXP-037](experiments/EXP-037-staged-user-led-session-native-vs-exoma.yaml) | One staged, user-led session (analyse, plan, approve, verify, extend), native Claude Code vs Claude Code with Exoma | completed | not_applicable | observed | — |
+| [EXP-038](experiments/EXP-038-exoma-staged-session-with-clarifications-answered.yaml) | Exoma arm of the staged session re-run with its clarifying questions answered by another model | completed | not_applicable | observed | — |
+| [EXP-039](experiments/EXP-039-short-human-style-requests-native-vs-exoma.yaml) | Short, human-style requests ending in an implementation, native Claude Code vs Claude Code with Exoma | completed | not_applicable | observed | — |
 | [EXP-040](experiments/EXP-040-paired-real-project-exoma-1-3-3-vs-1-4-0.yaml) | Paired real-project comparison of Exoma 1.3.3 and 1.4.0 on frozen tasks and sources | completed | not_applicable | observed | — |
 | [H-004](hypotheses/H-004-stored-knowledge-reduces-reexploration.yaml) | Stored repository knowledge reduces repeated exploration | closed | not_applicable | observed | — |
 | [H-014](hypotheses/H-014-work-accepted-on-main-is-mostly-correct.yaml) | Work that entered main in real use is mostly correct and of acceptable quality | closed | not_applicable | partially_validated | — |
@@ -374,11 +381,11 @@ the check fails when it is stale. Research questions per record: [questions.md](
 | [H-029](hypotheses/H-029-decomposition-scaling-curve-and-fanout.yaml) | Two-agent serial decomposition improves cross-module signal over single-agent CLI while K-subagent fan-out degrades net efficiency on bounded repositories | closed | not_applicable | observed | — |
 | [H-030](hypotheses/H-030-tiered-uncited-decay-raises-citation-precision.yaml) | Tiered uncited decay raises fact citation precision without evicting cited facts | closed | not_applicable | observed | — |
 | [H-031](hypotheses/H-031-quality-gated-reuse-refuses-weak-cached-answers.yaml) | Evidence reuse gated only on anchor freshness serves a weak stored answer; a quality check refuses it | closed | not_applicable | observed | — |
-| [H-032](hypotheses/H-032-exoma-cuts-premium-model-load-without-losing-quality.yaml) | On the same task, Exoma cuts the premium model's token load without lowering result quality | closed | not_applicable | not_validated | — |
-| [H-033](hypotheses/H-033-exoma-cuts-premium-load-in-multi-turn-implementation-work.yaml) | In multi-turn work that ends in an implementation, Exoma cuts the premium model's token load without lowering acceptance | closed | not_applicable | not_validated | — |
-| [H-034](hypotheses/H-034-exoma-cuts-premium-load-in-a-staged-user-led-session.yaml) | In a staged, user-led session, Exoma cuts the premium model's token load without lowering acceptance | closed | not_applicable | not_validated | — |
-| [H-035](hypotheses/H-035-exoma-staged-session-with-clarifications-answered.yaml) | With its clarifying questions answered, Exoma's staged session cuts the premium model's token load without lowering acceptance | closed | not_applicable | not_validated | — |
-| [H-036](hypotheses/H-036-exoma-cheaper-on-short-human-style-requests.yaml) | On short, human-style requests that end in an implementation, Exoma lowers the premium model's token load without lowering acceptance | closed | not_applicable | not_validated | — |
+| [H-032](hypotheses/H-032-exoma-cuts-premium-model-load-without-losing-quality.yaml) | On the same task, Exoma cuts the premium model's token load without lowering result quality | closed | not_applicable | observed | — |
+| [H-033](hypotheses/H-033-exoma-cuts-premium-load-in-multi-turn-implementation-work.yaml) | In multi-turn work that ends in an implementation, Exoma cuts the premium model's token load without lowering acceptance | closed | not_applicable | observed | — |
+| [H-034](hypotheses/H-034-exoma-cuts-premium-load-in-a-staged-user-led-session.yaml) | In a staged, user-led session, Exoma cuts the premium model's token load without lowering acceptance | closed | not_applicable | observed | — |
+| [H-035](hypotheses/H-035-exoma-staged-session-with-clarifications-answered.yaml) | With its clarifying questions answered, Exoma's staged session cuts the premium model's token load without lowering acceptance | closed | not_applicable | observed | — |
+| [H-036](hypotheses/H-036-exoma-cheaper-on-short-human-style-requests.yaml) | On short, human-style requests that end in an implementation, Exoma lowers the premium model's token load without lowering acceptance | closed | not_applicable | observed | — |
 | [H-037](hypotheses/H-037-exoma-1-4-0-matches-1-3-3-on-real-projects.yaml) | On real projects Exoma 1.4.0 does not lower task outcomes against 1.3.3 in any knowledge arm | closed | not_applicable | observed | — |
 | [SYN-005](synthesis/SYN-005-literature-to-exoma-1-3-1-architecture-mapping.yaml) | Literature-to-architecture-to-evidence mapping for Exoma 1.3.1 problem-solving and knowledge utilization | final | not_applicable | not_validated | — |
 | [SYN-006](synthesis/SYN-006-exoma-1-4-x-architecture-and-governance-blueprint.yaml) | Empirical Stage 0-2 findings on Exoma 1.3.3 and architecture blueprint for v1.4.x epistemic governance | final | not_implemented | observed | — |

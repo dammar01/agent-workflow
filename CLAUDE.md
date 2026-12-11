@@ -36,7 +36,7 @@ For a significant architecture or behavior change:
 2. Determine whether an existing hypothesis or decision applies, and follow or revise it.
 3. Do not invent literature provenance. Unknown origin is recorded as `provenance: unknown`.
 4. After implementation, create or update the corresponding record (`DEC`, `H`, `EXP`,
-   `CASE`, or `ARC`) as YAML from the `_TEMPLATE.yaml` in its directory
+   `CASE`, `ARC`, or `RQ`) as YAML from the `_TEMPLATE.yaml` in its directory
    (`docs/research/schema.yaml`, CONTRACT.md §16). A `DEC` names its commit; `H`/`EXP` never
    do. Run `python tools/maintain/check_research.py --write-inventory` before committing.
 5. Record validation status and limitations. Implemented is not validated.
@@ -69,7 +69,7 @@ Put content in the right layer (index: `docs/README.md`):
 - No releases, no version stamp, no manifest: `pyproject.toml` `version = "0"` is required
   by the `[project]` table and never bumped.
 - The runtime under study is the Exoma commit in `pyproject.toml`, resolved in `uv.lock`.
-  Moving it follows `RELEASE.md` (staging procedure); harnesses run through `uv run` and the nine default suites in `tests/run.py`.
+  Moving it follows `RELEASE.md` (staging procedure); harnesses run through `uv run` and the twelve default suites in `tests/run.py`.
 - Harnesses import Exoma internals (`exoma.core.*`, `exoma.utils.*`). A new harness goes in
   `tests/checks/harnesses.py` `HARNESSES` (which covers `tools/maintain/`, `tools/e2e/`, `tools/sim/install_matrix.py`, and `tools/sim/sim_flows.py`), so a moved pin that breaks it fails by name.
 - An experiment pins the Exoma version it ran against in `version_under_test`; records that

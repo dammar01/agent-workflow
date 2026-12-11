@@ -213,9 +213,10 @@ threats_to_validity:
     Native ran with `--safe-mode`, without the maintainer's CLAUDE.md or any project instructions.
     Its unrequested commits and release may partly reflect that, and a configured native setup
     might stay closer to scope.
+  - "Later result (2026-12-11, recount with collect_multiturn.py --config tasks_realistic.json --force, stored regression results kept): the collector re-read the stored transcripts and run trees on the maintainer machine with no provider call, and every value already in results.csv, summary.json and each run's collected.json came out unchanged (the newer collector only adds the lines_added, lines_removed and agent_commits fields). Every scheduled run is present once. The recount re-runs the same collector over the same transcripts: it shows the figures are reproducible from the stored data, not that the collector's accounting is independently correct. Report: docs/evaluation/research-closure-2026-12-11/. The 18 valid runs, the 4 invalid first attempts kept apart, the R1-R3 ratios (2.146, 0.752, 0.973) and cost ratios (2.30, 0.93, 1.29) match this record. The metric amendment and the exploratory scope figures stay as recorded."
 related: [H-035, EXP-038, EXP-036, EXP-035]
 
 disposition:
   implementation_status: not_applicable
-  validation_status: not_validated
+  validation_status: observed
 questions: [RQ-01]

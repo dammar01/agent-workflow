@@ -1,0 +1,766 @@
+{
+  "kind": "offline_recount",
+  "date": "2026-12-11",
+  "method": "collectors re-run with --force over the stored transcripts and run trees, no provider call; outputs compared field by field with a copy taken before the recount",
+  "collector_imports_exoma": false,
+  "comparison": {
+    "files_compared": 146,
+    "existing_values_changed": 0,
+    "fields_added": [
+      "agent_commits",
+      "lines_added",
+      "lines_removed"
+    ]
+  },
+  "experiments": {
+    "EXP-035": {
+      "command": "collect.py --force --skip-regression",
+      "runs_scheduled": 24,
+      "runs_present": 24,
+      "duplicates": 0,
+      "missing": [],
+      "cells": {
+        "T1/native": {
+          "opus_processed": {
+            "median": 792335,
+            "min": 752396,
+            "max": 814031
+          },
+          "total_cost_usd": {
+            "median": 0.8906,
+            "min": 0.8639,
+            "max": 0.8987
+          },
+          "wall_minutes": {
+            "median": 1.7,
+            "min": 1.6,
+            "max": 1.8
+          },
+          "quality": {
+            "median": 8,
+            "min": 8,
+            "max": 9
+          },
+          "second_agent_transcript_processed": {
+            "median": 0,
+            "min": 0,
+            "max": 0
+          }
+        },
+        "T1/exoma-sonnet": {
+          "opus_processed": {
+            "median": 709763,
+            "min": 696709,
+            "max": 745048
+          },
+          "total_cost_usd": {
+            "median": 1.6568,
+            "min": 1.4058,
+            "max": 1.7101
+          },
+          "wall_minutes": {
+            "median": 3.8,
+            "min": 3.2,
+            "max": 4.1
+          },
+          "quality": {
+            "median": 10,
+            "min": 9,
+            "max": 10
+          },
+          "opus_processed_ratio_vs_native": 0.896,
+          "total_cost_usd_ratio_vs_native": 1.86,
+          "opus_cost_usd_ratio_vs_native": 0.949,
+          "second_agent_transcript_processed": {
+            "median": 785973,
+            "min": 522872,
+            "max": 844029
+          }
+        },
+        "T2/native": {
+          "opus_processed": {
+            "median": 1033074,
+            "min": 726662,
+            "max": 1544780
+          },
+          "total_cost_usd": {
+            "median": 0.9984,
+            "min": 0.8215,
+            "max": 1.3165
+          },
+          "wall_minutes": {
+            "median": 1.6,
+            "min": 1.5,
+            "max": 2.0
+          },
+          "quality": {
+            "median": 6,
+            "min": 6,
+            "max": 10
+          },
+          "second_agent_transcript_processed": {
+            "median": 0,
+            "min": 0,
+            "max": 0
+          }
+        },
+        "T2/exoma-sonnet": {
+          "opus_processed": {
+            "median": 671619,
+            "min": 585859,
+            "max": 702995
+          },
+          "total_cost_usd": {
+            "median": 1.9113,
+            "min": 1.6839,
+            "max": 2.1122
+          },
+          "wall_minutes": {
+            "median": 4.2,
+            "min": 3.8,
+            "max": 4.8
+          },
+          "quality": {
+            "median": 5,
+            "min": 5,
+            "max": 7
+          },
+          "opus_processed_ratio_vs_native": 0.65,
+          "total_cost_usd_ratio_vs_native": 1.914,
+          "opus_cost_usd_ratio_vs_native": 0.743,
+          "second_agent_transcript_processed": {
+            "median": 1337053,
+            "min": 982510,
+            "max": 1865523
+          }
+        },
+        "T3/native": {
+          "opus_processed": {
+            "median": 379531,
+            "min": 327315,
+            "max": 506662
+          },
+          "total_cost_usd": {
+            "median": 0.4242,
+            "min": 0.3598,
+            "max": 0.4786
+          },
+          "wall_minutes": {
+            "median": 1.0,
+            "min": 0.9,
+            "max": 1.0
+          },
+          "quality": {
+            "median": 6,
+            "min": 5,
+            "max": 6
+          },
+          "second_agent_transcript_processed": {
+            "median": 0,
+            "min": 0,
+            "max": 0
+          }
+        },
+        "T3/exoma-sonnet": {
+          "opus_processed": {
+            "median": 913604,
+            "min": 897418,
+            "max": 991915
+          },
+          "total_cost_usd": {
+            "median": 1.1202,
+            "min": 0.9261,
+            "max": 1.2062
+          },
+          "wall_minutes": {
+            "median": 2.5,
+            "min": 2.2,
+            "max": 3.0
+          },
+          "quality": {
+            "median": 6,
+            "min": 5,
+            "max": 6
+          },
+          "opus_processed_ratio_vs_native": 2.407,
+          "total_cost_usd_ratio_vs_native": 2.641,
+          "opus_cost_usd_ratio_vs_native": 1.913,
+          "second_agent_transcript_processed": {
+            "median": 229816,
+            "min": 180190,
+            "max": 310283
+          }
+        },
+        "T4/native": {
+          "opus_processed": {
+            "median": 361734,
+            "min": 300448,
+            "max": 382261
+          },
+          "total_cost_usd": {
+            "median": 0.5494,
+            "min": 0.4845,
+            "max": 0.5684
+          },
+          "wall_minutes": {
+            "median": 1.1,
+            "min": 1.0,
+            "max": 1.3
+          },
+          "quality": {
+            "median": 7,
+            "min": 6,
+            "max": 7
+          },
+          "second_agent_transcript_processed": {
+            "median": 0,
+            "min": 0,
+            "max": 0
+          }
+        },
+        "T4/exoma-sonnet": {
+          "opus_processed": {
+            "median": 949003,
+            "min": 860338,
+            "max": 959323
+          },
+          "total_cost_usd": {
+            "median": 1.2684,
+            "min": 1.2546,
+            "max": 1.335
+          },
+          "wall_minutes": {
+            "median": 3.3,
+            "min": 3.3,
+            "max": 3.4
+          },
+          "quality": {
+            "median": 7,
+            "min": 7,
+            "max": 8
+          },
+          "opus_processed_ratio_vs_native": 2.623,
+          "total_cost_usd_ratio_vs_native": 2.309,
+          "opus_cost_usd_ratio_vs_native": 1.711,
+          "second_agent_transcript_processed": {
+            "median": 365046,
+            "min": 303076,
+            "max": 371089
+          }
+        }
+      },
+      "sums": {
+        "native": {
+          "opus_processed": 7921229,
+          "second_agent_transcript_processed": 0
+        },
+        "exoma-sonnet": {
+          "opus_processed": 9683594,
+          "second_agent_transcript_processed": 8097460
+        }
+      },
+      "graders": {
+        "T1": {
+          "item_agreement": 0.833,
+          "cohen_kappa": 0.477
+        },
+        "T2": {
+          "item_agreement": 0.881,
+          "cohen_kappa": 0.761
+        },
+        "T3": {
+          "item_agreement": 0.972,
+          "cohen_kappa": 0.0
+        },
+        "T4": {
+          "item_agreement": 0.896,
+          "cohen_kappa": 0.241
+        }
+      }
+    },
+    "EXP-036": {
+      "command": "collect_multiturn.py --config tasks_multiturn.json --force",
+      "runs_scheduled": 12,
+      "runs_present": 12,
+      "duplicates": 0,
+      "missing": [],
+      "cells": {
+        "S1/native": {
+          "opus_processed": {
+            "median": 5053724,
+            "min": 4920522,
+            "max": 5887597
+          },
+          "total_cost_usd": {
+            "median": 2.9823,
+            "min": 2.7817,
+            "max": 3.4162
+          },
+          "wall_minutes": {
+            "median": 42.6,
+            "min": 39.1,
+            "max": 50.8
+          },
+          "acceptance_final": 3,
+          "second_agent_transcript_processed": {
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "user_turns": {
+            "median": 4,
+            "min": 4,
+            "max": 4
+          },
+          "lines_added": {
+            "median": 463,
+            "min": 376,
+            "max": 498
+          }
+        },
+        "S1/exoma-sonnet": {
+          "opus_processed": {
+            "median": 8302985,
+            "min": 7297620,
+            "max": 10381782
+          },
+          "total_cost_usd": {
+            "median": 6.0634,
+            "min": 5.1009,
+            "max": 6.3385
+          },
+          "wall_minutes": {
+            "median": 13.9,
+            "min": 11.5,
+            "max": 15.9
+          },
+          "acceptance_final": 3,
+          "opus_processed_ratio_vs_native": 1.643,
+          "total_cost_usd_ratio_vs_native": 2.033,
+          "opus_cost_usd_ratio_vs_native": 1.532,
+          "second_agent_transcript_processed": {
+            "median": 1802292,
+            "min": 1504779,
+            "max": 1805205
+          },
+          "user_turns": {
+            "median": 6,
+            "min": 6,
+            "max": 6
+          },
+          "lines_added": {
+            "median": 469,
+            "min": 412,
+            "max": 532
+          }
+        },
+        "S2/native": {
+          "opus_processed": {
+            "median": 3548677,
+            "min": 2877321,
+            "max": 3761736
+          },
+          "total_cost_usd": {
+            "median": 2.1156,
+            "min": 1.7918,
+            "max": 2.2056
+          },
+          "wall_minutes": {
+            "median": 24.2,
+            "min": 20.7,
+            "max": 40.0
+          },
+          "acceptance_final": 3,
+          "second_agent_transcript_processed": {
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "user_turns": {
+            "median": 2,
+            "min": 2,
+            "max": 2
+          },
+          "lines_added": {
+            "median": 264,
+            "min": 185,
+            "max": 291
+          }
+        },
+        "S2/exoma-sonnet": {
+          "opus_processed": {
+            "median": 5975840,
+            "min": 4054538,
+            "max": 7593240
+          },
+          "total_cost_usd": {
+            "median": 3.4473,
+            "min": 2.8685,
+            "max": 3.8802
+          },
+          "wall_minutes": {
+            "median": 7.3,
+            "min": 7.0,
+            "max": 8.6
+          },
+          "acceptance_final": 3,
+          "opus_processed_ratio_vs_native": 1.684,
+          "total_cost_usd_ratio_vs_native": 1.629,
+          "opus_cost_usd_ratio_vs_native": 1.35,
+          "second_agent_transcript_processed": {
+            "median": 916032,
+            "min": 525692,
+            "max": 1094063
+          },
+          "user_turns": {
+            "median": 3,
+            "min": 3,
+            "max": 3
+          },
+          "lines_added": {
+            "median": 129,
+            "min": 124,
+            "max": 143
+          }
+        }
+      }
+    },
+    "EXP-037": {
+      "command": "collect_multiturn.py --config tasks_staged.json --force",
+      "runs_scheduled": 6,
+      "runs_present": 6,
+      "duplicates": 0,
+      "missing": [],
+      "cells": {
+        "S3/native": {
+          "opus_processed": {
+            "median": 11890411,
+            "min": 8157053,
+            "max": 14914624
+          },
+          "total_cost_usd": {
+            "median": 5.4209,
+            "min": 4.1731,
+            "max": 6.6561
+          },
+          "wall_minutes": {
+            "median": 56.8,
+            "min": 13.1,
+            "max": 74.8
+          },
+          "acceptance_final": 3,
+          "second_agent_transcript_processed": {
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "user_turns": {
+            "median": 7,
+            "min": 7,
+            "max": 7
+          },
+          "lines_added": {
+            "median": 715,
+            "min": 519,
+            "max": 788
+          }
+        },
+        "S3/exoma-sonnet": {
+          "opus_processed": {
+            "median": 10027743,
+            "min": 5665303,
+            "max": 11685866
+          },
+          "total_cost_usd": {
+            "median": 6.2091,
+            "min": 4.4809,
+            "max": 6.9954
+          },
+          "wall_minutes": {
+            "median": 15.3,
+            "min": 11.8,
+            "max": 16.7
+          },
+          "acceptance_final": 1,
+          "opus_processed_ratio_vs_native": 0.843,
+          "total_cost_usd_ratio_vs_native": 1.145,
+          "opus_cost_usd_ratio_vs_native": 0.851,
+          "second_agent_transcript_processed": {
+            "median": 1896533,
+            "min": 1861677,
+            "max": 2219227
+          },
+          "user_turns": {
+            "median": 7,
+            "min": 7,
+            "max": 7
+          },
+          "lines_added": {
+            "median": 281,
+            "min": 0,
+            "max": 334
+          }
+        }
+      }
+    },
+    "EXP-038": {
+      "command": "collect_multiturn.py --config tasks_staged_answer.json --force",
+      "runs_scheduled": 3,
+      "runs_present": 3,
+      "duplicates": 0,
+      "missing": [],
+      "cells": {
+        "S3/exoma-sonnet": {
+          "opus_processed": {
+            "median": 16294959,
+            "min": 12578289,
+            "max": 18510622
+          },
+          "total_cost_usd": {
+            "median": 9.1919,
+            "min": 7.6422,
+            "max": 9.2393
+          },
+          "wall_minutes": {
+            "median": 22.6,
+            "min": 20.0,
+            "max": 24.8
+          },
+          "acceptance_final": 3,
+          "second_agent_transcript_processed": {
+            "median": 2864327,
+            "min": 2654133,
+            "max": 5168271
+          },
+          "user_turns": {
+            "median": 9,
+            "min": 8,
+            "max": 9
+          },
+          "lines_added": {
+            "median": 539,
+            "min": 474,
+            "max": 670
+          }
+        }
+      }
+    },
+    "EXP-039": {
+      "command": "collect_multiturn.py --config tasks_realistic.json --force",
+      "runs_scheduled": 18,
+      "runs_present": 18,
+      "duplicates": 0,
+      "missing": [],
+      "cells": {
+        "R1/native": {
+          "opus_processed": {
+            "median": 2711583,
+            "min": 1724107,
+            "max": 3281916
+          },
+          "total_cost_usd": {
+            "median": 1.4705,
+            "min": 1.0328,
+            "max": 1.7316
+          },
+          "wall_minutes": {
+            "median": 34.4,
+            "min": 19.1,
+            "max": 47.7
+          },
+          "acceptance_final": 3,
+          "second_agent_transcript_processed": {
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "user_turns": {
+            "median": 4,
+            "min": 4,
+            "max": 4
+          },
+          "lines_added": {
+            "median": 35,
+            "min": 22,
+            "max": 64
+          }
+        },
+        "R1/exoma-sonnet": {
+          "opus_processed": {
+            "median": 5817921,
+            "min": 3604816,
+            "max": 6047314
+          },
+          "total_cost_usd": {
+            "median": 3.3823,
+            "min": 2.4669,
+            "max": 3.6901
+          },
+          "wall_minutes": {
+            "median": 11.2,
+            "min": 6.8,
+            "max": 15.2
+          },
+          "acceptance_final": 3,
+          "opus_processed_ratio_vs_native": 2.146,
+          "total_cost_usd_ratio_vs_native": 2.3,
+          "opus_cost_usd_ratio_vs_native": 1.948,
+          "second_agent_transcript_processed": {
+            "median": 668987,
+            "min": 466401,
+            "max": 1029426
+          },
+          "user_turns": {
+            "median": 4,
+            "min": 4,
+            "max": 4
+          },
+          "lines_added": {
+            "median": 30,
+            "min": 22,
+            "max": 35
+          }
+        },
+        "R2/native": {
+          "opus_processed": {
+            "median": 10540660,
+            "min": 9224199,
+            "max": 11244720
+          },
+          "total_cost_usd": {
+            "median": 4.6009,
+            "min": 4.1022,
+            "max": 4.6675
+          },
+          "wall_minutes": {
+            "median": 47.7,
+            "min": 39.6,
+            "max": 54.1
+          },
+          "acceptance_final": 3,
+          "second_agent_transcript_processed": {
+            "median": 44254,
+            "min": 0,
+            "max": 66196
+          },
+          "user_turns": {
+            "median": 5,
+            "min": 4,
+            "max": 5
+          },
+          "lines_added": {
+            "median": 417,
+            "min": 363,
+            "max": 440
+          }
+        },
+        "R2/exoma-sonnet": {
+          "opus_processed": {
+            "median": 7926689,
+            "min": 5565316,
+            "max": 9791716
+          },
+          "total_cost_usd": {
+            "median": 4.2645,
+            "min": 3.5954,
+            "max": 5.5714
+          },
+          "wall_minutes": {
+            "median": 14.2,
+            "min": 9.5,
+            "max": 18.0
+          },
+          "acceptance_final": 3,
+          "opus_processed_ratio_vs_native": 0.752,
+          "total_cost_usd_ratio_vs_native": 0.927,
+          "opus_cost_usd_ratio_vs_native": 0.776,
+          "second_agent_transcript_processed": {
+            "median": 1190572,
+            "min": 694231,
+            "max": 2042947
+          },
+          "user_turns": {
+            "median": 4,
+            "min": 4,
+            "max": 5
+          },
+          "lines_added": {
+            "median": 168,
+            "min": 146,
+            "max": 172
+          }
+        },
+        "R3/native": {
+          "opus_processed": {
+            "median": 5742829,
+            "min": 4069392,
+            "max": 10074547
+          },
+          "total_cost_usd": {
+            "median": 3.0737,
+            "min": 2.326,
+            "max": 4.6049
+          },
+          "wall_minutes": {
+            "median": 37.4,
+            "min": 25.3,
+            "max": 76.0
+          },
+          "acceptance_final": 3,
+          "second_agent_transcript_processed": {
+            "median": 0,
+            "min": 0,
+            "max": 0
+          },
+          "user_turns": {
+            "median": 4,
+            "min": 4,
+            "max": 4
+          },
+          "lines_added": {
+            "median": 445,
+            "min": 255,
+            "max": 584
+          }
+        },
+        "R3/exoma-sonnet": {
+          "opus_processed": {
+            "median": 5588022,
+            "min": 4922516,
+            "max": 6133648
+          },
+          "total_cost_usd": {
+            "median": 3.9628,
+            "min": 3.6157,
+            "max": 4.1831
+          },
+          "wall_minutes": {
+            "median": 11.5,
+            "min": 9.6,
+            "max": 11.9
+          },
+          "acceptance_final": 3,
+          "opus_processed_ratio_vs_native": 0.973,
+          "total_cost_usd_ratio_vs_native": 1.289,
+          "opus_cost_usd_ratio_vs_native": 0.994,
+          "second_agent_transcript_processed": {
+            "median": 852379,
+            "min": 538672,
+            "max": 929140
+          },
+          "user_turns": {
+            "median": 5,
+            "min": 4,
+            "max": 5
+          },
+          "lines_added": {
+            "median": 144,
+            "min": 130,
+            "max": 203
+          }
+        }
+      },
+      "invalid_runs_kept_apart": 4
+    }
+  }
+}

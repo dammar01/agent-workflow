@@ -104,6 +104,7 @@ threats_to_validity:
   - "`PC` was not frozen; its source fingerprint matched across the two builds' runs, so its tasks ran on the same HEAD, facts and knowledge."
   - "Within an arm, tasks share one workspace, so facts and evidence accumulate in task order, the same order on both builds."
   - "Inputs are private to the maintainer machine; the masked reports and checkpoints are recountable there only."
+  - "Later result (2026-12-11, post-hoc sensitivity, defined after the results were known): a strict audit (tools/maintain/audit_sidecar_reads.py; docs/evaluation/paired-1.3.3-vs-1.4.0/sidecar-audit.json) matched all 134 checkpoint calls that started a codex session (the other 8 of 142 are reuse hits) to codex rollouts by token totals and counted a read only when a call naming a sidecar file ran and no error named that file missing. 3 lenient reads were not reads, all full-knowledge: the PA warmup and PA task 2 on 1.4.0, and PC task 0 on 1.3.3. baseline and memory are unchanged; full-knowledge falls to 5 compared pairs (2 vs 3, sign p 1.0), the PA warmup removing all six PA pairs and PC task 0 one more. The original table and outcome stand; served, applied and misapplied were not assessed."
 
 outcome: inconclusive
 related: [EXP-029, EXP-032, EXP-034, CASE-037]

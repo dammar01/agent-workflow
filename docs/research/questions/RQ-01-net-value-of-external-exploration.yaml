@@ -4,8 +4,10 @@ question: "When does external repository exploration provide net engineering val
 date: 2026-09-29
 status: unanswered
 what_exists: |
-  Usage telemetry; the 3-arm harness was removed in 3.7.3 without results (DEC-011); no
-  net-value measure.
+  Usage telemetry; the 3-arm harness was removed in 3.7.3 without results (DEC-011). Paired
+  native Claude Code vs Exoma 1.4.0 runs (EXP-035 to EXP-039, tools/maintain/exoma_ab/) measure
+  premium-model tokens, API-equivalent cost, wall time, acceptance, clarification and scope per
+  task type. No single net-value measure combines them yet.
 records: [CASE-024, DEC-064, CASE-028, H-032, EXP-035, H-033, EXP-036, H-034, EXP-037, H-035, EXP-038, H-036, EXP-039]
 notes: |
   Converted from the questions.md table on 2026-09-29 (DEC-017); the question was first
@@ -41,3 +43,15 @@ notes: |
   charter's CQ3 (additional task value per additional token spent on delegation, not tokens
   saved in absolute terms) and CQ5 (whether externalizing exploration improves the allocation
   of primary-agent context, not merely its size). The charter's primary question is RQ-16.
+
+  2026-12-11 update: EXP-035 to EXP-039 were recounted offline from the stored transcripts with
+  the same collectors; every recorded value came out unchanged, so their records and H-032 to
+  H-036 are now `observed`. The findings stay task-dependent. Exoma used fewer Opus tokens on
+  EXP-035's two analysis tasks (0.90x, 0.65x), EXP-037's staged session with its questions left
+  unanswered (0.84x, final acceptance 1/3) and two of EXP-039's three short requests (0.75x,
+  0.97x); it used more on EXP-035's plan tasks (2.41x, 2.62x), EXP-036's implementation (1.64x,
+  1.68x), EXP-038's answered staged session (1.37x) and EXP-039's bug-from-symptom request
+  (2.15x). Total API-equivalent cost with the Sonnet second agent was higher in every comparison
+  but EXP-039's cross-module request (0.93x). Quality, latency, scope and human clarification
+  move in different directions by task, so the question's net value is still not measured.
+  Question status unchanged.

@@ -75,5 +75,5 @@ related_decisions: []
 
 disposition:
   implementation_status: not_applicable
-  validation_status: not_validated
+  validation_status: observed
 questions: [RQ-01]

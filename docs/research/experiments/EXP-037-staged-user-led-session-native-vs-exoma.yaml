@@ -183,9 +183,10 @@ threats_to_validity:
     execution until open questions are resolved, and not native, which decides on its own.
     Refused executions also lower Exoma's token totals, so its ratio is not comparable to a run
     that built both features.
+  - "Later result (2026-12-11, recount with collect_multiturn.py --config tasks_staged.json --force, stored regression results kept): the collector re-read the stored transcripts and run trees on the maintainer machine with no provider call, and every value already in results.csv, summary.json and each run's collected.json came out unchanged (the newer collector only adds the lines_added, lines_removed and agent_commits fields). Every scheduled run is present once. The recount re-runs the same collector over the same transcripts: it shows the figures are reproducible from the stored data, not that the collector's accounting is independently correct. Report: docs/evaluation/research-closure-2026-12-11/. The 0.843 ratio, Exoma's final acceptance 1/3, the 1.15x cost ratio, and 3 of 6 plans recorded as clarify (r2 A and B, r3 B) match this record; the refused executions were not re-counted separately."
 related: [H-033, EXP-036, EXP-035]
 
 disposition:
   implementation_status: not_applicable
-  validation_status: not_validated
+  validation_status: observed
 questions: [RQ-01]

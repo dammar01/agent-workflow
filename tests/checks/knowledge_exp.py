@@ -732,6 +732,7 @@ def _test_runner_hardening(kexp) -> None:
 
     _test_sandbox_failure_handling(kexp)
     _test_sidecar_read_and_pairing(kexp)
+    _test_sidecar_read_audit()
 
 
 def _write_codex_session(home: Path, cwd: Path, started: str, outputs: list[str]) -> Path:
@@ -1260,3 +1261,162 @@ def _test_sidecar_read_and_pairing(kexp) -> None:
             pass
         else:
             raise AssertionError("merge_real_reports must refuse mixing stamped and unstamped reports")
+
+
+def _audit_rollout(home: Path, cwd: str, started: str, calls: list[tuple[str, str]], tokens: tuple[int, int, int]) -> None:
+    """A codex rollout for the sidecar audit: tool calls (input, output) plus a token total."""
+    day = home / "sessions" / started[:4] / started[5:7] / started[8:10]
+    day.mkdir(parents=True, exist_ok=True)
+    path = day / f"rollout-audit-{len(list(day.iterdir()))}.jsonl"
+    lines = [json.dumps({"timestamp": started, "type": "session_meta", "payload": {"cwd": cwd, "timestamp": started}})]
+    for idx, (spec, output) in enumerate(calls):
+        lines.append(json.dumps({"timestamp": started, "type": "response_item", "payload": {"type": "custom_tool_call", "call_id": f"a{idx}", "input": spec}}))
+        lines.append(json.dumps({"timestamp": started, "type": "response_item", "payload": {"type": "custom_tool_call_output", "call_id": f"a{idx}", "output": [{"type": "input_text", "text": output}]}}))
+    usage = {"input_tokens": tokens[0], "cached_input_tokens": tokens[1], "output_tokens": tokens[2]}
+    lines.append(json.dumps({"timestamp": started, "type": "event_msg", "payload": {"type": "token_count", "info": {"total_token_usage": usage}}}))
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _test_sidecar_read_audit() -> None:
+    """The strict sidecar audit (EXP-040 sensitivity): a read needs a sidecar call that ran and no
+    error naming that file; sidecar prose that says "does not exist" is still a read; calls match
+    rollouts by token totals and arm; the paired table gains strict exclusions only for
+    memory/knowledge arms, warmups included, and keeps the lenient table unchanged."""
+    from datetime import datetime, timedelta, timezone
+
+    from tools.maintain import audit_sidecar_reads as audit
+
+    rel = "Get-Content -Raw '.workflow/data/sessions/s/runtime/facts.json'"
+    absolute = "Get-Content -Raw 'E:\\\\w\\\\PA\\\\memory\\\\.workflow\\\\data\\\\sessions\\\\s\\\\runtime\\\\facts.json'"
+    multi = "Get-Content 'E:\\\\w\\\\runtime\\\\facts.json'; Get-Content 'E:\\\\w\\\\runtime\\\\knowledge.json'"
+    launch_fail = "Script failed\nexec_command failed: CreateProcessWithLogonW failed: 267"
+    missing = "Get-Content : Cannot find path '.workflow/data/sessions/s/runtime/facts.json' because it does not exist."
+    prose = '{"facts": [{"text": "the named route it defines does not exist in the running app"}]}'
+    missing_knowledge = "{\"facts\": []}\nGet-Content : Cannot find path 'E:\\w\\runtime\\knowledge.json' because it does not exist."
+
+    def scan(calls):
+        lines = [json.dumps({"type": "session_meta", "payload": {"cwd": "x"}})]
+        for idx, (spec, output) in enumerate(calls):
+            lines.append(json.dumps({"type": "response_item", "payload": {"type": "custom_tool_call", "call_id": f"c{idx}", "input": spec}}))
+            lines.append(json.dumps({"type": "response_item", "payload": {"type": "custom_tool_call_output", "call_id": f"c{idx}", "output": output}}))
+        return audit.scan_rollout(lines)
+
+    got = scan([(rel, launch_fail)])
+    assert_true(got["attempted"] and not got["read"], f"a launch failure is an attempt, not a read: {got}")
+    got = scan([(rel, missing), (absolute, prose)])
+    assert_true(
+        got["read"] and got["first_try_failed"] and got["recovered"] and got["recovered_by_absolute_path"],
+        f"missing relative path, then an absolute read whose text says 'does not exist' -> read: {got}",
+    )
+    got = scan([(multi, missing_knowledge)])
+    assert_true(got["read"] and got["files_read"] == ["facts"], f"a missing knowledge.json leaves facts.json read: {got}")
+    got = scan([("rg -n token src", "{}")])
+    assert_true(not got["attempted"] and not got["read"], f"no sidecar call -> not attempted: {got}")
+
+    with tempfile.TemporaryDirectory(prefix="aw-sidecar-audit-") as tmp:
+        home = Path(tmp) / "codex"
+        run_a, run_b = "20261210T050000Z", "20261210T060000Z"
+        when = lambda run, minutes: (datetime.strptime(run, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc) + timedelta(minutes=minutes)).isoformat().replace("+00:00", "Z")
+        # Build A: warmup read, task read. Build B: warmup read, task never read its sidecar.
+        _audit_rollout(home, "E:\\w\\aw-kexp-real-a\\PA\\memory", when(run_a, 1), [(absolute, prose)], (100, 50, 10))
+        _audit_rollout(home, "E:\\w\\aw-kexp-real-a\\PA\\memory", when(run_a, 2), [(rel, missing), (absolute, prose)], (200, 50, 20))
+        _audit_rollout(home, "E:\\w\\aw-kexp-real-a\\PA\\baseline_0", when(run_a, 3), [], (300, 50, 30))
+        _audit_rollout(home, "E:\\w\\aw-kexp-real-b\\PA\\memory", when(run_b, 1), [(absolute, prose)], (110, 50, 11))
+        _audit_rollout(home, "E:\\w\\aw-kexp-real-b\\PA\\memory", when(run_b, 2), [(rel, launch_fail)], (210, 50, 21))
+        _audit_rollout(home, "E:\\w\\aw-kexp-real-b\\PA\\baseline_0", when(run_b, 3), [], (310, 50, 31))
+
+        def ckpt_row(run, seq, sid, tokens, signal="shell_fallback", sidecar="read"):
+            return {"run_id": run, "seq": seq, "session_id": sid, "ok": True, "attempt": 0, "reuse_outcome": "no_prior",
+                    "sandbox_signal": signal, "sidecar_read": sidecar,
+                    "input_tokens": tokens[0], "cached_input_tokens": tokens[1], "output_tokens": tokens[2]}
+
+        rows_a = [ckpt_row(run_a, 1, "main_exp_PA_memory_warm", (100, 50, 10)), ckpt_row(run_a, 2, "main_exp_PA_memory_eval_0", (200, 50, 20)),
+                  ckpt_row(run_a, 3, "main_exp_PA_baseline_0", (300, 50, 30), sidecar="empty")]
+        rows_b = [ckpt_row(run_b, 1, "main_exp_PA_memory_warm", (110, 50, 11)), ckpt_row(run_b, 2, "main_exp_PA_memory_eval_0", (210, 50, 21)),
+                  ckpt_row(run_b, 3, "main_exp_PA_baseline_0", (310, 50, 31), sidecar="empty"),
+                  {"run_id": run_b, "seq": 4, "session_id": "main_exp_PA_memory_eval_1", "ok": True, "attempt": 0, "reuse_outcome": "hit",
+                   "sandbox_signal": None, "sidecar_read": None, "input_tokens": 0, "cached_input_tokens": 0, "output_tokens": 0}]
+        rollouts = audit.load_rollouts(home, "aw-kexp-real-", datetime(2026, 12, 10, 4, tzinfo=timezone.utc), datetime(2026, 12, 10, 8, tzinfo=timezone.utc))
+        assert_true(len(rollouts) == 6, f"six rollouts load with their arms: {[r['arm'] for r in rollouts]}")
+        aud_a, aud_b = audit.audit_checkpoint(rows_a, rollouts), audit.audit_checkpoint(rows_b, rollouts)
+        states_b = [r["strict"] for r in aud_b]
+        assert_true(states_b == ["read", "attempted_not_read", "not_attempted", "no_session"], f"strict states by token match: {states_b}")
+        assert_true(all(r.get("output_tokens_match", True) for r in aud_a + aud_b), "output token totals agree")
+        table = audit._call_table(aud_b)
+        assert_true(table["lenient_read_but_not_strict"] == 1 and table["unmatched"] == 0, f"call table counts the lenient-only read: {table}")
+
+        def task(tokens, passed):
+            return {"index": 0, "task_digest": "d0", "ok": True, "passed": passed, "sidecar_read": "read", "sandbox_signal": "shell_fallback",
+                    "input_tokens": tokens[0], "cached_input_tokens": tokens[1], "output_tokens": tokens[2]}
+
+        def report(build, mem, base):
+            return {"exoma": {"version": build, "commit": build}, "by_project": {"PA": {
+                "source_fingerprint": "f", "warmup": {"memory": {"ok": True, "sidecar_read": "read", "valid": True}},
+                "task_rows": {"baseline": [{**base, "sidecar_read": "empty"}], "memory": [mem]}}}}
+
+        rep_a = report("a", task((200, 50, 20), True), task((300, 50, 30), False))
+        rep_b = report("b", task((210, 50, 21), False), task((310, 50, 31), True))
+        paired = audit.paired_sensitivity(rep_a, rep_b, aud_a, aud_b)
+        assert_true(paired["lenient"]["memory"]["valid_pairs"] == 1, f"lenient keeps the pair: {paired['lenient']}")
+        assert_true(paired["strict"]["memory"]["excluded"] == {"sidecar_not_strictly_read": 1}, f"strict drops it: {paired['strict']}")
+        assert_true(paired["strict"]["baseline"] == paired["lenient"]["baseline"], "baseline is untouched by the strict criterion")
+        # A warmup that never read its sidecar excludes every pair it seeded.
+        aud_b[0]["strict"] = "attempted_not_read"
+        rec = audit._task_record(rep_a["by_project"]["PA"]["task_rows"]["memory"][0], aud_a, "memory")
+        reason = audit.strict_reason("memory", None, rec, rec, aud_a[0], aud_b[0])
+        assert_true(reason == "warmup_not_strictly_read", f"strict warmup check: {reason}")
+
+    # Each project's warmup comes from its own run, even when its first task row is a
+    # zero-token reuse hit: the hit must not borrow another run's zero-token row and with it
+    # another project's warmup. Rows matching no call, or several, fail closed.
+    def call(run, seq, sid, tokens, strict, lenient="read"):
+        return {"run_id": run, "seq": seq, "arm": audit._arm_of_session(sid), "role": "warmup" if sid.endswith("_warm") else "task",
+                "strict": strict, "lenient": lenient, "input_tokens": tokens[0], "cached_input_tokens": tokens[1], "output_tokens": tokens[2]}
+
+    hit = {"index": 0, "task_digest": "h", "ok": True, "passed": True, "sidecar_read": None, "reuse_outcome": "hit",
+           "input_tokens": 0, "cached_input_tokens": 0, "output_tokens": 0}
+
+    def fk_task(index, tokens, passed=True):
+        return {"index": index, "task_digest": f"d{index}", "ok": True, "passed": passed, "sidecar_read": "read",
+                "input_tokens": tokens[0], "cached_input_tokens": tokens[1], "output_tokens": tokens[2]}
+
+    aud_a = [call("r1", 1, "main_exp_PA_full-knowledge_warm", (10, 0, 1), "attempted_not_read"),
+             call("r1", 2, "main_exp_PA_full-knowledge_eval_0", (0, 0, 0), "no_session", lenient=None),
+             call("r1", 3, "main_exp_PA_full-knowledge_eval_1", (11, 0, 1), "read"),
+             call("r2", 1, "main_exp_PA_full-knowledge_warm", (20, 0, 2), "read"),
+             call("r2", 2, "main_exp_PA_full-knowledge_eval_1", (21, 0, 2), "read")]
+    aud_b = [call("s1", 1, "main_exp_PA_full-knowledge_warm", (30, 0, 3), "attempted_not_read"),
+             call("s1", 2, "main_exp_PA_full-knowledge_eval_0", (31, 0, 3), "read"),
+             call("s1", 3, "main_exp_PA_full-knowledge_eval_1", (32, 0, 3), "read"),
+             call("s2", 1, "main_exp_PA_full-knowledge_warm", (40, 0, 4), "read"),
+             call("s2", 2, "main_exp_PA_full-knowledge_eval_0", (41, 0, 4), "read"),
+             call("s2", 3, "main_exp_PA_full-knowledge_eval_1", (42, 0, 4), "read")]
+
+    def two_projects(build, rows_p1, rows_p2):
+        warm = {"full-knowledge": {"ok": True, "sidecar_read": "read", "valid": True}}
+        return {"exoma": {"version": build, "commit": build}, "by_project": {
+            "P1": {"source_fingerprint": "f1", "warmup": warm, "task_rows": {"full-knowledge": rows_p1}},
+            "P2": {"source_fingerprint": "f2", "warmup": warm, "task_rows": {"full-knowledge": rows_p2}}}}
+
+    # P1 ran as r1 / s1; P2 ran as r2 / s2, and on build A its first row is a reuse hit.
+    rep_a = two_projects("a", [fk_task(0, (99, 0, 9)), fk_task(1, (11, 0, 1))], [hit, fk_task(1, (21, 0, 2))])
+    rep_a["by_project"]["P1"]["task_rows"]["full-knowledge"][0] = {**hit, "index": 0}
+    rep_b = two_projects("b", [fk_task(0, (31, 0, 3)), fk_task(1, (32, 0, 3))], [fk_task(0, (41, 0, 4)), fk_task(1, (42, 0, 4))])
+    assert_true(audit._task_record(hit, aud_a, "full-knowledge") is audit.NO_SESSION, "a zero-token row is no_session, not another run's row")
+    assert_true(audit._run_of([audit.NO_SESSION, audit._task_record(fk_task(1, (21, 0, 2)), aud_a, "full-knowledge")]) == "r2",
+                "a project's run comes from its own calls with a session")
+    paired = audit.paired_sensitivity(rep_a, rep_b, aud_a, aud_b)
+    got = sorted((e["project"], e["task"], e["reason"]) for e in paired["strict_only_exclusions"])
+    assert_true(got == [("P1", 0, "warmup_not_strictly_read"), ("P1", 1, "warmup_not_strictly_read")],
+                f"only P1, whose build-B warmup did not read, loses its pairs; P2 keeps its own warmup: {got}")
+    assert_true(paired["lenient_only_reads"] == [{"build": "a", "project": "P1", "arm": "full-knowledge", "call": "warmup"},
+                                                 {"build": "b", "project": "P1", "arm": "full-knowledge", "call": "warmup"}],
+                f"lenient-only reads are attributed to their project: {paired['lenient_only_reads']}")
+    twin = [call("r1", 1, "main_exp_PA_memory_eval_0", (5, 0, 1), "read"), call("r2", 1, "main_exp_PA_memory_eval_0", (5, 0, 1), "read")]
+    assert_true(audit._task_record(fk_task(0, (5, 0, 1)), twin, "memory") is None, "two calls with the same tokens fail closed")
+    assert_true(audit.strict_reason("memory", None, None, twin[0]) == "audit_unmatched", "an unmatched task call is excluded as audit_unmatched")
+    # An unknown run never borrows a warmup, even one whose run id is also missing.
+    orphan = [call(None, 1, "main_exp_PA_memory_warm", (6, 0, 1), "read")]
+    assert_true(audit._warmup_record(orphan, None, "memory") is None, "no run -> no warmup")
+    assert_true(audit.strict_reason("memory", None, audit.NO_SESSION, audit.NO_SESSION, None, None) == "audit_unmatched",
+                "a knowledge-arm pair with no resolvable warmup fails closed")

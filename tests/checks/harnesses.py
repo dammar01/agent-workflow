@@ -15,6 +15,7 @@ from tests.checks.support import assert_true
 REPO_ROOT = Path(__file__).resolve().parents[2]
 HARNESSES = (
     "tools.maintain.audit_knowledge_lifecycle",
+    "tools.maintain.audit_sidecar_reads",
     "tools.maintain.check_research",
     "tools.maintain.export_blind_sample",
     "tools.maintain.measure_graph_hook",

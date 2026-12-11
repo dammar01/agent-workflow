@@ -20,10 +20,10 @@ Start with the page that matches your task:
 Staging a candidate Exoma commit here: [RELEASE.md](../RELEASE.md). The runtime's release
 history through agent-workflow 3.9.0: [CHANGELOG.md](../CHANGELOG.md).
 
-The current pin in [pyproject.toml](../pyproject.toml) is Exoma `1.3.0` at `57933e9`.
-Controlled knowledge, continuity, experience-transfer, and decomposition-scaling studies
-([EXP-023](evaluation/exp023-knowledge-2026-11-30/README.md), [follow-up suite](evaluation/followup-2026-12-01/README.md))
-evaluate this pin; live full delegated staging (`tools/e2e/e2e.py --full`) has not yet run on `57933e9` ([RELEASE.md](../RELEASE.md)).
+The current pin in [pyproject.toml](../pyproject.toml) is Exoma `1.4.1` at `2ec2b48`, staged on
+2026-12-11 ([receipt](evaluation/exoma-staging-2026-12-11/README.md)). Each experiment names the
+runtime it ran against; the latest audit of those records is the
+[research closure audit](evaluation/research-closure-2026-12-11/README.md).
 
 Previous staging and evaluation snapshots remain bounded to their exact pins:
 

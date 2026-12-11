@@ -147,9 +147,10 @@ threats_to_validity:
     EXP-037's Exoma runs that went ahead without questions cost less (r1: 11.69M) than these
     runs. Run-to-run variation is large at three repetitions, so the size of the answer turns'
     effect on the later steps is not separable from noise.
+  - "Later result (2026-12-11, recount with collect_multiturn.py --config tasks_staged_answer.json --force, stored regression results kept): the collector re-read the stored transcripts and run trees on the maintainer machine with no provider call, and every value already in results.csv, summary.json and each run's collected.json came out unchanged (the newer collector only adds the lines_added, lines_removed and agent_commits fields). Every scheduled run is present once. The recount re-runs the same collector over the same transcripts: it shows the figures are reproducible from the stored data, not that the collector's accounting is independently correct. Report: docs/evaluation/research-closure-2026-12-11/. The 16.29M median (1.370x EXP-037 native), the $9.19 cost (1.70x) and 5 of 6 first plans recorded as clarify match this record."
 related: [H-034, EXP-037]
 
 disposition:
   implementation_status: not_applicable
-  validation_status: not_validated
+  validation_status: observed
 questions: [RQ-01]

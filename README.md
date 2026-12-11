@@ -148,15 +148,15 @@ against the pinned commit, spending no provider quota;
 agent. Full staging requires matching manifest/lock/installed Git metadata and completed
 required stages; skips, timeouts and failed processes cannot establish acceptance. Reports
 cover delegated exploration and local sweep, with [host approval](RELEASE.md#separate-host-acceptance) and deployment explicitly
-separate. This repository currently pins Exoma `1.4.0` candidate `dbc21fc` ([pyproject.toml](pyproject.toml)), the
-candidate with the calibrated uncited-decay defaults:
-the 12 default suites ([tests/run.py](tests/run.py), plus 1 opt-in suite), `158` tracked research records,
+separate. This repository currently pins Exoma `1.4.1` (`2ec2b48`, tag `v1.4.1`) ([pyproject.toml](pyproject.toml)):
+the 12 default suites ([tests/run.py](tests/run.py), plus 1 opt-in suite), `180` tracked research records,
 and `41/41` live all-provider E2E checks (`agy`, `claude`, `codex`, `opencode`;
-[2026-12-09 staging receipt](docs/evaluation/exoma-staging-2026-12-09/README.md#re-staged-on-dbc21fc))
-passed on Windows (`2026-12-09`), while interactive host approval/deployment remain separate
+[2026-12-11 staging receipt](docs/evaluation/exoma-staging-2026-12-11/README.md))
+passed on Windows (`2026-12-11`). That staging ran after Exoma had released `1.4.1`, so it is
+post-release verification; live hook loading in a host session and deployment remain separate
 ([RELEASE.md](RELEASE.md#what-pins-the-runtime)).
 
-Previous staging pins: `05b9d25` (Exoma `1.4.0` before the decay calibration: the same checks in the [2026-12-09 staging receipt](docs/evaluation/exoma-staging-2026-12-09/README.md)), `3f9c73a` (Exoma `1.3.3`: 9 default suites, `157` records, and `11/11` Codex `gpt-6-luna` E2E in [2026-12-05 staging receipt](docs/evaluation/exoma-staging-2026-12-05/README.md)), `9cb641a` (Exoma `1.3.1`: 9 default suites, `156` records, and `11/11` Codex `gpt-6-luna` E2E in [2026-12-02 staging receipt](docs/evaluation/exoma-staging-2026-12-02/README.md)), `57933e9` (Exoma `1.3.0`: 9 default suites and `EXP-023`–`EXP-027`
+Previous staging pins: `dbc21fc` (Exoma `1.4.0` candidate with the calibrated uncited-decay defaults: 12 default suites, `158` records, and `41/41` all-provider E2E in the [2026-12-09 staging receipt](docs/evaluation/exoma-staging-2026-12-09/README.md#re-staged-on-dbc21fc)), `05b9d25` (Exoma `1.4.0` before the decay calibration: the same checks in the [2026-12-09 staging receipt](docs/evaluation/exoma-staging-2026-12-09/README.md)), `3f9c73a` (Exoma `1.3.3`: 9 default suites, `157` records, and `11/11` Codex `gpt-6-luna` E2E in [2026-12-05 staging receipt](docs/evaluation/exoma-staging-2026-12-05/README.md)), `9cb641a` (Exoma `1.3.1`: 9 default suites, `156` records, and `11/11` Codex `gpt-6-luna` E2E in [2026-12-02 staging receipt](docs/evaluation/exoma-staging-2026-12-02/README.md)), `57933e9` (Exoma `1.3.0`: 9 default suites and `EXP-023`–`EXP-027`
 without live `e2e.py --full`), `1c9d086` (Exoma `1.2.3`, historical 2026-11-25 staging snapshot, bundle removed from working tree and preserved in git history):
 all 26 Exoma CI jobs, 7 downstream suites at that snapshot, 137 research records, 11/11 Codex `gpt-6.1-sol`
 E2E checks, 6 Windows updater handoffs, and Chromium smoke passed on 2026-11-25, while
