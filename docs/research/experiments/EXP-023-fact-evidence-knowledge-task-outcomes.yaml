@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: EXP-023
 title: Paired 3-arm comparison of fact store, evidence reuse, and promoted project knowledge on problem-solving tasks
 date: 2026-11-30
@@ -133,3 +133,41 @@ disposition:
   implementation_status: not_applicable
   validation_status: observed
 questions: [RQ-06]
+claims:
+  - text: "On the synthetic fixture the warmed arms passed more tasks than baseline (memory 4/4, full-knowledge 3/4, baseline 2/4) with lower input tokens."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/exp023-knowledge-2026-11-30/synthetic-results.json}
+  - text: "On three masked real projects, pass rate stayed low (baseline 0/9, memory 0/9, full-knowledge 1/9) while input tokens fell about 40% in the warmed arms."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/exp023-knowledge-2026-11-30/results.json, note: "exported aggregates; the real inputs are private"}
+      - {kind: raw_result, ref: docs/evaluation/research-closure-2026-12-11/README.md, note: "figures checked against the data file"}
+  - text: "In PC, full-knowledge diagnosis tasks relied on injected knowledge without citing target files (file coverage 0.0 vs 1.0 in memory), a shortcut risk."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/exp023-knowledge-2026-11-30/results.json}
+  - text: "Stored workspace knowledge improves accuracy on real projects."
+    class: unknown
+unanswered_questions:
+  - "Does the token and latency saving hold on a larger real cohort? EXP-029 later extended this to seven projects."
+  - "Does pass rate separate from baseline once task derivation is not regex-based?"
+  - "How should the evidence-reuse shortfall (mostly no_prior) be fixed?"
+audit:
+  reviewed_on: 2026-12-12
+  baseline: |
+    The baseline arm: a cold workspace per task, no facts or evidence, knowledge_relevant_limit=0. Memory and full-knowledge are compared against it.
+  agent_configuration: |
+    Host: tools/maintain/run_knowledge_exp.py paired harness. Provider codex, model gpt-6-luna, effort medium, policies.graph_leads_enabled false, a fresh session id per task. Exoma v1.3.0. No Claude second agent is recorded.
+  task_dataset: |
+    Synthetic: 4 tasks on a 6-file fixture, after 2 warmup runs. Real: 3 private repositories masked PA, PB and PC, with 3 auto-derived tasks each (9 per arm) after 1 warmup. The record does not say how the real repositories were chosen.
+  evaluation_criteria: |
+    A pass needs full expected-file citation coverage plus all calibrated identifier-variant signal groups, with duration and token counts. Not stated whether fixed before the run.
+  raw_data: derived_only
+  raw_data_location: |
+    docs/evaluation/exp023-knowledge-2026-11-30/results.json and synthetic-results.json are in the repo. The real-project inputs and per-call logs stay on the maintainer's machine. The closure audit (section 2) rechecked the recorded figures against the data file and found a match.
+  variable_isolation: |
+    Session-id isolation removes provider-thread continuation (provider_resumed was 0, with 1 resume on PC baseline). The memory arm still differs by facts and warmed evidence together, and full-knowledge adds docs. Warmup mutated facts.jsonl before evaluation, which left several near_repeat lookups as no_prior.

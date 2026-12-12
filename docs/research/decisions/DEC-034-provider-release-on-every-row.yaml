@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-034
 title: Every usage row names its provider release, the version is cached per user, and codex sandbox refusals are read from stderr
 date: 2026-10-04

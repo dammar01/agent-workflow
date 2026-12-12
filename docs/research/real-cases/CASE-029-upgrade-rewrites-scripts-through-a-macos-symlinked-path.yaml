@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: CASE-029
 title: On macOS, upgrade rewrites unchanged runner scripts because init and upgrade spell the project path differently through a symlink
 recorded_on: 2026-10-27
@@ -69,3 +69,25 @@ disposition:
   implementation_status: implemented
   validation_status: observed
 questions: [RQ-13]
+claims:
+  - text: On macOS the first unchanged upgrade regenerated run.sh and inspect.sh (unchanged=2, version_bumped=0, drifted=1), observed in each of 3 runs on 2026-10-27.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "uv run python tools/sim/sim_flows.py S17 line on macOS 26.6.2"}
+      - {kind: record, ref: DEC-078}
+  - text: The only difference in each script was the embedded project path, /private/var/... written by init and /var/... by upgrade, and the second upgrade regenerated nothing.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "snapshot diff of .workflow/run.* and .workflow/*.sh around upgrade_workflow_workspace"}
+      - {kind: record, ref: DEC-055}
+  - text: On exoma 9c31d2a (0.3.0) the same simulation reports S17 unchanged=0 and drifted=1 in one run.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: record, ref: DEC-081}
+  - text: Which Exoma code resolves the path at init and which keeps it as given at upgrade is inferred from the diff and not read in the Exoma source.
+    class: assumption
+  - text: Whether the simulation still reads the user's hook interpreter pin after 0.3.0 was not checked.
+    class: unknown

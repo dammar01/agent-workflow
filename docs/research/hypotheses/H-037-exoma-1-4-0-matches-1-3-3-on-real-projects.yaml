@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: H-037
 title: On real projects Exoma 1.4.0 does not lower task outcomes against 1.3.3 in any knowledge arm
 date: 2026-12-10
@@ -46,3 +46,29 @@ disposition:
   implementation_status: not_applicable
   validation_status: observed
 questions: [RQ-06]
+claims:
+  - text: "On the same real-project tasks Exoma 1.4.0 passes no fewer task pairs than 1.3.3 in the baseline, memory and full-knowledge arms; the run could not decide it."
+    class: inconclusive
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-040}
+      - {kind: raw_result, ref: docs/evaluation/paired-1.3.3-vs-1.4.0/compare.json}
+  - text: "No arm separates the two builds: sign tests were far from significance (baseline p 1.0, memory p 0.5, full-knowledge p 0.625)."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-040}
+  - text: "With 12-18 compared pairs per arm the 30-pair floor could not be met, and the baseline arm alone flipped 6 of 18 pairs between runs."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-040}
+  - text: "The Windows codex sandbox disrupted most calls on both builds (CASE-037), so real-project comparisons carry that confound."
+    class: assumption
+    refs:
+      - {kind: record, ref: CASE-037}
+  - text: "The prediction came from the synthetic micro-corpus runs (EXP-032, EXP-034), and 1.4.0 behaviour on real work beyond three private projects is not shown."
+    class: unknown
+    refs:
+      - {kind: record, ref: EXP-032}
+      - {kind: record, ref: EXP-034}

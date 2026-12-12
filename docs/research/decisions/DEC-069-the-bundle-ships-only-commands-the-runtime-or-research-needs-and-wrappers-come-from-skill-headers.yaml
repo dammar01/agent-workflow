@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-069
 title: The bundle drops /.refactor, /.review and /.compress, and command wrappers are rendered from skill headers
 date: 2026-10-21

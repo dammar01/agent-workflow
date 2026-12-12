@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-078
 title: Exoma 0.2.0 replaces the provider opt-in with a confirmation, watches secret files, and warns when a plan reads none of its anchors
 date: 2026-10-26

@@ -1,4 +1,4 @@
-schema_version: 1
+schema_version: 4
 id: DEC-007
 title: The browser player's poll waits inside Playwright, not beside it
 date: 2026-09-27
@@ -107,3 +107,4 @@ limitations:
 revisit_when:
   - A real run where a guarded request's duration again tracks `step_timeout_ms`.
   - A move of the player to the async Playwright API (which dispatches on its own event loop).
+questions: [RQ-10]

@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-021
 title: Task events are read at turn boundaries — skills from the prompt, commits from HEAD — not from every Read and Bash call
 date: 2026-10-04

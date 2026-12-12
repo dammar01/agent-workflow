@@ -405,14 +405,14 @@ def case_research(c: Case) -> None:
         path.write_text(yaml.safe_dump(record, sort_keys=False), encoding="utf-8")
         return path
 
-    dec = {**copy.deepcopy(_DEC), "schema_version": 3, "questions": ["RQ-90"]}
+    current = schema["schema_version"]
+    dec = {**copy.deepcopy(_DEC), "schema_version": current, "questions": ["RQ-90"]}
     rq = {**copy.deepcopy(_RQ), "records": ["DEC-900"]}
     decpath = write("decisions", "DEC-900-fixture.yaml", dec)
     rqpath = write("questions", "RQ-90-fixture.yaml", rq)
     snapshots = []
     targets = {"REPO_ROOT": root, "RESEARCH": research, "DRAFTS": root / "docs/research-drafts",
-               "SCHEMA": research / "schema.yaml", "README": research / "README.md", "QUESTIONS": research / "questions.md",
-               "FROZEN_V1": frozenset(), "FROZEN_V2": frozenset()}
+               "SCHEMA": research / "schema.yaml", "README": research / "README.md", "QUESTIONS": research / "questions.md"}
 
     def inspect(name, expected=None, *, drafts=False):
         report = checker.validate(strict=False, git=False, drafts=drafts)
@@ -462,8 +462,8 @@ def case_research(c: Case) -> None:
         write("questions", rqpath.name, answered)
         inspect("answered without validated record", "validated")
         write("questions", rqpath.name, rq)
-        hyp = {**copy.deepcopy(_HYP), "schema_version": 3, "questions": ["RQ-90"], "experiments": ["EXP-900"]}
-        exp = {**copy.deepcopy(_EXP), "schema_version": 3, "questions": ["RQ-90"]}
+        hyp = {**copy.deepcopy(_HYP), "schema_version": current, "questions": ["RQ-90"], "experiments": ["EXP-900"]}
+        exp = {**copy.deepcopy(_EXP), "schema_version": current, "questions": ["RQ-90"]}
         hp = write("hypotheses", "H-900-fixture.yaml", hyp)
         ep = write("experiments", "EXP-900-fixture.yaml", exp)
         write("questions", rqpath.name, {**rq, "records": ["DEC-900", "H-900", "EXP-900"]})

@@ -346,6 +346,8 @@ the check fails when it is stale. Research questions per record: [questions.md](
 | [DEC-084](decisions/DEC-084-exoma-1071c2f-staged-for-post-1-0-0-analysis.yaml) | Exoma 1071c2f is staged for post-1.0.0 analysis; it drops Python 3.10 with the version string unchanged | accepted | implemented | not_validated | 0c5ea79, 8d66976 |
 | [DEC-086](decisions/DEC-086-exoma-a965cf20-has-identity-specific-staging-evidence.yaml) | Exoma a965cf20 has source-specific staging evidence with provider and deployment gaps retained | accepted | implemented | not_validated | e61126f, c311f7a |
 | [DEC-087](decisions/DEC-087-engineering-readiness-keeps-technical-staging-separate-from-research-validation.yaml) | Engineering readiness keeps technical staging separate from research validation | accepted | implemented | not_validated | 066dbfd |
+| [DEC-088](decisions/DEC-088-charter-objective-five-targets-with-resource-allocation-lens.yaml) | The charter objective becomes five measured targets, with resource allocation kept as the lens | accepted | implemented | not_validated | uncommitted |
+| [DEC-089](decisions/DEC-089-schema-v4-classified-claims-and-experiment-audit.yaml) | Schema version 4 classifies claims, audits experiments, and migrates every record | accepted | implemented | not_validated | uncommitted |
 | [EXP-008](experiments/EXP-008-quality-review-of-accepted-real-tasks.yaml) | Correctness and quality review of a sample of real tasks accepted on main (CASE-012) | completed | not_applicable | partially_validated | — |
 | [EXP-011](experiments/EXP-011-hook-launcher-latency-bash-vs-powershell.yaml) | Hook call wall time, bash launcher vs PowerShell 5.1, on Windows | completed | not_applicable | validated | — |
 | [EXP-013](experiments/EXP-013-calibrate-fact-retrieval-on-recorded-tasks.yaml) | Calibrate fact retrieval on recorded tasks | completed | not_applicable | validated | — |
@@ -398,6 +400,7 @@ the check fails when it is stale. Research questions per record: [questions.md](
 | [LIT-007](literature/LIT-007-r2-orch.yaml) | R2Orch: Recursive Self-Improvement for Agent Orchestration via Self-Play within a Skill-Internalization Loop | — | not_applicable | not_validated | — |
 | [LIT-008](literature/LIT-008-evoontology.yaml) | EvoOntology: A Self-Evolving Ontology Layer for Data Agents | — | not_applicable | not_validated | — |
 | [LIT-009](literature/LIT-009-agora.yaml) | Agora: Git as Shared Memory for Collective AutoResearch | — | not_applicable | not_validated | — |
+| [LIT-010](literature/LIT-010-evotrias-separation-of-powers-for-agentic-program-evolution.yaml) | Where Autonomy Belongs: A Separation of Powers for Agentic Program Evolution (EvoTrias) | — | not_applicable | not_validated | — |
 <!-- research-inventory:end -->
 
 `H-XXX` and `EXP-XXX` records are tracked once carried out with a recorded result, and `SYN-XXX` records once finalized (`SYN-005` tracked above; `SYN-002`–`SYN-004` remain drafts).

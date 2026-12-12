@@ -22,8 +22,19 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+# Version-4 fixtures (DEC-089). They name RQ-89, which resolves to a draft once the temporary
+# corpus has drafts; RQ-90 and RQ-91 are the questions the link tests write as tracked records.
+_CLAIMS = [
+    {"text": "c", "class": "supported", "tier": "controlled_experiment", "refs": [{"kind": "run", "ref": "r", "run_id": "1"}]},
+    {"text": "a", "class": "assumption"},
+]
+_AUDIT = {
+    "reviewed_on": "2026-12-12", "baseline": "b", "agent_configuration": "a", "task_dataset": "t",
+    "evaluation_criteria": "e", "raw_data": "stored", "raw_data_location": "l", "variable_isolation": "v",
+}
+
 _DEC = {
-    "schema_version": 1,
+    "schema_version": 4,
     "id": "DEC-900",
     "title": "A decision",
     "date": "2026-09-28",
@@ -40,9 +51,10 @@ _DEC = {
     "trade_offs": {"better": ["b"], "worse": ["w"]},
     "limitations": ["l"],
     "revisit_when": ["r"],
+    "questions": ["RQ-89"],
 }
 _HYP = {
-    "schema_version": 1,
+    "schema_version": 4,
     "id": "H-900",
     "title": "A hypothesis",
     "date": "2026-09-28",
@@ -54,12 +66,14 @@ _HYP = {
     "expected_effect": "e",
     "success_criteria": {"primary_metric": "m", "supported_when": "a", "rejected_when": "b", "data_recorded": True},
     "limitations": ["l"],
+    "claims": _CLAIMS,
+    "questions": ["RQ-89"],
     "disposition": {"implementation_status": "not_applicable", "validation_status": "not_validated"},
 }
 
 
 _EXP = {
-    "schema_version": 1,
+    "schema_version": 4,
     "id": "EXP-900",
     "title": "An experiment",
     "date": "2026-09-28",
@@ -73,12 +87,33 @@ _EXP = {
     "results": {"summary": "r", "data_source": "file"},
     "threats_to_validity": ["t"],
     "outcome": "supported",
+    "claims": _CLAIMS,
+    "unanswered_questions": ["u"],
+    "audit": _AUDIT,
+    "questions": ["RQ-89"],
     "disposition": {"implementation_status": "not_applicable", "validation_status": "not_validated"},
 }
 
 
+_LIT = {
+    "schema_version": 4,
+    "id": "LIT-900",
+    "title": "A source",
+    "authors": ["a"],
+    "year": 2026,
+    "source": "arXiv:0000.00000",
+    "relationship": "conceptually_related",
+    "implementation_relationship": "not_implemented",
+    "summary": "s",
+    "relevant_claims": ["c"],
+    "claims": [{"text": "c", "class": "hypothesis"}],
+    "relationship_notes": "n",
+    "limitations": ["l"],
+    "disposition": {"implementation_status": "not_applicable", "validation_status": "not_validated"},
+}
+
 _RQ = {
-    "schema_version": 3,
+    "schema_version": 4,
     "id": "RQ-90",
     "question": "Does it hold?",
     "date": "2026-09-29",
@@ -103,23 +138,17 @@ def _yaml(record: dict) -> str:
 
 def _check_research_questions(check_research, research: Path, root: Path, write, errors_for) -> None:
     """RQ records (DEC-017, DEC-019): ID grammar, versions, binary status, and the links both ways."""
-    dec2 = {**_DEC, "schema_version": 3, "questions": ["RQ-90"]}
+    dec2 = {**_DEC, "questions": ["RQ-90"]}
 
-    # The current version names its questions; a frozen version-1 or version-2 record keeps
-    # the format it was tracked in.
-    no_questions = errors_for("decisions", "DEC-900-a.yaml", {**_DEC, "schema_version": 3})
-    assert_true("name the research question" in no_questions, f"a current record without questions is refused:\n{no_questions}")
-    assert_true(errors_for("decisions", "DEC-900-a.yaml", _DEC) == "", "a tracked version-1 record stays valid (frozen)")
-    unfrozen = errors_for("decisions", "DEC-907-a.yaml", {**_DEC, "id": "DEC-907"})
-    assert_true("schema_version must be 3" in unfrozen, f"a version-1 record outside the frozen list is refused:\n{unfrozen}")
-    frozen_v2 = {**_DEC, "id": "DEC-903", "schema_version": 2, "questions": ["RQ-91"]}
-    rq91 = write("questions", "RQ-91-a.yaml", {**_RQ, "id": "RQ-91", "records": ["DEC-903"]})
-    assert_true(errors_for("decisions", "DEC-903-a.yaml", frozen_v2) == "", "a tracked version-2 record on the frozen list stays valid")
-    rq91.unlink()
-    unfrozen_v2 = errors_for("decisions", "DEC-904-a.yaml", {**frozen_v2, "id": "DEC-904"})
-    assert_true("schema_version must be 3" in unfrozen_v2, f"a version-2 record outside the frozen list is refused:\n{unfrozen_v2}")
-    old_rq = errors_for("questions", "RQ-90-a.yaml", {**_RQ, "schema_version": 2})
-    assert_true("schema_version must be 3" in old_rq, f"an RQ is always the current version:\n{old_rq}")
+    # Every record names its questions and is the current version: version 4 retired the
+    # frozen lists (DEC-089), so a record at an earlier version is refused, tracked or not.
+    no_questions = errors_for("decisions", "DEC-900-a.yaml", {k: v for k, v in _DEC.items() if k != "questions"})
+    assert_true("name the research question" in no_questions, f"a record without questions is refused:\n{no_questions}")
+    for old in (1, 2, 3):
+        stale = errors_for("decisions", "DEC-900-a.yaml", {**_DEC, "schema_version": old})
+        assert_true("schema_version must be 4" in stale, f"a version-{old} record is refused:\n{stale}")
+    old_rq = errors_for("questions", "RQ-90-a.yaml", {**_RQ, "schema_version": 3})
+    assert_true("schema_version must be 4" in old_rq, f"an RQ is always the current version:\n{old_rq}")
     half = errors_for("questions", "RQ-90-a.yaml", {**_RQ, "status": "partial"})
     assert_true("not in rq_status" in half, f"a question is never half-answered:\n{half}")
 
@@ -172,13 +201,13 @@ def _check_research_questions(check_research, research: Path, root: Path, write,
     assert_true(code == 0 and index.index("RQ-07a") < index.index("RQ-10"), f"--write-inventory lists RQs in order:\n{out}\n{index}")
     assert_true("RQ-07a" not in readme, "the README inventory leaves RQ records out")
 
-    # Drafts are version 2 and never duplicate a tracked ID; _archive is not read.
+    # Drafts are the current version and never duplicate a tracked ID; _archive is not read.
     drafts = root / "docs" / "research-drafts"
     (drafts / "decisions").mkdir(parents=True, exist_ok=True)
     draft = drafts / "decisions" / "DEC-905-d.yaml"
-    draft.write_text(_yaml({**_DEC, "id": "DEC-905"}), encoding="utf-8")
+    draft.write_text(_yaml({**_DEC, "id": "DEC-905", "schema_version": 3}), encoding="utf-8")
     code, out = _run_tool(check_research, ["--drafts"])
-    assert_true("DEC-905-d.yaml: schema_version must be 3" in out, f"a version-1 draft is refused:\n{out}")
+    assert_true("DEC-905-d.yaml: schema_version must be 4" in out, f"a version-3 draft is refused:\n{out}")
     draft.unlink()
     duplicate = drafts / "questions" / "RQ-10-b.yaml"
     duplicate.parent.mkdir(exist_ok=True)
@@ -214,10 +243,6 @@ def _test_research_records_follow_the_schema() -> None:
     # A temporary corpus: the real schema and README, one record per case.
     root = Path(tempfile.mkdtemp(prefix="research-check-"))
     saved = (check_research.RESEARCH, check_research.DRAFTS, check_research.SCHEMA, check_research.README, check_research.REPO_ROOT, check_research.QUESTIONS)
-    saved_frozen = (check_research.FROZEN_V1, check_research.FROZEN_V2)
-    # The fixtures below are version-1 records; they stand in for the frozen list.
-    check_research.FROZEN_V1 = frozenset({"DEC-900", "DEC-901", "DEC-902", "H-900", "H-901", "EXP-900"})
-    check_research.FROZEN_V2 = frozenset({"DEC-903"})
     try:
         research = root / "docs" / "research"
         research.mkdir(parents=True)
@@ -286,6 +311,28 @@ def _test_research_records_follow_the_schema() -> None:
             "tracked H has an outcome": ("hypotheses", "H-900-a.yaml", {**_HYP, "outcome": "pending"}, "research-drafts"),
             "reference prefix": ("hypotheses", "H-900-a.yaml", {**_HYP, "experiments": ["DEC-001"]}, "must reference one of: EXP"),
             "wrong directory": ("real-cases", "DEC-900-a.yaml", _DEC, "DEC records live in decisions/"),
+            # Version 4 (DEC-089): classified claims, and the experiment audit.
+            "H carries claims": ("hypotheses", "H-900-a.yaml", {k: v for k, v in _HYP.items() if k != "claims"}, "claims: required"),
+            "claim class": ("hypotheses", "H-900-a.yaml", {**_HYP, "claims": [{"text": "c", "class": "proven"}]}, "not in epistemic_class"),
+            "evidenced claim cites a source": ("hypotheses", "H-900-a.yaml", {**_HYP, "claims": [{"text": "c", "class": "supported", "tier": "creator_observation"}]}, "cites at least one source"),
+            "evidenced claim names a tier": ("hypotheses", "H-900-a.yaml", {**_HYP, "claims": [{"text": "c", "class": "contradicted", "refs": [{"kind": "paper", "ref": "p"}]}]}, "names the evidence tier"),
+            "verified needs a designed evaluation": (
+                "hypotheses", "H-900-a.yaml",
+                {**_HYP, "claims": [{"text": "c", "class": "verified", "tier": "creator_observation", "refs": [{"kind": "log", "ref": "l"}]}]},
+                "a verified claim rests on controlled_experiment",
+            ),
+            "record ref is an id": ("hypotheses", "H-900-a.yaml", {**_HYP, "claims": [{"text": "c", "class": "unknown", "refs": [{"kind": "record", "ref": "exp 24"}]}]}, "a record ref is a record ID"),
+            "H claim cites no commit": ("hypotheses", "H-900-a.yaml", {**_HYP, "claims": [{"text": "c", "class": "unknown", "refs": [{"kind": "commit", "ref": "abc1234"}]}]}, "carry no commit reference"),
+            "claim commit ref is a hash": ("literature", "LIT-900-a.yaml", {**_LIT, "claims": [{"text": "c", "class": "unknown", "refs": [{"kind": "commit", "ref": "HEAD"}]}]}, "a commit ref is a commit hash"),
+            "a claim's citation is not the evaluation": (
+                "hypotheses", "H-900-a.yaml",
+                {**_HYP, "disposition": {"implementation_status": "not_applicable", "validation_status": "validated", "validated_by": "m", "validated_on": "2026-12-12"},
+                 "claims": [{"text": "c", "class": "unknown", "refs": [{"kind": "record", "ref": "EXP-900"}]}]},
+                "needs an evaluation",
+            ),
+            "EXP names open questions": ("experiments", "EXP-900-a.yaml", {k: v for k, v in _EXP.items() if k != "unanswered_questions"}, "unanswered_questions: required"),
+            "EXP carries an audit": ("experiments", "EXP-900-a.yaml", {k: v for k, v in _EXP.items() if k != "audit"}, "audit: required"),
+            "audit raw data": ("experiments", "EXP-900-a.yaml", {**_EXP, "audit": {**_AUDIT, "raw_data": "somewhere"}}, "not in raw_data"),
         }
         for rule, (directory, name, record, expected) in cases.items():
             out = errors_for(directory, name, copy.deepcopy(record))
@@ -305,14 +352,19 @@ def _test_research_records_follow_the_schema() -> None:
         # `uncommitted` is a warning, and an error only under --strict (a release).
         loose = {**_DEC, "implementation": {**_DEC["implementation"], "commits": ["uncommitted"]}}
         assert_true(errors_for("decisions", "DEC-900-a.yaml", loose) == "", "uncommitted passes while in the working tree")
-        assert_true("(strict)" in errors_for("decisions", "DEC-900-a.yaml", loose, "--strict"), "and fails --strict")
+        strict = errors_for("decisions", "DEC-900-a.yaml", loose, "--strict")
+        assert_true("(strict)" in strict and "`uncommitted`" in strict, f"and fails --strict on the uncommitted commit:\n{strict}")
 
         # An unresolved reference: an error when drafts are present to resolve it against.
         (root / "docs" / "research-drafts" / "hypotheses").mkdir(parents=True)
+        (root / "docs" / "research-drafts" / "questions").mkdir(parents=True)
+        (root / "docs" / "research-drafts" / "questions" / "RQ-89-draft.md").write_text("# draft\n", encoding="utf-8")
         dangling = {**_DEC, "evidence": ["CASE-777"]}
         assert_true("neither tracked nor a known draft" in errors_for("decisions", "DEC-900-a.yaml", dangling), "a reference that resolves nowhere is refused")
         (root / "docs" / "research-drafts" / "hypotheses" / "H-777-draft.md").write_text("# draft\n", encoding="utf-8")
         assert_true(errors_for("decisions", "DEC-900-a.yaml", {**_DEC, "evidence": ["H-777"]}) == "", "a draft ID resolves while drafts exist")
+        claim_ref = {**_HYP, "claims": [{"text": "c", "class": "unknown", "refs": [{"kind": "record", "ref": "CASE-777"}]}]}
+        assert_true("neither tracked nor a known draft" in errors_for("hypotheses", "H-900-a.yaml", claim_ref), "a claim's record ref resolves like any reference")
 
         # A draft's id is read whole or not at all: `DEC-9001-x` is not DEC-900 (no false
         # duplicate of the tracked DEC-900), `DEC-90-x` is not a DEC id; both are named.
@@ -370,5 +422,4 @@ def _test_research_records_follow_the_schema() -> None:
         _check_research_questions(check_research, research, root, write, errors_for)
     finally:
         (check_research.RESEARCH, check_research.DRAFTS, check_research.SCHEMA, check_research.README, check_research.REPO_ROOT, check_research.QUESTIONS) = saved
-        check_research.FROZEN_V1, check_research.FROZEN_V2 = saved_frozen
         shutil.rmtree(root, ignore_errors=True)

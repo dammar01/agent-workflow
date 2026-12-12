@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: EXP-039
 title: Short, human-style requests ending in an implementation, native Claude Code vs Claude Code with Exoma
 date: 2026-12-10
@@ -220,3 +220,48 @@ disposition:
   implementation_status: not_applicable
   validation_status: observed
 questions: [RQ-01]
+claims:
+  - text: "On three short human-style requests, every run passed its hidden behaviour check and regression suites (3/3 in every cell, both arms)."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/research-closure-2026-12-11/recount-exp035-039.json}
+  - text: "Median Opus tokens, Exoma over native, were 2.146 (R1 bug from a symptom), 0.752 (R2 cross-module) and 0.973 (R3 small feature), so H-036 is inconclusive under its pre-registered rule."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/research-closure-2026-12-11/recount-exp035-039.json}
+      - {kind: record, ref: H-036}
+  - text: "Exoma's changes were narrower in scope (30 to 168 lines, no commit) than native's (35 to 445 lines, own commits in 4 of 9 runs, one an unrequested release)."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/research-closure-2026-12-11/README.md, note: "exploratory, not confirmatory"}
+  - text: "The primary metric was changed from total_cost_usd to opus_processed after 6 of 18 runs, and the scope figures were added after the first block."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/research-closure-2026-12-11/README.md}
+  - text: "Prompt style was a real part of the earlier gap seen in EXP-035 and EXP-036."
+    class: hypothesis
+    refs:
+      - {kind: record, ref: EXP-035}
+unanswered_questions:
+  - "Does the scope difference (native self-commits, wider changes) persist with a configured native setup that keeps the maintainer's CLAUDE.md?"
+  - "Would a confirmatory run with a pre-registered primary metric reproduce the R2 saving?"
+  - "Do the results hold for other repositories, given three tasks on Exoma's own repository?"
+audit:
+  reviewed_on: 2026-12-12
+  baseline: |
+    The native arm: `claude -p --safe-mode`, with the same short requests in plain language.
+  agent_configuration: |
+    Host Claude Code 2.1.340, main model claude-opus-5-5[1m] at effort high in both arms. The Exoma arm uses Exoma 1.4.0 (dbc21fcc) with a Claude Sonnet second agent, loading the installed ~/.claude. Four messages per run. Questions were answered in both arms by Codex (gpt-6-luna, medium, read-only, no repository access) using a per-task intent note written before the runs.
+  task_dataset: |
+    Three short requests written in the maintainer's style (R1 bug from a symptom, R2 cross-module inconsistency, R3 small feature) on Exoma's own repository at dbc21fcc, 3 repetitions per task and arm. This gave 18 valid runs, plus 4 invalid first attempts kept apart.
+  evaluation_criteria: |
+    Hidden behaviour checks and regression suites per task, with opus_processed as the primary metric. The primary metric was amended from total_cost_usd after 6 of 18 runs (maintainer's decision), and the scope measures were added then. The intent notes and requests were written after earlier results were seen.
+  raw_data: derived_only
+  raw_data_location: |
+    Data files (results.csv, summary.json, schedule.json, tasks_realistic.json) stay on the maintainer's machine, with the four invalid first attempts under invalid/. The closure recount is stored at docs/evaluation/research-closure-2026-12-11/recount-exp035-039.json (derived, masked).
+  variable_isolation: |
+    Not isolated. Native ran with --safe-mode and without the maintainer's CLAUDE.md, which may partly explain its unrequested commits. The 4 re-runs came hours after their originals. The answering model decides whether a reply asks something. Native started small side sessions in two R2 runs.

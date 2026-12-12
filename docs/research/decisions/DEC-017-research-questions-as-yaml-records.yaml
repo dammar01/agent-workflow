@@ -1,4 +1,4 @@
-schema_version: 2
+schema_version: 4
 id: DEC-017
 title: Research questions become YAML records, linked to records both ways
 date: 2026-09-29

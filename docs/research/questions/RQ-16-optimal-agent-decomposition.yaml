@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: RQ-16
 question: "What degree of agent decomposition is optimal for a task under constraints of token usage, latency, human intervention, and coordination overhead?"
 date: 2026-10-05

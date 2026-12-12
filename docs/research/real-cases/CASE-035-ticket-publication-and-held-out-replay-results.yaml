@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: CASE-035
 title: Held-out tests rejected one published ticket candidate and left another unscored
 recorded_on: 2026-11-26
@@ -49,3 +49,22 @@ disposition:
   implementation_status: not_applicable
   validation_status: observed
 questions: [RQ-09]
+claims:
+  - text: BENCH3R3 candidate recorded 51 passes, 12 failures and 6 errors against all 69 control tests passing, and the evaluator scored it failed.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/headless-ticket-replays-2026-11-26/results.json}
+      - {kind: document, ref: docs/evaluation/headless-ticket-replays-2026-11-26/README.md}
+  - text: BENCH3R3 closed as done after an incomplete verification was accepted with gaps, and the existing-test comparison found two regressions in the selected classes.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/headless-ticket-replays-2026-11-26/results.json}
+  - text: BENCH2R7 has no valid candidate score because five control scenarios skipped for unavailable historical data, and parent and candidate each recorded nine passes, five failures and five skips.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/headless-ticket-replays-2026-11-26/results.json}
+  - text: Two selected replays with no comparison arm and early-stopped full suites do not support a general conclusion about published candidates.
+    class: unknown

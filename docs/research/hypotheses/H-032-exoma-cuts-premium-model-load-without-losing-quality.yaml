@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: H-032
 title: On the same task, Exoma cuts the premium model's token load without lowering result quality
 date: 2026-12-09
@@ -90,3 +90,18 @@ disposition:
   implementation_status: not_applicable
   validation_status: observed
 questions: [RQ-01]
+claims:
+  - text: "A Claude Code session with Exoma processes at most 60% of native's premium-model tokens on the same task without lower quality."
+    class: contradicted
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-035}
+  - text: "The median Opus-token ratios of Exoma over native were 0.896 (T1), 0.650 (T2), 2.407 (T3) and 2.623 (T4), above 0.60 on all four tasks."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-035}
+  - text: "Unpaired real-use observation suggested an effect but proved none, because tasks, code versions and dates differed."
+    class: assumption
+  - text: "Premium tokens saved or added in implementation, verification and multi-turn use are not measured by single headless turns."
+    class: unknown

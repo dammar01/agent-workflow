@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: H-030
 title: Tiered uncited decay raises fact citation precision without evicting cited facts
 date: 2026-12-09
@@ -45,3 +45,19 @@ disposition:
   implementation_status: not_applicable
   validation_status: observed
 questions: [RQ-06]
+claims:
+  - text: "Tiered uncited-decay rank scaling raises the share of served facts that answers cite, with at least one tier table dropping at most 5% of facts that undecayed ranking served and the answer cited."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-031}
+      - {kind: raw_result, ref: docs/evaluation/decay-calibration-2026-12-09/results.json}
+  - text: "Per project the chosen table cited fewer facts in 4 of 22 projects, and two projects carried 52 of the 81 net citations gained."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-031}
+  - text: "A replay scores answers written under the ranking live at the time, so it estimates rather than measures the effect of serving a different set."
+    class: assumption
+  - text: "No live run has measured task pass rate with the chosen default."
+    class: unknown

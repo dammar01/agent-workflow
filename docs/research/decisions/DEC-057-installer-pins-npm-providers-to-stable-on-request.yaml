@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-057
 title: On request, the installer pins npm-global provider CLIs to their stable release, never a newer one
 date: 2026-10-18

@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: LIT-004
 title: "LongHorizon-Harness: Advancing Long-Horizon Agents for Real-World Tasks"
 authors:
@@ -60,3 +60,22 @@ notes: |
 disposition:
   implementation_status: not_applicable
   validation_status: not_validated
+claims:
+  - text: "Splitting long-horizon execution into Manage (externalized state and subtask contracts), Execute (fresh-context worker) and Audit (read-only verification) avoids context rot and unverified error propagation."
+    class: hypothesis
+    refs:
+      - {kind: paper, ref: "arXiv:2608.01964"}
+  - text: "The paper reports benchmark gains: WeaveBench 51.8% to 80.7%, Terminal-Bench 2.1 69.7% to 77.2%, and OSWorld 2.0 2.8% to 8.3% on Qwen 3.7-Plus."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: paper, ref: "arXiv:2608.01964"}
+  - text: "Token cost is task-dependent: the Auditor adds 19.4% to 38.1% of tokens, giving 2.3x baseline tokens on WeaveBench and 3.6x output tokens on OSWorld 2.0, against 24% fewer tokens on Terminal-Bench 2.1."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: paper, ref: "arXiv:2608.01964"}
+  - text: "Task contracts with objective acceptance criteria and audit-before-transition checks are worth adapting to Exoma's plan and verify boundaries, while forcing a fresh-context reset on every edit is not."
+    class: hypothesis
+    refs:
+      - {kind: record, ref: EXP-027}

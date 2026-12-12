@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-030
 title: Hooks and the installer fail without losing events, mislabelling a graph, or orphaning hooks
 date: 2026-10-04

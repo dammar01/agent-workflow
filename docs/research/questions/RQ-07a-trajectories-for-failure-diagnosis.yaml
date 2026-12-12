@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: RQ-07a
 question: "Can recorded trajectories support post-hoc failure diagnosis?"
 date: 2026-09-29

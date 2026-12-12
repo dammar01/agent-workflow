@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: CASE-004
 title: Maintainer telemetry snapshot
 recorded_on: 2026-09-27
@@ -94,3 +94,22 @@ disposition:
   validated_by: maintainer
   validated_on: 2026-09-27
 questions: [RQ-05, RQ-06, RQ-07a]
+claims:
+  - text: In the first 255 usage rows (238 work units) median latency per work unit was 185 to 299 s by command (explore 218, plan 225, analyze 299, verify 185), with p90 394 to 493 s.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: ".workflow/data/usage.jsonl first 255 lines (local, git-ignored)", note: "re-counted by the maintainer 2026-11-11"}
+  - text: Of 98 verify work units 59 ended fail, 38 incomplete, 1 had no verdict and none passed or was accepted.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: ".workflow/data/usage.jsonl first 255 lines (local, git-ignored)"}
+  - text: Evidence reuse never fired in the prefix (reused_evidence and provider_call_avoided false on 0 of 255 rows).
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: ".workflow/data/usage.jsonl first 255 lines (local, git-ignored)"}
+  - text: The data cannot say why no verify unit passed, and one operator on the tool's own repository supports only that something can happen.
+    class: unknown
+    tier: creator_observation

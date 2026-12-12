@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-049
 title: A provider thread id is kept or its loss is named; integrity paths fail closed
 date: 2026-10-06

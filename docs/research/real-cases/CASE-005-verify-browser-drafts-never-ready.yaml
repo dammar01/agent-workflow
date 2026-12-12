@@ -1,4 +1,4 @@
-schema_version: 1
+schema_version: 4
 id: CASE-005
 title: "`/.verify-browser` drafts never reached `ready`"
 recorded_on: 2026-09-27
@@ -86,3 +86,22 @@ disposition:
   validation_status: observed
   validated_by: maintainer
   validated_on: 2026-09-27
+questions: [RQ-07a, RQ-11]
+claims:
+  - text: None of 39 verify-browser drafts across 16 sessions reached ready (34 invalid, 5 blocked), and the first draft of each session failed.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "storage/jobs/job_*.json with command verify-browser (local, git-ignored)", note: "source no longer reproducible per 2026-11-11 availability recheck; observation retained"}
+  - text: The first validation error of the 34 invalid drafts was invalid JSON in 10, a claim without source_refs in 9 and selector shape in 6, with no selector error naming testid.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "storage/jobs/job_*.json with command verify-browser (local, git-ignored)"}
+  - text: In these builds a draft that was present but invalid was never sent back to the secondary agent, so every such error ended the draft on that attempt.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: record, ref: DEC-006}
+  - text: Which provider or model drafted each spec is not recorded in the job files, and only the first error of each draft is tabulated.
+    class: unknown

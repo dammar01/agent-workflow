@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: RQ-13
 question: "How does workflow latency — delegated calls and the hooks around them — grow with the size of the active project, and which component dominates?"
 date: 2026-09-29

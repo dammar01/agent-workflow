@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: EXP-014
 title: Count execute-gate blocks and their legitimacy in real use
 date: 2026-10-20
@@ -79,3 +79,43 @@ disposition:
   implementation_status: not_applicable
   validation_status: not_validated
 questions: [RQ-10]
+claims:
+  - text: "In the maintainer's unit (28 unique events), blocks before 416cf71 had a 0.333 false-block rate (7 of 21 events), and after it 4 of 6 judged events were false blocks."
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: record, ref: H-022}
+      - {kind: record, ref: DEC-067}
+  - text: "The shipped gate has too few judged blocks (6) to meet H-022's 20-block minimum, so the outcome is inconclusive."
+    class: inconclusive
+    refs:
+      - {kind: record, ref: H-022}
+  - text: "Counted the pre-registered way (37 items), the rate would be 16/35 = 0.46, a rejection, but it double-counts events and judges a gate that no longer runs."
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: record, ref: H-022}
+  - text: "The 2026-11-10 source-function controls show session-scoped authorization and refusal without approval work, and a quoted command mention still produces a false refusal in all three inspected policies."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/exoma-handoff-2026-11-10/recheck-results.json, note: "the record cites the research-drafts copy; this is the tracked path"}
+unanswered_questions:
+  - "Would a larger count of judged blocks (at least 20) from the gate as it ships give a decisive false-block rate?"
+  - "Do the proposed changes for approval cleared by an unrelated prompt and scope changes that need a full re-plan (DEC-073, DEC-075 drafts) lower false blocks?"
+  - "Does the source-function follow-up carry over to the latest upstream and a full host integration, which it did not verify?"
+audit:
+  reviewed_on: 2026-12-12
+  baseline: |
+    No baseline arm. The single arm is the 3.9.0 default hybrid enforcement.
+  agent_configuration: |
+    Not recorded for the sessions that produced the blocks (3.9.0 with policies.enforcement at its default). The judging was a maintainer interview run by the agent.
+  task_dataset: |
+    37 execution-gate blocks exported by tools/maintain/export_blind_sample.py, reduced to 28 unique events. 21 fall before commit 416cf71 and 7 after, 6 of those judged. The follow-up used local pure-source unit controls (3/4, 3/4, 3/4).
+  evaluation_criteria: |
+    The maintainer judged each item from the item alone and opened the key afterwards. H-022's frozen rule needs at least 20 judged blocks. The unit changed to unique events after part of the labels were known, a deviation from pre-registration.
+  raw_data: maintainer_only
+  raw_data_location: |
+    Items, key and labels stay on the maintainer's machine (data_source). Only the 2026-11-10 follow-up results are stored in docs/evaluation/exoma-handoff-2026-11-10/recheck-results.json. The closure audit does not recount this experiment.
+  variable_isolation: |
+    There is no treatment contrast. The before/after era split mixes the gate fix with whatever else changed, and seven untimestamped items were placed in an era by inference.

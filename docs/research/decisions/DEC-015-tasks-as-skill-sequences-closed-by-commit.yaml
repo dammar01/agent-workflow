@@ -1,4 +1,4 @@
-schema_version: 2
+schema_version: 4
 id: DEC-015
 title: A task is a recorded sequence of skill calls, completed by a commit of its edits after a DONE verify
 date: 2026-09-29

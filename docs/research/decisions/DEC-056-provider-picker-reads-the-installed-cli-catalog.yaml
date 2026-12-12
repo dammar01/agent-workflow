@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-056
 title: The provider picker offers what the installed CLI lists, newest first, and accepts a typed selection
 date: 2026-10-09

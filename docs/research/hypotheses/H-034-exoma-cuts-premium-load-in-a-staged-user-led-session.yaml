@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: H-034
 title: In a staged, user-led session, Exoma cuts the premium model's token load without lowering acceptance
 date: 2026-12-10
@@ -71,3 +71,21 @@ disposition:
   implementation_status: not_applicable
   validation_status: observed
 questions: [RQ-01]
+claims:
+  - text: "In a staged user-led session Exoma processes at most 80% of native's premium tokens with at least equal final acceptance."
+    class: contradicted
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-037}
+  - text: "Exoma's median Opus tokens were 0.843x native's and it passed final acceptance in 1/3 runs against native's 3/3."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-037}
+  - text: "The Exoma failures followed clarify plans that the fixed script never answered, so the runtime refused execution."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-037}
+  - text: "A real user would react to what the agent says, whereas the fixed messages do not."
+    class: assumption

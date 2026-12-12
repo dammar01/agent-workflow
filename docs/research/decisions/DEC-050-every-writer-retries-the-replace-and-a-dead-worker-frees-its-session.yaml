@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-050
 title: Every temp-and-replace writer retries the replace; a dead worker frees its session for a different request
 date: 2026-10-08

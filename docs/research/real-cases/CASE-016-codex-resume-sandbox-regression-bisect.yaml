@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: CASE-016
 title: Codex resumes a thread on Windows through 0.154.0 and fails every resume from 0.155.0 to 0.160.0
 recorded_on: 2026-10-04
@@ -62,3 +62,22 @@ disposition:
   implementation_status: implemented
   validation_status: observed
 questions: [RQ-07a, RQ-09]
+claims:
+  - text: A resumed codex thread worked on Windows on 0.147.0, 0.153.4 and 0.154.0 and failed as sandbox_unavailable on all seven probed releases from 0.155.0 to 0.160.0, while new threads worked on every release.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "probe JSON per release, 2026-10-04, Windows 11 maintainer machine"}
+      - {kind: record, ref: CASE-015}
+  - text: Every failure carried the CASE-015 text and the adapter classified it sandbox_unavailable.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: record, ref: DEC-024}
+  - text: Not every release between 0.147.0 and 0.153.4 was probed, and other Windows setups may break on other releases.
+    class: unknown
+  - text: The attribution of the regression to codex itself was later revised.
+    class: contradicted
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: CASE-021}

@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: CASE-033
 title: Under Agy on Windows a full explore-plan-execute-verify cycle completes only outside Agy's sandbox, and the Agy hook blocks the verify test request
 recorded_on: 2026-10-28
@@ -121,3 +121,28 @@ disposition:
   implementation_status: implemented
   validation_status: observed
 questions: [RQ-10, RQ-11]
+claims:
+  - text: On Windows 11 a full explore, plan, execute and verify cycle completed under Agy 1.4.8 only with the sandbox bypassed per call, after the first run.sh call failed with NtCreateDirectoryObject 0xC0000022.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "Agy session transcript and session report pasted by the maintainer 2026-10-28"}
+      - {kind: record, ref: CASE-031}
+  - text: The Agy host hook refused the write of verify/tests.json because its pre-flight block has no verify exemption, so the runner reported no test request and the runtime verdict was incomplete.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: document, ref: hosts/claude/hooks/agy-host.py, note: Exoma repository path at the version the record names}
+      - {kind: document, ref: dist/config/claude/hooks/intent-gate-check.py, note: Exoma repository path at the version the record names}
+      - {kind: record, ref: CASE-032}
+  - text: Windows PowerShell 5.1 drops an empty string argument to bash.exe, so run.sh read the session id as the task and fell back to the session default; this was reproduced on the same machine.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "reproduction of bash.exe -c with an empty argument from PowerShell 5.1"}
+  - text: Items 1, 2, 3 and 6 (sandbox failures, model-made session id, edit failures blamed on CRLF) are not traced in the Exoma or Agy source and rest on the model's report.
+    class: assumption
+  - text: Whether the bypass was chosen by the model per call and whether the CASE-031 job-store write recurs inside the sandbox were not observed.
+    class: unknown
+    refs:
+      - {kind: record, ref: DEC-081}

@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-035
 title: Proven selectors are scoped by route and within, weakened once per run, and recorded only from runs that passed
 date: 2026-10-04

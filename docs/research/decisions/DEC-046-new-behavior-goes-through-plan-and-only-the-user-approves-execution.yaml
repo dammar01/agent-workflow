@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-046
 title: New behavior goes through plan, and only the user's execute approves execution
 date: 2026-10-05

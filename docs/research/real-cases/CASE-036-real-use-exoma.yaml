@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: CASE-036
 title: Real-use Exoma cohort (0.3.0 to 1.2.3) — task outcomes, session cost, and test reuse across 16 projects
 recorded_on: 2026-11-28
@@ -158,3 +158,28 @@ disposition:
   implementation_status: implemented
   validation_status: observed
 questions: [RQ-02, RQ-04]
+claims:
+  - text: Of 246 coding tasks across 16 projects from Exoma 0.3.0 to 1.2.3, 149 (60.6%) were solved and 86 (35.0%) solved clean, with 232 tasks delegated at a median of 5 calls.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "tools/maintain/measure_task_outcomes.py export 2026-11-28, provenance sha256 2451de51...2c2"}
+      - {kind: record, ref: CASE-012}
+  - text: The 17.1% and 12.0% solved rates for 1.2.1 and 1.2.3 reflect the 0 to 5 day window before measurement, with branches still unmerged, and not a version effect.
+    class: hypothesis
+    tier: creator_observation
+  - text: In the 1.2.3 session baseline of 32 sessions the median was 9 prompts per session, ok_rate 0.993, and runtime verify_tests reuse of 84 of 115 commands (73.0%) with 0 failed.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "tools/maintain/measure_real_use.py --version 1.2.3 export, sha256 214e5111...79c"}
+  - text: Verify pass verdicts stay rare (12 across four versions) despite 50.4% to 73.0% verify_tests reuse.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: record, ref: CASE-032}
+  - text: The record does not establish a causal workflow benefit, since it is observational with no non-workflow arm and labels were not independently audited.
+    class: unknown
+    refs:
+      - {kind: record, ref: CASE-011}
+      - {kind: record, ref: CASE-028}

@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: RQ-07b
 question: "Can a workflow be replayed to validate a candidate intervention?"
 date: 2026-09-29

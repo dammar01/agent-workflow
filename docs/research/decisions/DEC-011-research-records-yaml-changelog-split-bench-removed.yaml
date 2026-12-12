@@ -1,4 +1,4 @@
-schema_version: 1
+schema_version: 4
 id: DEC-011
 title: Research records are schema-checked YAML, release notes live per version, and bench/ is retired
 date: 2026-09-28
@@ -132,3 +132,4 @@ limitations:
 revisit_when:
   - Records still take long to write after a cycle, or fields are routinely filled with filler to pass the check.
   - A benchmark study is needed that the EXP schema cannot describe.
+questions: [RQ-15]

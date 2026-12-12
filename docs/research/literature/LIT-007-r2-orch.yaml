@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: LIT-007
 title: "R2Orch: Recursive Self-Improvement for Agent Orchestration via Self-Play within a Skill-Internalization Loop"
 authors:
@@ -62,3 +62,19 @@ notes: |
 disposition:
   implementation_status: not_applicable
   validation_status: not_validated
+claims:
+  - text: "A skill can be withdrawn once paired with-skill and without-skill rollouts (G = 5) show no remaining benefit under randomized-block contrast and Bayesian-bootstrap posteriors."
+    class: hypothesis
+    refs:
+      - {kind: paper, ref: "arXiv:2610.22740"}
+  - text: "The paper reports outperforming learned-orchestration and skill-evolution baselines across 12 QA, math, code and interactive datasets while converging toward zero-skill deployment."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: paper, ref: "arXiv:2610.22740"}
+  - text: "The training paradigm needs open-weight RL and LoRA updates, which is incompatible with Exoma's closed API model assumption."
+    class: assumption
+  - text: "The paired with/without evaluation and withdrawal principle, applied non-parametrically to injected facts, could demote zero-value or harmful context such as the facts-only regression in EXP-024."
+    class: hypothesis
+    refs:
+      - {kind: record, ref: EXP-024}

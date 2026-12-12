@@ -1,7 +1,13 @@
-# Research Charter — Agent Decomposition & Resource Allocation
+# Research Charter — Coding-Agent Effectiveness & Resource Allocation
 
 Adopted by the maintainer on 2026-10-05 as the research boundary of `agent-workflow`. It sets
 the direction; [`CONTRACT.md`](CONTRACT.md) still governs how evidence is recorded.
+
+Amended by the maintainer on 2026-12-12 in
+[DEC-088](decisions/DEC-088-charter-objective-five-targets-with-resource-allocation-lens.yaml):
+§1 now states the objective as five measured targets in a fixed priority order, and the
+resource-allocation framing of the original charter is kept as the lens through which the cost
+and autonomy targets are studied. The remaining sections are unchanged except where noted.
 
 ## Development and Research Relationship
 
@@ -51,13 +57,54 @@ items are tracked:
 | CQ5 Context allocation | RQ-01 | carried by an existing question |
 | CQ6 Human intervention | RQ-02 | carried by an existing question |
 | CH1 Diminishing marginal return | H-016 | draft until an experiment tests it |
+| T1 Correctness and evidence integrity | RQ-11 (independent verifier), RQ-01 | §1, added by DEC-088 |
+| T2 Effectiveness | RQ-06 (persistent knowledge), RQ-08 (adaptive harness) | §1, added by DEC-088 |
+| T3 Reduced human direction | RQ-02 | §1, added by DEC-088; same record as CQ6 |
+| T4 Epistemic reliability | RQ-07a, RQ-11 | §1, added by DEC-088 |
+| T5 Speed and cost effectiveness | RQ-16, RQ-17, RQ-01 | §1, added by DEC-088; studied through CQ1–CQ5 |
 
 Cite the record ID when writing about evidence; use the `CQ`/`CH` label only to point back to
 this text.
 
 ## 1. Research Objective
 
-`agent-workflow` is developed to study **how much agentic computation should be allocated to a task**, rather than to maximize the number, breadth, or autonomy of agents.
+(Amended 2026-12-12 in DEC-088.)
+
+`agent-workflow` studies whether the mechanisms of Exoma make coding agents more effective
+problem-solvers, under which conditions, at what cost, and with which limits. The objective
+it serves is Exoma's:
+
+> **To make coding agents more effective problem-solvers by reducing human supervision,
+> unnecessary effort, execution errors, and epistemic uncertainty, while grounding decisions in
+> verifiable repository evidence and maintaining a proportional cost-to-result ratio.**
+
+Five targets make the objective measurable. Each is measured and reported on its own (§2,
+measurement level); none is folded into a composite score that hides a trade-off.
+
+| Target | What improves | Measured as (at least) |
+| --- | --- | --- |
+| T1 Correctness and evidence integrity | results meet acceptance criteria and constraints; claims rest on evidence | verified completion against criteria fixed before the run; unsupported-claim rate; regressions |
+| T2 Effectiveness | problems are solved, not only changed | verified completion rate; recovery after failure |
+| T3 Reduced human direction | the user stops supplying context that exists, repeating instructions, or correcting avoidable misunderstanding | human interventions per task, by kind |
+| T4 Epistemic reliability | verified facts, falsified claims, hypotheses, assumptions, unknowns and inconclusive findings stay distinct | claim classification (CONTRACT.md §16, schema v4) against evidence |
+| T5 Speed and cost effectiveness | time and cost are proportional to a correct, verified result | time to verified completion; tokens and cost per verified success |
+
+The targets are ordered. A result is read in this order and never concluded from one
+dimension alone:
+
+1. correctness and evidence integrity (T1, T4) are requirements, not trade-offs;
+2. effectiveness and reduced human direction (T2, T3) come next;
+3. speed and cost (T5) are optimized only without harming the first two.
+
+Autonomy here means **governed autonomy**: fewer avoidable interventions inside the limits the
+user and the runtime set, not unrestricted autonomy (§5, §7). The fewest tokens is not a
+target; a proportional cost for a verified result is.
+
+### Research lens: resource allocation
+
+The original objective of this charter remains the lens for T3 and T5. `agent-workflow`
+studies **how much agentic computation should be allocated to a task**, rather than to
+maximize the number, breadth, or autonomy of agents.
 
 The central problem is:
 
@@ -329,8 +376,11 @@ $$
 and not:
 
 $$
-\text{maximize autonomy}
+\text{maximize unrestricted autonomy}
 $$
+
+(Amended 2026-12-12 in DEC-088.) Reducing avoidable human direction (§1, T3) is a target;
+removing the user's authority over scope, approval and acceptance is not.
 
 ---
 
@@ -362,9 +412,12 @@ The following are **not** primary goals of the project:
 2. Maximizing the number of available specialized agents.
 3. Reproducing another agent platform's feature set.
 4. Proving that multi-agent systems are universally superior to single-agent systems.
-5. Eliminating human involvement entirely.
+5. Eliminating human involvement entirely. (DEC-088: T3 reduces avoidable direction; the
+   user keeps scope, approval and acceptance.)
 6. Maximizing raw benchmark score without considering resource expenditure.
 7. Adding infrastructure solely because another agent framework already has it.
+8. Adding an Exoma capability because a paper describes it. (Added 2026-12-12 in DEC-088: a
+   paper is a source of hypotheses here, not a specification.)
 
 A new research subsystem here must therefore be justified by its relationship to the
 research questions. This restriction does not govern Exoma's product-feature choices.
@@ -435,6 +488,12 @@ effectiveness or generalisation. Implemented, technical-test results and scienti
 validation remain distinct.
 
 These states must never be conflated.
+
+(Added 2026-12-12 in DEC-088.) Within a record, each claim also carries an epistemic class —
+Verified, Supported, Contradicted, Hypothesis, Assumption, Unknown or Inconclusive — and the
+evidence tier it rests on ([methodology.md](methodology.md)). The class describes one claim;
+`validation_status` still describes the record and is set only by the maintainer
+(CONTRACT.md §14, §16).
 
 In particular:
 
@@ -593,6 +652,13 @@ The project currently treats the following as the working thesis:
 > **Agent decomposition is not inherently beneficial. Its value depends on the marginal task improvement obtained relative to the additional token, latency, human, and coordination costs introduced by the decomposition.**
 
 This thesis remains **a hypothesis until controlled experiments validate it**.
+
+(Added 2026-12-12 in DEC-088.) The research program is now evidence-driven before it is
+feature-driven: the measurable value of the mechanisms Exoma already has (historical
+knowledge, governance and verification, recovery, decomposition) is established before new
+ones are proposed here. Experiments EXP-035 to EXP-039 found no premium-load saving for Exoma
+in the tested conditions (H-032 to H-035 rejected, H-036 inconclusive); this is recorded as a
+result, not removed as an inconvenient one.
 
 The project's goal is therefore not to prove that fewer agents are better.
 

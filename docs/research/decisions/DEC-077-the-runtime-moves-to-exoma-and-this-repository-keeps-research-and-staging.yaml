@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-077
 title: The runtime moves to Exoma, and this repository keeps research and staging against a pinned Exoma commit
 date: 2026-10-25

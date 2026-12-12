@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: EXP-029
 title: Seven-project masked real-mode knowledge evaluation on Exoma 1.3.3
 date: 2026-12-06
@@ -84,3 +84,44 @@ disposition:
   implementation_status: not_applicable
   validation_status: observed
 questions: [RQ-06]
+claims:
+  - text: "On seven masked real projects, the warmed arms used about 29% fewer evaluation input tokens than baseline (5.30M to 3.77M and 3.72M) with a higher mean signal."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/exp023-7proj-2026-12-06/results.json}
+      - {kind: record, ref: EXP-023}
+  - text: "Pass rate did not separate: baseline 8/21, memory 7/21 and full-knowledge 10/21, with overlapping Wilson intervals."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/exp023-7proj-2026-12-06/results.json}
+  - text: "9 of 77 calls failed with 0 tokens, unevenly across arms, and the later CASE-037 finding attributes them to a codex Windows sandbox failure."
+    class: supported
+    tier: team_observation
+    refs:
+      - {kind: record, ref: CASE-037}
+      - {kind: raw_result, ref: docs/evaluation/research-closure-2026-12-11/README.md, note: "the failed calls cannot be separated from task results without a checkpoint no longer kept"}
+  - text: "Calls that returned may also have run without reading their sidecar facts and knowledge, so arm differences may understate the stored knowledge's effect."
+    class: hypothesis
+    refs:
+      - {kind: record, ref: EXP-040}
+unanswered_questions:
+  - "What would the pass-rate comparison look like with sandbox-disrupted calls detected and handled? EXP-040 repeats the comparison for builds, not this one."
+  - "Did returned calls in the warmed arms read their sidecars?"
+  - "Does a larger n separate the arms on pass rate?"
+audit:
+  reviewed_on: 2026-12-12
+  baseline: |
+    The baseline arm: a cold workspace per task with no facts or evidence and knowledge_relevant_limit=0, as in EXP-023.
+  agent_configuration: |
+    Host: tools/maintain/run_knowledge_exp.py in masked real mode, run one project at a time with --checkpoint and merged. Provider codex, model gpt-6-luna, effort medium. Exoma v1.3.3 candidate 3f9c73ad, taken from the evaluation README because the export records no pin.
+  task_dataset: |
+    Seven private projects (masked PA to PG), 3 tasks per project per arm (2 diagnosis, 1 near_repeat), so n=21 per arm plus warmup calls. The record does not state how the projects were chosen.
+  evaluation_criteria: |
+    The task rubric, with 95% Wilson intervals on pass rate. Not stated whether fixed before the run.
+  raw_data: derived_only
+  raw_data_location: |
+    docs/evaluation/exp023-7proj-2026-12-06/results.json is in the repo as the merged masked export. Project inputs and per-call logs stay on the maintainer's machine. The closure audit confirmed the figures against the data file, but the failed calls' checkpoint is not kept, so they are not independently reproducible.
+  variable_isolation: |
+    Arms differ by memory configuration. The projects ran one at a time on different days. Failed calls fell unevenly across arms (4 of 21 full-knowledge evaluations), and the sandbox confound (CASE-037) was not detected at run time.

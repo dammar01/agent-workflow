@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: LIT-009
 title: "Agora: Git as Shared Memory for Collective AutoResearch"
 authors:
@@ -57,3 +57,19 @@ notes: |
 disposition:
   implementation_status: not_applicable
   validation_status: not_validated
+claims:
+  - text: "Shared memory as an append-only Git DAG with explicit parent lineage and a rebuildable SQLite index lets uncoordinated sessions build on verified work and avoid repeated exploration."
+    class: hypothesis
+    refs:
+      - {kind: paper, ref: "arXiv:2609.18094"}
+  - text: "In a ~12-day run with 13 LLM workers, 1,703 contributions cut the evaluator score from 3.39 to 1.899 bpb and drew 165 independent cross-account verifications of 95 targets."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: paper, ref: "arXiv:2609.18094"}
+  - text: "A diversity-aware UCB-style recommender balances exploitation of leading branches against neglected hypotheses."
+    class: hypothesis
+    refs:
+      - {kind: paper, ref: "arXiv:2609.18094"}
+  - text: "Tagging claims as verified or unverified and linking superseding and contradicting records is relevant to Exoma's epistemic infrastructure, whereas a multi-worker Git DAG scheduler is over-engineered for sequential coding workflows."
+    class: assumption

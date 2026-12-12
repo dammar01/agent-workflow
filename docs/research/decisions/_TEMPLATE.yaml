@@ -1,6 +1,6 @@
 # DEC — copy to DEC-NNN-<kebab-slug>.yaml. Schema: ../schema.yaml. Rules: ../CONTRACT.md §14–§16.
 # Tracked here only once implemented (implementation_status implemented/partially_implemented).
-schema_version: 3
+schema_version: 4
 id: DEC-NNN
 title: <one line>
 date: YYYY-MM-DD

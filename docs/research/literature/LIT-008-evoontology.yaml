@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: LIT-008
 title: "EvoOntology: A Self-Evolving Ontology Layer for Data Agents"
 authors:
@@ -55,3 +55,19 @@ notes: |
 disposition:
   implementation_status: not_applicable
   validation_status: not_validated
+claims:
+  - text: "External system knowledge is better exposed as an interactive MCP ontology (Schema, Content and Tool layers) than as static prompt dumps."
+    class: hypothesis
+    refs:
+      - {kind: paper, ref: "arXiv:2609.15779"}
+  - text: "The paper reports gains on DDR-Bench (69.5 to 89.5), BIRD (63.6 to 72.4) and InsightBench (53.2 to 54.2), with Tool Layer edits accounting for 57% of evolution gains."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: paper, ref: "arXiv:2609.15779"}
+  - text: "Ontology updates via trajectory attribution, typed edits and backbone-conditional paired validation against the parent version are accepted only if they help."
+    class: hypothesis
+    refs:
+      - {kind: paper, ref: "arXiv:2609.15779"}
+  - text: "Trajectory attribution and paired validation are adaptable to Exoma knowledge updates, while an MCP ontology server is premature until graph_leads effectiveness is measured."
+    class: hypothesis

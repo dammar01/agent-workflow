@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: EXP-037
 title: One staged, user-led session (analyse, plan, approve, verify, extend), native Claude Code vs Claude Code with Exoma
 date: 2026-12-10
@@ -190,3 +190,45 @@ disposition:
   implementation_status: not_applicable
   validation_status: observed
 questions: [RQ-01]
+claims:
+  - text: "In one staged, user-led session, Exoma's median Opus tokens were 0.843x native's, missing H-034's 0.80 threshold, and Exoma passed final acceptance in 1/3 runs against native's 3/3."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/research-closure-2026-12-11/recount-exp035-039.json}
+      - {kind: record, ref: H-034}
+  - text: "The Exoma failures followed plans recorded as clarify (3 of 6) that the fixed script never answered, so the runtime refused /.execute -y, and every plan recorded as proceed was built and passed."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/research-closure-2026-12-11/recount-exp035-039.json}
+      - {kind: document, ref: docs/evaluation/research-closure-2026-12-11/README.md, note: "the count of refused executions was not re-counted separately"}
+  - text: "Refused execution turns lower Exoma's token totals, so its ratio is not comparable to a run that built both features. Only r1 built both, at 11.69M, inside native's range."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/research-closure-2026-12-11/recount-exp035-039.json}
+  - text: "Median total cost was 1.15x native, with Opus alone at 0.85x."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/research-closure-2026-12-11/recount-exp035-039.json}
+unanswered_questions:
+  - "What does the full Exoma flow cost when the user answers clarifying questions? EXP-038 tests this with a model as the user."
+  - "Would a real person answer the questions differently from a script that never answers?"
+  - "Does the result hold beyond one feature on Exoma's own repository?"
+audit:
+  reviewed_on: 2026-12-12
+  baseline: |
+    The native arm: `claude -p --safe-mode` with plain-language staged requests, run alongside the Exoma arm in the same schedule.
+  agent_configuration: |
+    Host Claude Code 2.1.340, main model claude-opus-5-5[1m] at effort high in both arms. The Exoma arm uses Exoma 1.4.0 (dbc21fcc) with a Claude Sonnet second agent, loading the installed ~/.claude after a fresh `exoma --command init`. Seven fixed messages per run in a single resumed session, with the same content in both arms and wording per arm. Third-party plugins were off and parent-session variables removed.
+  task_dataset: |
+    One staged session on Exoma's own repository: an analysis topic, then feature A (S1-A) and extension B (S1-B) from EXP-036. 3 repetitions per arm gave 6 runs, in a randomised order.
+  evaluation_criteria: |
+    Opus processed tokens against H-034's 0.80 threshold, plus hidden acceptance checks after steps 4 and 7 and regression suites. Criteria were pre-registered per the record.
+  raw_data: derived_only
+  raw_data_location: |
+    Data files (results.csv, summary.json, schedule.json) and per-step replies stay on the maintainer's machine, and transcripts were not copied. The closure recount is stored at docs/evaluation/research-closure-2026-12-11/recount-exp035-039.json (derived, masked). The README says the count of refused executions was not re-counted separately.
+  variable_isolation: |
+    Not isolated. The fixed script never answers questions, which penalises Exoma's plan gate and not native. The native arm drops the maintainer's CLAUDE.md through --safe-mode. Refused executions lower Exoma's token totals.

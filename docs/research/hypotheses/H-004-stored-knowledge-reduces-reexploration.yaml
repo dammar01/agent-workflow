@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: H-004
 title: Stored repository knowledge reduces repeated exploration
 date: 2026-09-29
@@ -52,3 +52,33 @@ disposition:
   implementation_status: not_applicable
   validation_status: observed
 questions: [RQ-06]
+claims:
+  - text: "Stored repository knowledge (reused evidence, injected facts, promoted knowledge, session continuation) reduces repeated exploration, but only partly: reuse gains were shown in isolation and not on real projects."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-023}
+      - {kind: record, ref: EXP-024}
+      - {kind: raw_result, ref: docs/evaluation/exp023-knowledge-2026-11-30/results.json}
+      - {kind: raw_result, ref: docs/evaluation/followup-2026-12-01/results.json}
+  - text: "In the EXP-024 micro-corpus, evidence_store reuse hit 6/6 at 0 tokens, and stale or poisoned claims were rejected 3/3."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-024}
+      - {kind: raw_result, ref: docs/evaluation/followup-2026-12-01/results.json}
+  - text: "On real projects evidence reuse stayed partial (3/9 hits in memory, 1/9 in full-knowledge, 0/4 synthetic), and CASE-004 and CASE-009 read zero reuse hits in maintainer use."
+    class: supported
+    tier: team_observation
+    refs:
+      - {kind: record, ref: EXP-023}
+      - {kind: record, ref: CASE-004}
+      - {kind: record, ref: CASE-009}
+  - text: "Facts-only injection regressed pass rate from 4/6 to 1/6, and PC full-knowledge diagnosis tasks showed a citation shortcut with zero certified citations."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-024}
+      - {kind: record, ref: EXP-023}
+  - text: "Whether an injected fact caused a reasoning improvement, as opposed to a citation shortcut, cannot be proven from token and latency totals alone."
+    class: unknown

@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: RQ-17
 question: "How does task outcome change as the number of delegated agent executions increases: increasing, saturating, or degrading after a task-dependent point?"
 date: 2026-10-05

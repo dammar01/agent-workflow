@@ -1,4 +1,4 @@
-schema_version: 2
+schema_version: 4
 id: DEC-012
 title: The Stop hook is the only graph-refresh trigger, prunes before it walks, and records its cost with project size
 date: 2026-09-29

@@ -1,0 +1,85 @@
+schema_version: 4
+id: DEC-089
+title: Schema version 4 classifies claims, audits experiments, and migrates every record
+date: 2026-12-12
+status: accepted
+provenance:
+  type: direct
+  confidence: high
+  basis: Maintainer's research-realignment handoff of 2026-12-12 and decisions in session.
+
+problem: |
+  Records stated conclusions in prose without saying which were verified, supported,
+  contradicted, assumed or unknown, or which evidence tier each rested on, so a reader could
+  not tell an observation from a measured result inside one record. Experiments did not
+  state their baseline, agent configuration, task set, evaluation criteria, raw-data
+  availability or whether the variable was isolated as fields, and left open questions only
+  in prose. Twenty-two records stayed at versions 1 and 2 on frozen lists, ten of them
+  without `questions`, so the corpus had three formats.
+decision: |
+  Bump the schema to version 4. H, EXP, CASE, SYN and LIT carry required `claims`, each with
+  `text`, an epistemic `class` (verified, supported, contradicted, hypothesis, assumption,
+  unknown, inconclusive), the evidence `tier` from methodology.md and typed `refs` (record,
+  paper with page, run, raw result, commit, log, document). The validator requires a tier and
+  a ref for verified, supported and contradicted claims, a designed evaluation tier for
+  verified, a resolvable ID for a record ref, and no commit ref in H or EXP. An EXP carries
+  required `unanswered_questions` and an `audit` block. The frozen lists `FROZEN_V1` and
+  `FROZEN_V2` are retired: every record, tracked or draft, is version 4, and every DEC, H,
+  EXP, CASE and SYN names its RQs. All tracked records are migrated under the narrow
+  exception added to CONTRACT.md §15: outcomes, statuses, figures, limitations and maintainer
+  decisions are kept; validation status changes are only proposed to the maintainer.
+rationale: |
+  The maintainer chose a uniform corpus over freezing version 3, and required fields over
+  optional ones, so that every record states its claims and their evidence. Building the
+  classification on the existing evidence tiers keeps one vocabulary (methodology.md) and
+  leaves `validation_status` as the maintainer's record-level judgment (CONTRACT.md §14).
+  Audit fields that already existed (questions, hypothesis, version_under_test, setup,
+  metrics, results, threats_to_validity) are not duplicated.
+alternatives:
+  - option: Freeze version-3 records on a new closed list and use version 4 for new records only
+    rejected_because: The maintainer decided the existing records are migrated and re-read; old records would never state their claims' evidence.
+  - option: Keep records frozen and store the audit as a separate record per record
+    rejected_because: A new record type and about 180 extra files, read in two places.
+  - option: Make version-4 fields optional during migration
+    rejected_because: The maintainer chose required fields so no record stays unclassified.
+evidence: [DEC-011, DEC-017, DEC-019, DEC-088]
+evidence_notes: |
+  The version-1 records were already listed by RQ-07a, RQ-10, RQ-11, RQ-01 and RQ-15 from the
+  question side (research log 2026-12-02); their `questions` restore the link both ways.
+  Migration was a line-1 text edit plus field insertion, not a YAML round-trip, so comments
+  and block scalars were kept.
+implementation:
+  version: agent-workflow staging against Exoma 2ec2b48 (1.4.1)
+  commits: [uncommitted]
+  components:
+    - docs/research/schema.yaml (version 4, claims block, epistemic_class, source_kind, raw_data, EXP audit)
+    - tools/maintain/check_research.py (frozen lists retired, claim rules)
+    - tests/checks/research.py (version-4 fixtures and broken cases)
+    - tools/maintain/research_closure.py (fixtures follow the schema version)
+    - docs/research/CONTRACT.md (§15 migration exception, §16 record format)
+    - docs/research/methodology.md (epistemic classes against evidence tiers)
+    - docs/research/*/_TEMPLATE.yaml
+    - every tracked record under docs/research/ (migrated to version 4)
+disposition:
+  implementation_status: implemented
+  validation_status: not_validated
+validation:
+  summary: |
+    The checker and its broken-fixture tests show each new rule refuses what it should.
+    Whether the classification improves traceability or synthesis in practice is open.
+trade_offs:
+  better:
+    - Each claim states its epistemic class, tier and source.
+    - Experiments state baseline, configuration, task set, criteria, raw-data availability and isolation.
+    - One schema version across the corpus.
+  worse:
+    - Every tracked record changed once, which weakens the frozen-content guarantee for this migration.
+    - Claims were classified by an agent from the records; a misclassification is possible until reviewed.
+limitations:
+  - Classification is bounded by what each record and its named sources already say; raw inputs kept only on the maintainer's machine were not re-read.
+  - The epistemic class is not a validation; it does not change any record's validation_status.
+revisit_when:
+  - The maintainer's review finds systematic misclassification.
+  - A claim class or source kind proves insufficient for a new record.
+revises: [DEC-019]
+questions: [RQ-15]

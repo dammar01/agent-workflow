@@ -1,4 +1,4 @@
-schema_version: 2
+schema_version: 4
 id: DEC-018
 title: A verify section that says nothing was found is read as empty in the spellings agents write, and the re-prompt names `- none`
 date: 2026-10-01

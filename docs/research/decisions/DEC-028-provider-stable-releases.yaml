@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-028
 title: Each provider names the CLI release the workflow was tested on; any other release is recorded and warned about, never blocked
 date: 2026-10-04

@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: H-014
 title: Work that entered main in real use is mostly correct and of acceptable quality
 date: 2026-10-04
@@ -51,3 +51,16 @@ disposition:
   validated_by: maintainer
   validated_on: 2026-11-10
 questions: [RQ-02]
+claims:
+  - text: "A reviewed sample of the real tasks that entered main is mostly correct and of acceptable quality, so acceptance on main can stand in for task success (20/20 judged correct, clean 1.92 vs fixed 1.75 mean quality; validation is partial)."
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: record, ref: EXP-008}
+      - {kind: record, ref: CASE-012}
+  - text: "The reviewer was the maintainer who accepted the work, and 6 of 23 labels came from an agent that knew the hypothesis, so independence of the review is not established."
+    class: assumption
+  - text: "The result sits at the ceiling (no task judged incorrect), and a sample of about 20 tasks detects only large differences."
+    class: unknown
+  - text: "Acceptance on main is not established as an independently validated general proxy for task success."
+    class: unknown

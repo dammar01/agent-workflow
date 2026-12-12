@@ -1,6 +1,6 @@
 # H — copy to H-NNN-<kebab-slug>.yaml. An external claim: no commit anywhere in this record.
 # Tracked here only once its outcome is recorded (not pending); until then it is a draft.
-schema_version: 3
+schema_version: 4
 id: H-NNN
 title: <one line>
 date: YYYY-MM-DD
@@ -30,6 +30,12 @@ success_criteria:
 experiments: []             # EXP-NNN that evaluate it
 limitations:
   - <what could make the result unreliable>
+claims:                     # at least one; each classified (CHARTER.md §9, CONTRACT.md §16)
+  - text: <one claim this record makes>
+    class: hypothesis       # verified | supported | contradicted | hypothesis | assumption | unknown | inconclusive
+    tier: creator_observation   # optional for hypothesis/assumption/unknown/inconclusive; verified needs controlled_experiment or independent_evaluation
+    refs:                   # required for verified | supported | contradicted
+      - {kind: record, ref: EXP-NNN}   # record | paper | run | raw_result | commit (not in H/EXP) | log | document; optional page, run_id, note
 related_decisions: []
 
 disposition:

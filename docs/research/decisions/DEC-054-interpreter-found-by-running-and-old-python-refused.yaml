@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-054
 title: The interpreter is found by running it, an old Python is refused by name, and the remaining OS branches move into osutil
 date: 2026-10-17

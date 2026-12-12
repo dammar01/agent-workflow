@@ -1,4 +1,4 @@
-schema_version: 1
+schema_version: 4
 id: DEC-010
 title: Scenario-caused failures get their own origin, stay out of the repeat brake, and every non-pass carries a structured diagnosis
 date: 2026-09-28
@@ -138,3 +138,4 @@ limitations:
 revisit_when:
   - Real runs show `scenario_error` hiding an application change (a guessed selector that was right before a regression).
   - The e2e.drafts categories disagree with a hand recount of the same jobs.
+questions: [RQ-07a, RQ-11]

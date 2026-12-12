@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: SYN-005
 title: Literature-to-architecture-to-evidence mapping for Exoma 1.3.1 problem-solving and knowledge utilization
 date: 2026-12-03
@@ -171,3 +171,34 @@ questions:
   - RQ-06
   - RQ-07a
   - RQ-08
+claims:
+  - text: "External scaffolding (separated task state, control state, epistemic verification and reasoning roles) can improve agent reliability without changing model weights."
+    class: hypothesis
+    refs:
+      - {kind: record, ref: LIT-003}
+      - {kind: record, ref: LIT-004}
+      - {kind: record, ref: LIT-005}
+  - text: "Storing facts or procedures does not guarantee net benefit, since unranked or unverified context caused distraction, negative transfer and citation shortcuts in the Exoma micro-corpus and real-project runs."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-023}
+      - {kind: record, ref: EXP-024}
+      - {kind: record, ref: EXP-026}
+      - {kind: record, ref: LIT-006}
+      - {kind: record, ref: LIT-007}
+  - text: "Freshness checks, provenance and explicit withdrawal rules are required to keep historical artifacts from overriding direct code inspection."
+    class: hypothesis
+    refs:
+      - {kind: record, ref: LIT-006}
+      - {kind: record, ref: LIT-007}
+      - {kind: record, ref: LIT-008}
+      - {kind: record, ref: LIT-009}
+  - text: "Exoma 1.3.1 shows four gaps (fact-selection negative transfer, procedural and postmortem representation, outcome-driven feedback, and longitudinal real-repo evidence) while fan-out beyond N=2 is rejected."
+    class: assumption
+    refs:
+      - {kind: record, ref: H-004}
+      - {kind: record, ref: H-028}
+      - {kind: record, ref: H-029}
+  - text: "Longitudinal real-repository generalization and telemetry callers outside the inspected core modules were not executed live."
+    class: unknown

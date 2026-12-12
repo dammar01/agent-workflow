@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: CASE-027
 title: '`/.provider` catalog read (`run.sh provider ''''`) flashes CMD console windows on Windows'
 recorded_on: 2026-10-22
@@ -75,3 +75,20 @@ questions: [RQ-07a]
 # Test: run the catalog call under Process Monitor (Process Create events, filter conhost.exe) to
 # name the parent of each console; then compare live listing off vs on
 # (`model_catalog.live_enabled`) to confirm the flash comes from live listing.
+claims:
+  - text: While the /.provider catalog read ran on Windows 11 the user saw CMD console windows flash, although the call succeeded with a complete catalog for all three providers.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "user visual report plus runner JSON meta.providers[] 2026-10-22, no screenshot"}
+      - {kind: commit, ref: 073eb82}
+  - text: utils/osutil.run_bounded, used by _run_list, already passes hidden_run_kwargs, so the direct child should not get a visible console.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: document, ref: utils/osutil.py, note: Exoma repository path at the version the record names}
+      - {kind: document, ref: core/provider/model_catalog.py, note: Exoma repository path at the version the record names}
+  - text: The window comes from a grandchild process, a catalog path spawning outside run_bounded, or bash allocating a console, and none of these is tested.
+    class: hypothesis
+  - text: Which process opened the window, how many flashes occurred and whether doctor or the apply call flashes were not identified.
+    class: unknown

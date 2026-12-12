@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-053
 title: A resumed codex call carries its sandbox as `exec --sandbox` before `resume`, not `-c sandbox_mode`
 date: 2026-10-17

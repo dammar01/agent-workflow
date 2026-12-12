@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: H-029
 title: Two-agent serial decomposition improves cross-module signal over single-agent CLI while K-subagent fan-out degrades net efficiency on bounded repositories
 date: 2026-12-01
@@ -49,3 +49,21 @@ disposition:
   implementation_status: not_applicable
   validation_status: observed
 questions: [RQ-16, RQ-17]
+claims:
+  - text: "Serial two-agent decomposition (N=2) beats single-agent CLI (N=1) on cross-module signal, while K-subagent fan-out raises cost without improving accuracy; supported on one task at n=3."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-027}
+      - {kind: raw_result, ref: docs/evaluation/followup-2026-12-01/results.json}
+  - text: "Pass rate peaked at N=2 (2/3) against N=1 (0/3) and N=2+K (1/3), and fan-out with K=3 cost 2.41x the input tokens of N=2."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-027}
+  - text: "The advantage of N=2 over N=1 on one 5-file synthetic task at 3 repeats holds on larger repositories or edit-heavy tasks."
+    class: hypothesis
+    refs:
+      - {kind: record, ref: EXP-027}
+  - text: "The optimal fan-out threshold on codebases above 50 files is untested and could shift upward."
+    class: unknown

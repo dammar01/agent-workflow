@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-052
 title: A worker is killed only on a matched identity, and process identity and byte locks live in osutil
 date: 2026-10-17

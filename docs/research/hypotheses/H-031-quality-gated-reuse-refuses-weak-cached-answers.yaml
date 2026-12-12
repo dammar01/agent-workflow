@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: H-031
 title: Evidence reuse gated only on anchor freshness serves a weak stored answer; a quality check refuses it
 date: 2026-12-09
@@ -46,3 +46,20 @@ disposition:
   implementation_status: not_applicable
   validation_status: observed
 questions: [RQ-06]
+claims:
+  - text: "Anchor-only evidence reuse serves an anchor-valid but incomplete stored answer at zero tokens and fails the task, while quality-gated reuse refuses it and re-delegates."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-033}
+      - {kind: record, ref: EXP-034}
+      - {kind: raw_result, ref: docs/evaluation/stage2-probes/results.json}
+      - {kind: raw_result, ref: docs/evaluation/stage2-1.4.0-rerun/a2b.json}
+  - text: "The prediction came from SYN-006, written before the Exoma 1.4.0 run, although the success criteria were written after both runs."
+    class: assumption
+    refs:
+      - {kind: record, ref: SYN-006}
+  - text: "Only one hand-written stub artifact was tested, so it shows this stub is refused, not that every weak answer is."
+    class: unknown
+  - text: "Which of the four quality conditions refused the stub is not recorded; the missing DIGEST is the likely one."
+    class: unknown

@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: RQ-02
 question: "Does objective-level delegation reduce human orchestration overhead?"
 date: 2026-09-29

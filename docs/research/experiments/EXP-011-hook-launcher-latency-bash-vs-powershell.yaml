@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: EXP-011
 title: Hook call wall time, bash launcher vs PowerShell 5.1, on Windows
 date: 2026-10-17
@@ -94,3 +94,40 @@ disposition:
   validated_by: maintainer
   validated_on: 2026-11-10
 questions: [RQ-07a, RQ-13]
+claims:
+  - text: "In the pre-registered fifth pass, graph-refresh's median .sh call was 1.256x its .ps1 call, over the 1.25 margin, so H-019 is rejected."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: H-019}
+  - text: "Five of six hooks stayed within the 1.25 margin, and every call stayed far below its hook timeout."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: H-019}
+  - text: "The bash launcher with the shared dispatcher costs a little more than PowerShell 5.1 did, in the same direction in the fourth and fifth passes."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: DEC-071}
+  - text: "The result holds on other machines or for heavier hook payloads."
+    class: unknown
+unanswered_questions:
+  - "Would a rerun land graph-refresh on either side of the 1.25 margin?"
+  - "Does the latency ratio change on another machine or with a heavy hook payload, not just the no-op/fail-open path?"
+  - "Is the 0.09 s per call difference noticeable in practice?"
+audit:
+  reviewed_on: 2026-12-12
+  baseline: |
+    The .ps1 hook flavour (Windows PowerShell 5.1, restored from 2e41ffc^ outside the repository) is the comparison arm for the bash launcher.
+  agent_configuration: |
+    No agent. The experiment times hook processes on Windows 11 with Git Bash 5.2, PowerShell 5.1 and Python 3.14. Host, model and provider are not applicable.
+  task_dataset: |
+    Six hooks that both flavours had. The fifth pass used 3 warm-up and 30 timed calls per hook and flavour, interleaved, with the same payload and a throwaway home and project per hook and arm.
+  evaluation_criteria: |
+    Median .sh over .ps1 wall time per hook, with a 1.25x margin set before the fifth pass ran. The margin was chosen with the fourth pass visible, so only the fifth pass decides.
+  raw_data: maintainer_only
+  raw_data_location: |
+    The record says the raw timings are kept on the maintainer's machine, not in the repository (data_source). The closure audit does not cover this experiment.
+  variable_isolation: |
+    The launcher flavour was the variable, with the same payload and an idle machine. The two flavours also carried different hook logic (3.9.0 dispatcher vs the logic at 2e41ffc^), and the payloads take the fail-open/no-op path.

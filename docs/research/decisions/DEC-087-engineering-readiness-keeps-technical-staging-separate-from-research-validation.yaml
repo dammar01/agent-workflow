@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-087
 title: Engineering readiness keeps technical staging separate from research validation
 date: 2026-11-11

@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: LIT-006
 title: "Evolver: Turning Agent Exploration into Evolving Capabilities"
 authors:
@@ -58,3 +58,23 @@ notes: |
 disposition:
   implementation_status: not_applicable
   validation_status: not_validated
+claims:
+  - text: "Procedural experience can be externalized as reviewable assets (Gene strategy, Capsule episode, AntiGene failure guidance) with provenance and a review and withdrawal lifecycle."
+    class: hypothesis
+    refs:
+      - {kind: paper, ref: "arXiv:2611.07595"}
+  - text: "Across 320 paired executions success rose from 83.13% to 87.50% and tokens fell 24.24% (17.57% across 265 mutually successful pairs), on the first 20 tasks per benchmark."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: paper, ref: "arXiv:2611.07595"}
+  - text: "Admission and trust enforcement vary by retrieval interface, and some direct retrieval pathways bypass them."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: paper, ref: "arXiv:2611.07595"}
+  - text: "Mutable trust, probation and revocation metadata and expiring failure warnings are worth adapting over Exoma's fact store, in line with the interference seen in EXP-024 and EXP-026."
+    class: hypothesis
+    refs:
+      - {kind: record, ref: EXP-024}
+      - {kind: record, ref: EXP-026}

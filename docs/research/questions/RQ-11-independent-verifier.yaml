@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: RQ-11
 question: "Should the verifier be independent of the explorer?"
 date: 2026-09-29

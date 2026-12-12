@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: RQ-01
 question: "When does external repository exploration provide net engineering value?"
 date: 2026-09-29

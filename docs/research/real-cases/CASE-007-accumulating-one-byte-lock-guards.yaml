@@ -1,4 +1,4 @@
-schema_version: 2
+schema_version: 4
 id: CASE-007
 title: One-byte lock guards accumulate and look like a defect
 recorded_on: 2026-09-29
@@ -48,3 +48,19 @@ disposition:
   implementation_status: implemented
   validation_status: observed
 questions: [RQ-13]
+claims:
+  - text: On 2026-09-29 the workspace held 83 one-byte sessions/<id>/runtime/lock.guard files and one evidence.jsonl.lock outside backups.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "find over .workflow excluding backups (local, git-ignored)"}
+  - text: The guard is written with a single NUL byte and never removed, so one is left per session and the count grows with sessions rather than with a defect.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "find over .workflow excluding backups (local, git-ignored)", note: "NUL-byte write and never-removed behaviour is stated from core/workspace/runtime_lock.py, not re-read here"}
+  - text: No lock conflict or blocked job was reported.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "maintainer report in the record context"}

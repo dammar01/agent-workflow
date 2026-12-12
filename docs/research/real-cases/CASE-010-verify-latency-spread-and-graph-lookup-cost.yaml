@@ -1,4 +1,4 @@
-schema_version: 2
+schema_version: 4
 id: CASE-010
 title: Verify latency varies by up to 3x its median within a project, and the graph lookup grows with node count to 9 s
 recorded_on: 2026-09-30
@@ -120,3 +120,26 @@ disposition:
   implementation_status: implemented
   validation_status: observed
 questions: [RQ-13]
+claims:
+  - text: Verify duration varies widely within a project (IQR 34% to 299% of median; pooled median 122 s, IQR/median 177%) across 543 successful verify commands in 14 projects.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: ".workflow/data/usage.jsonl of fourteen projects (local, git-ignored)"}
+  - text: Ranking files in the graph lookup took 44 ms to 9.1 s and rose with node count (Spearman 0.91, n = 16), a correlation on one run per graph with a synthetic hint.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "graph_index.load_graph and top_files timings on sixteen graph.json files"}
+  - text: 309 of 656 verify output artifacts (47%) name a test command, which counts mentions and cannot tell a full suite from a targeted one.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "logs/*_verify_*/output.raw.md artifacts"}
+  - text: Codex resume state never reached the usage row because it was written on the result meta only.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "usage row provider_resumed empty for codex"}
+  - text: The maintainer's observation that high reasoning effort is slower and costlier than low cannot be read from existing data.
+    class: unknown

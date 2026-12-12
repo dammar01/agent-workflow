@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-048
 title: Providers declare their enforced write boundary; codex runs with approval_policy never
 date: 2026-10-06

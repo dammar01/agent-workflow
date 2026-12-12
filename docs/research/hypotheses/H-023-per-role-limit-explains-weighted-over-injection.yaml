@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: H-023
 title: DEC-066's per-role limit, not its scoring, is why the weighted rule serves more facts than the one-token rule
 date: 2026-10-23
@@ -45,3 +45,17 @@ disposition:
   validated_by: maintainer
   validated_on: 2026-11-10
 questions: [RQ-06]
+claims:
+  - text: "With the weighted arm capped at 3 facts for every role, its injection rate is no higher than the one-token arm's, so the per-role limit explains the extra injection."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-016}
+      - {kind: record, ref: EXP-013}
+  - text: "Over 1576 replayed calls weighted-3 injection_rate was 0.0221 (2399 facts) against 0.0225 (2440) for the one-token arm, with use rate 0.212 against 0.214 reported but not deciding."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-016}
+  - text: "The replay is counterfactual on today's store, and the result establishes neither superior scoring, an optimal cap, nor improved task outcomes."
+    class: unknown

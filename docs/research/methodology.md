@@ -92,6 +92,25 @@ team observations can make a record `observed`, never `validated`. `validated`,
 `partially_validated`, and `rejected` need a designed evaluation — a `controlled_experiment`
 or an `independent_evaluation` — measured against the record's success criteria.
 
+Since schema version 4 (DEC-089) the tier is also named per claim. A record's `claims` give
+each claim an epistemic class and the tier it rests on ([CONTRACT.md](CONTRACT.md) §16):
+
+| Class | Meaning | Tier and refs |
+| --- | --- | --- |
+| `verified` | the claim held under a designed evaluation | `controlled_experiment` or `independent_evaluation`, with a ref |
+| `supported` | evidence supports it, with stated limits | any tier, with a ref |
+| `contradicted` | evidence contradicts it | any tier, with a ref |
+| `hypothesis` | a claim still to be tested | none needed |
+| `assumption` | a premise taken without its own evidence | none needed |
+| `unknown` | not established either way | none needed |
+| `inconclusive` | evidence was gathered and did not decide it | a ref when there is one |
+
+A claim is never raised above what its ref shows: a creator observation supports a claim, it
+does not verify it. The class is about one claim; `validation_status` remains the record's.
+On a `LIT` record the tier describes the source's own evaluation as the source reports it,
+not an evaluation carried out here; an external result supports a claim about that source
+and becomes evidence for this project only through an `EXP` that reproduces or tests it.
+
 One exception, defined in CONTRACT.md §14 and nowhere else: since schema version 3, a
 decision (`DEC-XXX`) needs all four predicates to become `validated`: two or more uses, consistent
 behavior, an explicit maintainer decision, and a measurement. The measurement is a clean

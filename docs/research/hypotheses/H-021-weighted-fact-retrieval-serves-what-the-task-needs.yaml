@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: H-021
 title: Weighted, stopword-aware fact retrieval serves the facts a task needs and drops the rest
 date: 2026-10-20
@@ -43,3 +43,19 @@ disposition:
   validated_by: maintainer
   validated_on: 2026-11-10
 questions: [RQ-06]
+claims:
+  - text: "With DEC-066 weighted, stopword-aware scoring, injected facts are used by answers more often and injection falls compared with the one-token rule."
+    class: contradicted
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-013}
+      - {kind: record, ref: CASE-024}
+  - text: "Over 1576 replayed calls the weighted arm had injection_rate 0.027 against 0.022 and served_fact_use_rate 0.202 against 0.214, so both rejection clauses held."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-013}
+  - text: "The replay is counterfactual on today's store, and use is judged from answer text, which depends on how the second agent cites."
+    class: assumption
+  - text: "Whether weighted retrieval has any causal effect on downstream task quality is not established."
+    class: unknown

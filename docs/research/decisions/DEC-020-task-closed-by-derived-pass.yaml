@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-020
 title: A task is closed by a verify the runtime derives as pass; a commit is recommended, not required
 date: 2026-10-03

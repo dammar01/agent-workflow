@@ -267,6 +267,18 @@ Schema version 3 (DEC-019) froze the version-2 records the same way. The four de
 `validated` received the version-3 predicates as a new result from the maintainer's
 re-evaluation, which is the kind of change this section allows.
 
+Schema version 4 (DEC-089, 2026-12-12) is the second exception, decided by the maintainer:
+every tracked record was migrated to version 4 and re-read once against its sources. The
+migration may only (a) set `schema_version` to 4, (b) add the version-4 fields — `claims`,
+and for an `EXP` `unanswered_questions` and `audit` — written from what the record and its
+named sources already say, (c) add `questions` to the version-1 records, with RQ links the
+maintainer approved, and (d) correct a factual error against a source, as above. It never
+changes a recorded `outcome`, `status`, figure, limitation or maintainer decision, and never
+sets `validation_status`, `validated_by` or `validated_on`: a status change the re-reading
+suggests is written as a proposal in `docs/research-drafts/` for the maintainer (§14). A
+claim the record cannot support from a named source is classed `assumption` or `unknown`,
+not raised to a stronger class. After the migration the frozen rule above applies again.
+
 ## 16. Record format
 
 Every record is a YAML file, `<ID>-<kebab-slug>.yaml`, in its type's directory, following
@@ -278,20 +290,29 @@ suite and in CI, together with the rules the schema cannot express:
 - IDs are unique across tracked records and drafts, and match the file name; the prefix
   matches the directory. IDs are `PREFIX-NNN`; a research question is `RQ-NN` with an
   optional lowercase letter for a sub-question (`RQ-07a`).
-- Records are `schema_version` 3. A tracked `DEC`, `H`, `EXP`, `CASE`, `SYN`, `ARC` or `LIT`
-  may stay at version 1 or 2 only if it was frozen before the next version (§15); the
-  checker holds those closed lists (`FROZEN_V1`, `FROZEN_V2` in
-  `tools/maintain/check_research.py`), so a new record written at an old version is refused.
-  Drafts and `RQ` records are always the current version.
-- Every version-2-or-later `DEC`, `H`, `EXP`, `CASE` and `SYN` names the research
+- Records are `schema_version` 4, tracked or draft. Version 4 (DEC-089) retired the closed
+  lists that let version-1 and version-2 records stay as they were (§15).
+- Every `H`, `EXP`, `CASE`, `SYN` and `LIT` carries `claims`: each claim has `text`, an
+  epistemic `class` (`verified`, `supported`, `contradicted`, `hypothesis`, `assumption`,
+  `unknown`, `inconclusive`), the evidence `tier` it rests on
+  ([methodology.md](methodology.md)) and `refs` — a record ID, a paper with page, a run, a raw
+  result, a commit, a log or a document. A `verified`, `supported` or `contradicted` claim
+  names its tier and cites at least one ref; `verified` rests on a `controlled_experiment` or
+  an `independent_evaluation`; a `record` ref resolves like any reference; `H` and `EXP` cite
+  no commit. A claim's class describes that claim only; the record's `validation_status` is
+  still set by the maintainer (§14).
+- Every `EXP` names what it leaves open (`unanswered_questions`) and carries an `audit`:
+  baseline, agent configuration, task dataset, evaluation criteria, whether its raw data is
+  `stored`, `derived_only`, `maintainer_only` or `missing` and where, and whether the variable
+  under test was isolated. The other audit items are the `EXP`'s own fields.
+- Every `DEC`, `H`, `EXP`, `CASE` and `SYN` names the research
    question(s) it serves under `questions` for traceability within this research corpus.
    A question may arise before or after implementation; this field is not permission to
    change Exoma or a requirement that the question already be answered. The links hold both
    ways: an `RQ`'s `records` are tracked records, each
-  of which (from version 2) names the `RQ` back, and a tracked record's `RQ` lists it. An
+  of which names the `RQ` back, and a tracked record's `RQ` lists it. An
   `answered` `RQ` lists at least one `validated` record and carries a `decision` (§14); an
-  `unanswered` one may list none yet. Version-1 records carry no `questions` and are linked
-  from the `RQ` side only.
+  `unanswered` one may list none yet.
 - An implemented or partially implemented `DEC` names the commit(s) that carry it
   (`implementation.commits`). `uncommitted` is allowed while the change is in the working
   tree and is refused by `--strict`, which a release runs; replace it with the hash once the

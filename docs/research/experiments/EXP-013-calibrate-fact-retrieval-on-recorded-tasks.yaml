@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: EXP-013
 title: Calibrate fact retrieval on recorded tasks
 date: 2026-10-20
@@ -77,3 +77,38 @@ disposition:
   validated_by: maintainer
   validated_on: 2026-11-10
 questions: [RQ-06]
+claims:
+  - text: "On the replay of 1576 calls, the weighted arm injected more facts than the one-token arm (0.027 vs 0.022) and a smaller share was cited (0.202 vs 0.214), so H-021 is rejected."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: H-021}
+      - {kind: record, ref: DEC-066}
+  - text: "Citation of a fact's anchor is a valid proxy for the fact being used."
+    class: assumption
+  - text: "The replay is counterfactual, since each answer was written after seeing whichever fact set its own version served, and 1482 of 1573 calls predate DEC-066."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: DEC-066}
+  - text: "Weighted retrieval is better or worse for downstream task quality."
+    class: unknown
+unanswered_questions:
+  - "Does weighted retrieval change downstream answer quality, which a citation proxy cannot show?"
+  - "How would the arms compare on new calls that record their served facts?"
+  - "Does the per-role limit explain the injection excess? This was tested afterwards in EXP-016."
+audit:
+  reviewed_on: 2026-12-12
+  baseline: |
+    The one-token arm (the 3.8.4 rule: any shared lowercase token of three or more characters, limit 3) is the comparison for the weighted arm (3.9.0 DEC-066 scoring and limits).
+  agent_configuration: |
+    No live agent run. This is an offline replay of archived exploration and reasoning calls with tools/maintain/replay_facts.py. Model, provider and reasoning effort are not recorded.
+  task_dataset: |
+    1576 archived calls across 14 projects, 108503 candidate offers, taken from the maintainer's own projects. The recorded arm holds 3 calls.
+  evaluation_criteria: |
+    Injection rate and served-fact use rate, where a fact counts as used when the answer cites its file at its line or inside a cited range. H-021's thresholds were frozen before the runner existed.
+  raw_data: maintainer_only
+  raw_data_location: |
+    The inputs are private (archived calls and fact stores) and the output stays on the maintainer's machine (data_source). The closure audit does not cover this experiment.
+  variable_isolation: |
+    Candidates are the same set for both arms, so the retrieval rule is the only replayed difference. The answers were written under whichever rule was live, and the weighted arm also changed the per-role limit (4 vs 3 for reasoning), which EXP-016 later separated.

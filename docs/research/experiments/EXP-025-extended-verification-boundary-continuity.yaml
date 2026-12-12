@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: EXP-025
 title: Extended deterministic continuity probes across post-diagnostic crash, multi-cycle recovery, corrupt artifacts, and stale checkpoints
 date: 2026-12-01
@@ -87,3 +87,35 @@ disposition:
   implementation_status: not_applicable
   validation_status: observed
 questions: [RQ-07a]
+claims:
+  - text: "All four deterministic boundary scenarios (4/4) passed on Exoma v1.3.0: post-diagnostic crash, multi-cycle recovery, corrupt marker and log, and stale checkpoint inputs."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/followup-2026-12-01/results.json}
+      - {kind: record, ref: EXP-022}
+  - text: "The runtime withheld reuse of B after interruption and on torn markers and corrupt records, and kept the verdict at needs_fix."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/followup-2026-12-01/results.json}
+  - text: "The runtime stays fail-closed under a live host crash, which was not tested."
+    class: unknown
+unanswered_questions:
+  - "Does the same fail-closed behaviour hold under a live host-transport crash, which the record leaves as a follow-up?"
+  - "How often do organic failures (power loss, partial writes) occur compared with the injected corruption?"
+audit:
+  reviewed_on: 2026-12-12
+  baseline: |
+    No baseline arm. The four scenarios are deterministic probes of one build, extending EXP-022.
+  agent_configuration: |
+    No live model. A deterministic 0-token local fixture runner (tools/maintain/verify_continuity_probe.py --local-extended, invoked through run_followup_suite.py) on Windows, CPython 3.13.11, with installed Exoma v1.3.0.
+  task_dataset: |
+    Four isolated Git verification fixtures chosen by the experimenter: post_diagnostic_pre_settlement, multi_cycle_recovery, corrupt_marker_and_log_fail_closed and job_checkpoint_stale_inputs.
+  evaluation_criteria: |
+    Each scenario must pass all fail-closed and recovery assertions (4/4). Not stated whether fixed before the run.
+  raw_data: stored
+  raw_data_location: |
+    docs/evaluation/followup-2026-12-01/results.json is in the repo. The fixtures are synthetic and use no private inputs. The closure audit does not recount this experiment.
+  variable_isolation: |
+    Each scenario injects one failure mode into a controlled fixture, so the failure mode is isolated by construction. The corruption is synthetic and mid-write termination is injected directly.

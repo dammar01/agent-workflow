@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-045
 title: A background task's notification neither arms nor clears the pre-flight gate
 date: 2026-10-05

@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-081
 title: Exoma 0.3.0 adds Agy as a second primary-agent host, a first step toward a main agent that is not tied to one harness
 date: 2026-10-27

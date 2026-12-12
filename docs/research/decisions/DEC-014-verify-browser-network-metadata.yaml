@@ -1,4 +1,4 @@
-schema_version: 2
+schema_version: 4
 id: DEC-014
 title: verify-browser records ordered request metadata, compared across runs, never bodies or headers
 date: 2026-09-29

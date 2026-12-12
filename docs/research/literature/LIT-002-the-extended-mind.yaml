@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: LIT-002
 title: The Extended Mind
 authors: [Andy Clark, David J. Chalmers]
@@ -57,3 +57,18 @@ notes: |
 disposition:
   implementation_status: not_applicable
   validation_status: not_validated
+claims:
+  - text: "Active externalism (parity): a part of the world that does the work of a cognitive process counts as part of that process (p. 8)."
+    class: hypothesis
+    refs:
+      - {kind: paper, ref: "DOI 10.1093/analys/58.1.7"}
+  - text: "Reliable coupling, not portability, is what matters for an external source to count, and Otto's notebook meets four criteria, of which the first three play a crucial role (pp. 11, 15, 17)."
+    class: hypothesis
+    refs:
+      - {kind: paper, ref: "DOI 10.1093/analys/58.1.7"}
+  - text: "A wrong entry in a coupled source drives action (Twin Otto), and cognition may be socially extended across people through language (pp. 14, 17-18)."
+    class: hypothesis
+    refs:
+      - {kind: paper, ref: "DOI 10.1093/analys/58.1.7"}
+  - text: "The criteria give a vocabulary for how the main agent uses a second agent's digest, but this mapping is the project's analogy, and the paper establishes nothing about language models, accuracy or cost."
+    class: assumption

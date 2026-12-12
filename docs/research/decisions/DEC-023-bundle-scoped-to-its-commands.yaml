@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-023
 title: The installed bundle stays out of the user's own configuration — command-only scope, provider-call scope, block-only writes, uninstall
 date: 2026-10-04

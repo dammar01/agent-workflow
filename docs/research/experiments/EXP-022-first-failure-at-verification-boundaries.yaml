@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: EXP-022
 title: Replay interrupted cache invalidation and first-diagnostic handoff
 date: 2026-11-26
@@ -62,3 +62,41 @@ outcome: rejected
 related: []
 disposition: {implementation_status: not_applicable, validation_status: observed}
 questions: [RQ-07a]
+claims:
+  - text: "On the release baseline, a retry after interruption reported a reused pass with zero launches, while the normal retry executed B and failed, so the cache-invalidation boundary lost an already observed failure."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/verify-continuity-2026-11-26/results.json}
+      - {kind: record, ref: H-027}
+  - text: "On the follow-up build, two failed invocations that share one command string carried neither finding's own first diagnostic into either projection (0/2 prepare, 0/2 reviewer)."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/verify-continuity-2026-11-26/results.json}
+  - text: "The patched candidate wheels met both acceptance conditions: both retries executed B once and failed, and both findings carried the correct log into both projections (2/2 and 2/2)."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/verify-continuity-2026-11-26/candidate.json}
+  - text: "The result holds under host transport, job recovery and a live reviewer, none of which were exercised."
+    class: unknown
+unanswered_questions:
+  - "Does loss between diagnostic output and settlement, which was not injected independently on the candidate, still occur?"
+  - "Do host transport, job recovery and a live reviewer behave the same way as the local replay?"
+  - "Does final-commit release CI and live companion staging confirm the fix?"
+audit:
+  reviewed_on: 2026-12-12
+  baseline: |
+    The release baseline (v1.2.3) arms (complete, interrupt, handoff) are compared with the patched candidate wheels (candidate-reuse, candidate-handoff).
+  agent_configuration: |
+    No live model. The experiment uses a fixed provider review text, with the disposable verify process terminated at a chosen boundary. It ran on Windows with CPython 3.13.11 and installed wheels built from pinned Git archives. Host and model are not applicable.
+  task_dataset: |
+    Isolated Git fixtures with one controlled observation per arm. The fixture, interruption point and command strings were chosen by the experimenter.
+  evaluation_criteria: |
+    Retry launches by the fixture counter and findings linked to their own log, scored as two boundary conditions. Not stated whether fixed before the run.
+  raw_data: stored
+  raw_data_location: |
+    docs/evaluation/verify-continuity-2026-11-26/results.json and candidate.json are in the repo. The record says raw temporary logs were removed after the run, and the results retain the diagnostic digest and counter observations. The closure audit does not recount this experiment.
+  variable_isolation: |
+    The baseline-vs-candidate comparison changes the build as well as the code under test. The record notes the replay used the same harness digest. One observation per arm.

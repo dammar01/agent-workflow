@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: CASE-031
 title: Under Agy as the main agent on Windows, the delegated runner cannot start and the agent explores the workflow's own files
 recorded_on: 2026-10-27
@@ -74,3 +74,24 @@ disposition:
   implementation_status: implemented
   validation_status: observed
 questions: [RQ-10]
+claims:
+  - text: Under Agy 1.4.8 on Windows the delegated runner never started, with the model reporting WSL bash rejecting the project path, Git Bash failing under the sandbox (NtCreateDirectoryObject 0xC0000022) and a PermissionError on the job store.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "maintainer notes pasted into the staging session 2026-10-27"}
+      - {kind: record, ref: DEC-081}
+  - text: ~/.gemini/exoma-hook-errors.log did not exist after the session, so none of the failures passed through the hook's fail-open path.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "post-session check on the same machine"}
+  - text: The causes in 5a to 5c are the model's report and not traced in the Exoma or Agy source.
+    class: assumption
+  - text: Whether the pre-flight marker was armed when Agy read the workflow's own files is not known.
+    class: unknown
+  - text: A later session on exoma 5df83fa reached the runner only with the sandbox bypassed per call, and 5b recurred inside the sandbox.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: record, ref: CASE-033}

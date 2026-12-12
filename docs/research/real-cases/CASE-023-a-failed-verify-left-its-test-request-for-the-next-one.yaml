@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: CASE-023
 title: A verify whose provider call failed left its test request, and the next verify ran that old choice
 recorded_on: 2026-10-19
@@ -58,3 +58,20 @@ disposition:
   implementation_status: implemented
   validation_status: observed
 questions: [RQ-11]
+claims:
+  - text: A verify request file left unconsumed by a failed provider call was read and run by the next verify, with runtime_tests.requested true and the first verify's reason.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: commit, ref: 6097f05}
+      - {kind: log, ref: "reproduction with tests/checks/verify_tests.py harness"}
+  - text: The request was consumed only inside verify_tests.apply after an ok true provider call, and was keyed by session rather than by job, so every path returning before apply leaves it.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: record, ref: DEC-029}
+      - {kind: record, ref: DEC-062}
+  - text: The maintainer's report that the rerun produced additional failures is taken as reported, and its exit code 2 was not mapped to a runtime path.
+    class: assumption
+  - text: How often this happens in real use is not counted.
+    class: unknown

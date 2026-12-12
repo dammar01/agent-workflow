@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-022
 title: A browser run that reached no provider writes no usage row; browser rows name their stage and the browser's own time
 date: 2026-10-04

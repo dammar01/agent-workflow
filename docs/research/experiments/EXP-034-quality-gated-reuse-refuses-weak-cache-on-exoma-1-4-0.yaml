@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: EXP-034
 title: Distractor facts and a weak cached warmup on Exoma 1.4.0 with quality-gated reuse
 date: 2026-12-09
@@ -67,3 +67,42 @@ disposition:
   implementation_status: not_applicable
   validation_status: observed
 questions: [RQ-06]
+claims:
+  - text: "On the Exoma 1.4.0 candidate, the weak cached warmup was refused on all 3 trials (reuse_outcome low_quality) and each call was delegated afresh and passed 3/3."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/stage2-1.4.0-rerun/a2b.json}
+      - {kind: record, ref: EXP-033}
+      - {kind: record, ref: H-031}
+  - text: "Refusing the stub cost a full delegation per call (about 100k input tokens) instead of a roughly 3-second zero-token reuse."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/stage2-1.4.0-rerun/a2b.json}
+  - text: "The gate fires on a structural defect: the stub has no [DIGEST], which alone triggers a refusal."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/stage2-1.4.0-rerun/a2b.json, note: "the export does not record which quality condition refused the stub"}
+  - text: "The quality gate refuses a weak answer that is not structurally defective, or one a provider produced."
+    class: unknown
+unanswered_questions:
+  - "Does the quality gate catch weak cached answers that do have a [DIGEST] and well-formed structure?"
+  - "How often does the gate refuse good cached answers in normal use, costing extra delegations?"
+  - "Which specific quality condition refused the stub, since the export does not record it?"
+audit:
+  reviewed_on: 2026-12-12
+  baseline: |
+    EXP-033 (the same probe on 1.3.3) is the comparison. Within the run, the clean-facts arm is the reference for the other two arms.
+  agent_configuration: |
+    Host: tools/maintain/run_stage2_suite.py (exp_a2b_distractor_cache). Provider codex, model gpt-6-luna, effort medium, max-workers 1, repeats 3, max-tokens 1500000. Exoma 1.4.0 candidate dbc21fcc, inferred from the run time because the export records no pin.
+  task_dataset: |
+    The same single task (T2-billing-impact), seeded facts, distractors and hand-written stub artifact as EXP-033, 3 repeats per arm.
+  evaluation_criteria: |
+    The pass criterion and arms are as in EXP-033. Not stated whether fixed before the run.
+  raw_data: stored
+  raw_data_location: |
+    docs/evaluation/stage2-1.4.0-rerun/a2b.json is in the repo, and the closure audit found the recorded figures match it. The corpus is synthetic.
+  variable_isolation: |
+    Per the record, the only change against EXP-033 is the runtime. The probe, harness and stub are otherwise the same. The record notes it does not isolate which quality condition triggered the refusal.

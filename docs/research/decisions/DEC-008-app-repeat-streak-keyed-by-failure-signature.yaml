@@ -1,4 +1,4 @@
-schema_version: 1
+schema_version: 4
 id: DEC-008
 title: An app repeat streak is keyed by failure signature, and a runtime change releases it
 date: 2026-09-27
@@ -138,3 +138,4 @@ limitations:
 revisit_when:
   - A real loop of distinct app failures that the brake should have stopped.
   - A runtime fix outside `core/evidence/e2e/` that should have released a streak.
+questions: [RQ-07a]

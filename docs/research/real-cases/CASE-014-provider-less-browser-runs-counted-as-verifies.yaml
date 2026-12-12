@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: CASE-014
 title: Browser runs that never reached a provider were recorded as verify usage rows — 197 of 836 in the CASE-009 window
 recorded_on: 2026-10-04
@@ -83,3 +83,22 @@ disposition:
   implementation_status: implemented
   validation_status: observed
 questions: [RQ-07a, RQ-11]
+claims:
+  - text: 197 of 836 verify rows in the CASE-009 window were provider-less browser runs, all incomplete with no duration, from three of the fourteen projects (166, 19 and 12 rows).
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: ".workflow/data/usage.jsonl of fourteen projects (local, git-ignored)", note: "2026-11-11 recheck reproduced 197 rows and the 166/19/12 split"}
+      - {kind: record, ref: CASE-009}
+  - text: Without these rows pass is 19 of 639 (3.0%) instead of 2.3% and incomplete is 38.8% instead of 53.2%.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: ".workflow/data/usage.jsonl of fourteen projects (local, git-ignored)"}
+  - text: The status line counted a row without a prompt id as one command, so each such run showed as one extra second-agent call.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: record, ref: DEC-022}
+  - text: The 16-row difference to CASE-009's 820 verify rows is unexplained, and the rows were identified by shape rather than by a naming field.
+    class: unknown

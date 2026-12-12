@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: LIT-003
 title: "Self-Improvements in Modern Agentic Systems: A Survey"
 authors:
@@ -61,3 +61,18 @@ notes: |
 disposition:
   implementation_status: not_applicable
   validation_status: not_validated
+claims:
+  - text: "An agentic system can be modelled as A_t = (theta_t, Sigma_t), separating parametric weights from a non-parametric scaffold of prompts, memory, tools and control logic."
+    class: hypothesis
+    refs:
+      - {kind: paper, ref: "arXiv:2607.13104"}
+  - text: "Declarative memory (static facts) differs from procedural memory (reusable workflows distilled from traces), and scaffold updates include prompt evolution, memory CRUD, tool synthesis and control-logic adaptation."
+    class: hypothesis
+    refs:
+      - {kind: paper, ref: "arXiv:2607.13104"}
+  - text: "Self-improving agents face four bottlenecks: local distribution overfitting, credit assignment ambiguity, recursive collapse from flawed self-critiques, and safety and budget evaluation gaps."
+    class: hypothesis
+    refs:
+      - {kind: paper, ref: "arXiv:2607.13104"}
+  - text: "The taxonomy is usable as vocabulary to diagnose Exoma's distraction results (EXP-024, EXP-026), as a conceptual aid and not an architecture blueprint; the survey has no controlled evidence on coding-agent net value."
+    class: assumption

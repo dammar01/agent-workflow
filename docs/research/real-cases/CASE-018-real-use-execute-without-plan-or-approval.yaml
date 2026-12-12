@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: CASE-018
 title: Real use of 3.8.1 — feature requests executed without a plan, plan answers taken as approval
 recorded_on: 2026-10-05
@@ -89,3 +89,31 @@ disposition:
   implementation_status: implemented
   validation_status: observed
 questions: [RQ-10]
+claims:
+  - text: In 12 real sessions on 2026-10-05 a feature request phrased as an instruction was routed to execute with no plan, no -y and no delegation, and the main agent wrote 12 files.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: commit, ref: 4a09c04611de571b2b3e05b68d01bdff245d8ad5}
+      - {kind: log, ref: "Claude Code transcripts of both projects 2026-10-05 and .workflow/data/usage.jsonl"}
+  - text: Answers to a plan's open questions were taken as approval, leading to 68 edits without /.execute -y and no verify afterwards.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "Claude Code transcripts of both projects 2026-10-05"}
+  - text: A session wrote to another repository through Bash, which neither project's telemetry recorded because Bash edits pass no Edit/Write hook.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "backend tasks.jsonl recorded 0 edits while more than 15 files changed"}
+      - {kind: record, ref: DEC-021}
+  - text: Kebab-case file names containing sk- were redacted as keys, so a delegated plan lost two research anchors.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: record, ref: DEC-045}
+      - {kind: log, ref: utils.redact.redact_value on the two file names}
+  - text: Whether the prompt contract alone (DEC-046) changes the behavior is not measured here.
+    class: unknown
+    refs:
+      - {kind: record, ref: DEC-046}

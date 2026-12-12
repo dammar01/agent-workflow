@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: EXP-024
 title: Factorial isolation of facts, evidence reuse, promoted knowledge applicability, and provenance
 date: 2026-12-01
@@ -128,3 +128,44 @@ disposition:
   implementation_status: not_applicable
   validation_status: observed
 questions: [RQ-06]
+claims:
+  - text: "Exact-context evidence reuse removed provider tokens cleanly: the evidence-only, evidence+knowledge and full arms hit 6/6 at 2.79 s and 0 tokens."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/followup-2026-12-01/results.json}
+  - text: "Injecting facts lowered the pass rate on this micro-corpus (baseline 4/6 vs facts-only 1/6, and evidence+knowledge 3/6 vs full 2/6)."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/followup-2026-12-01/results.json}
+      - {kind: record, ref: EXP-028, note: "a later run did not reproduce the gap, but the runtime and harness changed together"}
+  - text: "The deterministic probes passed (evidence_reuse_t0 5/5, evidence_provenance_t0 3/3, knowledge_applicability_t0 5/5), and the knowledge-applicability and poison-claim checks passed 3/3."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/followup-2026-12-01/results.json}
+  - text: "Reused answers sit at 3/6 and 2/6 passes, since the cached answer inherits warmup variance."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/research-closure-2026-12-11/README.md}
+unanswered_questions:
+  - "Did fact injection itself lower the pass rate, or is the 4/6 vs 1/6 gap run-to-run variance? EXP-028 did not reproduce it."
+  - "Do the reuse and provenance results hold on larger or real repositories, beyond a 5-file micro-corpus?"
+  - "How should warmup variance in cached answers be handled?"
+audit:
+  reviewed_on: 2026-12-12
+  baseline: |
+    The baseline arm: no facts (fact_min_relevance 9999.0), no prior evidence and no promoted knowledge. The other five factorial arms are compared against it.
+  agent_configuration: |
+    Host: tools/maintain/run_followup_suite.py. Provider codex, model gpt-6-luna, effort medium, max-workers 1, repeats 3, policies.graph_leads_enabled false. Exoma v1.3.0. No Claude second agent is recorded.
+  task_dataset: |
+    A 5-file synthetic Python micro-corpus. Tier-0 deterministic probes, plus Tier-1 on 2 base tasks (T1-auth-flow, T2-billing-impact) x 3 repeats = 6 evaluations per arm, plus single-claim probes. Hand-built by the experimenter.
+  evaluation_criteria: |
+    A pass needs full target-file coverage and all regex signal groups matched. The T1 signal matching was calibrated to accept equivalent billing callee identifiers. Not stated whether fixed before the run.
+  raw_data: stored
+  raw_data_location: |
+    docs/evaluation/followup-2026-12-01/results.json is in the repo. The closure audit rechecked the arm figures against it and found a match. The corpus is synthetic, so no private inputs are involved. The closure audit does not list any raw-input restriction for it.
+  variable_isolation: |
+    The arms differ by facts, evidence and knowledge, and the steady-state full arm resets warmup facts so the context hashes match. The record's threats note the T2 prompt did not mention the third signal group, which the later EXP-028 prompt corrected, so the results are not directly comparable across the two runs.

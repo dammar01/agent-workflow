@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: CASE-034
 title: Codex as Exoma main host cannot submit a delegated job when the global job guard is outside its writable workspace
 recorded_on: 2026-11-01
@@ -67,3 +67,21 @@ disposition:
   implementation_status: implemented
   validation_status: observed
 questions: [RQ-10]
+claims:
+  - text: A Codex host with workspace-write access on Windows could not submit an analyze job, which exited 1 with job_submit_error and PermissionError [Errno 13] on the global jobs/.capacity.guard under AppData/Local/exoma/storage.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "Codex session transcript 2026-11-01, .workflow/run.sh analyze JSON response"}
+  - text: In the Exoma 1.0.0 source settings.py selects LOCALAPPDATA/exoma when EXOMA_HOME is unset, capacity_guard opens the guard with a+b, and job_lifecycle.submit turns the OSError into job_submit_error.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "read-only inspection of installed Exoma 1.0.0 source (outside this repository)"}
+  - text: The writable-root boundary explains the error with high confidence, but Windows ACLs and endpoint security were not tested.
+    class: assumption
+  - text: Whether a writable EXOMA_HOME or elevated permission would let submission succeed was not tried.
+    class: unknown
+    refs:
+      - {kind: record, ref: CASE-031}
+      - {kind: record, ref: CASE-033}

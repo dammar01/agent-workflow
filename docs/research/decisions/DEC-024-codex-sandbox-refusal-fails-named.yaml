@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-024
 title: A codex Windows sandbox refusal fails as `sandbox_unavailable` with ordered fix steps; the runtime never lowers the sandbox
 date: 2026-10-04

@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: EXP-040
 title: Paired real-project comparison of Exoma 1.3.3 and 1.4.0 on frozen tasks and sources
 date: 2026-12-10
@@ -112,3 +112,46 @@ disposition:
   implementation_status: not_applicable
   validation_status: observed
 questions: [RQ-06]
+claims:
+  - text: "No arm separates Exoma 1.3.3 from 1.4.0 on frozen real-project tasks: every sign test is far from significance (baseline p 1.0, memory p 0.5, full-knowledge p 0.625)."
+    class: inconclusive
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/paired-1.3.3-vs-1.4.0/compare.json}
+      - {kind: record, ref: H-037}
+  - text: "The baseline arm, which no stored knowledge touches, already flipped 6 of 18 pairs between runs and shifted input tokens by +17k, which bounds the run-to-run noise."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/paired-1.3.3-vs-1.4.0/compare.json}
+  - text: "A strict sidecar audit found 3 lenient reads were not reads, so full-knowledge falls to 5 compared pairs (2 vs 3, sign p 1.0), and baseline and memory are unchanged."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/paired-1.3.3-vs-1.4.0/sidecar-audit.json}
+  - text: "The codex Windows sandbox disrupted most calls on both builds (launch_failed or shell_fallback in 52/70 and 54/72), so some answers come from sessions with refused commands."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: CASE-037}
+      - {kind: raw_result, ref: docs/evaluation/paired-1.3.3-vs-1.4.0/results-1.4.0.json}
+  - text: "Exoma 1.4.0 matches or beats 1.3.3 on real projects."
+    class: unknown
+unanswered_questions:
+  - "Does 1.4.0's context_changed reuse outcome change task outcomes? One run per build does not show this."
+  - "Were the injected sidecars applied or misapplied? The audit did not assess this because no rule was declared before the results and the sidecar files no longer exist."
+  - "What would a comparison show without the sandbox confound, since the non-fallback pairs (5, 5 and 2) are too few?"
+audit:
+  reviewed_on: 2026-12-12
+  baseline: |
+    Exoma 1.3.3 (3f9c73ad, run through a `uv run --with` overlay) is the comparison for the 1.4.0 candidate (dbc21fcc). Within each build, the baseline arm is a fresh workspace with no facts or knowledge.
+  agent_configuration: |
+    Host: tools/maintain/run_knowledge_exp.py --mode real. Provider codex, model gpt-6-luna, effort medium, --max-tokens 9000000 per run, workspaces under a root outside %TEMP%. No Claude second agent is recorded. Failed or unread calls were repeated up to twice, and sidecar_read was recorded per call.
+  task_dataset: |
+    Three private projects (masked PA, PB, PC), six frozen tasks each (1 near_repeat, 5 diagnosis), derived from each project's knowledge, in three arms. This gave 18 tasks per arm and build, with 18, 16 and 12 compared pairs. PA and PB were read from a frozen copy, and PC live (its fingerprint matched).
+  evaluation_criteria: |
+    Passes on compared pairs, per-build pass counts, and the exact two-sided sign test over discordant pairs. The strict sidecar audit was a post-hoc sensitivity defined after the results were known. Not stated whether the main criteria were fixed before the run.
+  raw_data: derived_only
+  raw_data_location: |
+    docs/evaluation/paired-1.3.3-vs-1.4.0/compare.json, results-1.3.3.json, results-1.4.0.json and sidecar-audit.json are in the repo (masked). Inputs, checkpoints and codex rollouts stay on the maintainer's machine. The closure audit says the sidecar contents cannot be re-checked because the workspaces were removed.
+  variable_isolation: |
+    Intended to isolate the runtime, with the same tasks, frozen sources and provider, and alternating run order per project. The sandbox disruption, applied to both builds, is a confound (CASE-037) and the lenient sidecar check weakened the read criterion. Tasks within an arm share one workspace, so facts accumulate in task order.

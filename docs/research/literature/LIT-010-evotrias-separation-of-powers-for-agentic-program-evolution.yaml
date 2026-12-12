@@ -1,0 +1,110 @@
+schema_version: 4
+id: LIT-010
+title: "Where Autonomy Belongs: A Separation of Powers for Agentic Program Evolution (EvoTrias)"
+authors: [Zhengyang Ai, Tong Liu, Jingxian Tang, Xiaobing Du, Tao Xiao, Fengshi Zhang, Zishuo Li, Xiaodong Ai, Pinyan Lu]
+year: 2026
+source: arXiv:2611.15309v2 (21 Nov 2026), https://arxiv.org/abs/2611.15309
+relationship: conceptually_related
+implementation_relationship: not_implemented
+summary: |
+  The paper frames LLM-driven program evolution as three decisions — govern (direct the
+  search from accumulated evidence), propose (construct the next candidate) and judge
+  (settle validity and fitness) — and calls the question of who owns each "autonomy
+  allocation" (p.1–2). EvoTrias gives each decision one owner: Structured Governance, a Skill
+  and MCP control plane holding cross-round state and building a per-task context capsule;
+  Open Proposal, an unmodified coding agent (Claude Code or OpenCode) whose native subagents
+  build one candidate per task; and Protected Judgment, a private evaluator that returns only
+  a normalized outcome (p.3, Eq. 2). The planes exchange typed contracts only, and runtime
+  hooks outside the agent enforce the boundaries: scheduler hooks keep the task ledger,
+  permission hooks deny reads of evaluator sources and of other tasks' results (p.6, §4.3).
+  Governance distills settled outcomes into artifact-, lineage- and global-level evidence
+  (p.4, Eq. 3), adapts a default population policy, and keeps two experience channels:
+  condition-scoped Notes per attempt and Meta-guidance when the search stalls (p.4–5).
+  Evaluated on Math (7 tasks), ADRS (5) and Frontier-CS (30 problems) against OpenEvolve,
+  EvoX, AdaEvolve and one- and four-agent CORAL, with GLM-5.2 and Opus-5 backbones, 50
+  proposal slots, three runs per Math/ADRS task and one run per Frontier-CS problem (p.6,
+  §5.1), plus an OR-Tools 9.15 case (p.8, §6.1).
+relevant_claims:
+  - "Separating govern from propose, with everything else held constant, raised the score and lowered the token cost in a controlled ablation (three runs, two tasks; p.9, §6.3, Fig. 7)."
+  - "Removing the Notes, Meta-guidance or evidence-conditioned adaptation lowered Signal Processing fitness; Circle Packing barely changed (p.7, Table 2)."
+  - "Exposing evaluator sources raised in-distribution scores but shrank or reversed out-of-distribution gains (p.10, §6.4, Table 4)."
+  - "Bounded, curated context per task (the capsule) instead of full shared history is argued to cut cost; a full run cost 64% less than four-agent CORAL (p.8, §6.2; p.28, A.9)."
+  - "Runtime hooks outside the agent, not instructions alone, keep each plane inside its boundary (p.6, §4.3–4.4)."
+claims:
+  - text: "With the same agent, model, instructions, evaluator and budget, Governance owning the search scored 2.6340 vs 2.6253 (Circle Packing) and 0.760 vs 0.639 (Signal Processing) against the coding agent owning it, and the agent-owned runs spent 19–28% more tokens."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: paper, ref: arXiv:2611.15309v2, page: "9", note: "§6.3, Fig. 7; three runs per configuration, two tasks"}
+  - text: "Ablating Notes, Meta-guidance or the adaptive policy lowered Signal Processing mean fitness from 0.7329 to 0.7193, 0.7041 and 0.6926; a single initial direction lowered it to 0.6763; Circle Packing moved by less than 1.5%."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: paper, ref: arXiv:2611.15309v2, page: "7", note: "Table 2; mean of three runs"}
+  - text: "With evaluator sources readable, Original scores rose 0.093 on average while the out-of-distribution gain shrank to 0.009 and became a 0.020 loss for CORAL-4 and EvoTrias; on Circle Packing exposure changed the score by less than 1%."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: paper, ref: arXiv:2611.15309v2, page: "10", note: "§6.4, Table 4, Fig. 8; Signal Processing, three runs per configuration"}
+  - text: "EvoTrias ranked first on nine of twelve Math/ADRS tasks under each backbone and reached the best Frontier-CS median (80.67 vs 67.14 for CORAL-4); Frontier-CS was run once per problem."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: paper, ref: arXiv:2611.15309v2, page: "6", note: "§5.2 text"}
+      - {kind: paper, ref: arXiv:2611.15309v2, page: "7", note: "Table 1, Figs. 3–4"}
+  - text: "A full 50-iteration run averaged $41.37, 64% below four-agent CORAL ($115.10) and above the three controller-centric baselines."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: paper, ref: arXiv:2611.15309v2, page: "8", note: "§6.2, Fig. 6b; seven Math tasks, GLM-5.2"}
+      - {kind: paper, ref: arXiv:2611.15309v2, page: "28", note: "A.9 Bounded context: the capsule argument and the 64% figure"}
+      - {kind: paper, ref: arXiv:2611.15309v2, page: "29", note: "A.10 Limitations: still above controller-centric baselines"}
+  - text: "The runtime hook layer itself (scheduler and permission hooks) is described and illustrated but not ablated; its contribution to the results is not measured separately."
+    class: unknown
+    refs:
+      - {kind: paper, ref: arXiv:2611.15309v2, page: "6", note: "§4.3 Runtime hooks; detail in A.7 (p.24)"}
+  - text: "The results transfer to coding-agent problem solving judged by acceptance criteria rather than by a scalar fitness from a fixed evaluator."
+    class: hypothesis
+relationship_notes: |
+  The tier on this record's claims is the authors' design (their controlled comparisons
+  on their benchmarks), not an evaluation run in agent-workflow; none of it is reproduced
+  here (methodology.md, evidence tiers).
+
+  The paper was read after Exoma's design was in place; it is not the origin of any Exoma
+  mechanism. It is recorded as a source of hypotheses (CHARTER.md §7 item 8, DEC-088), not
+  a specification.
+
+  Points of contact with Exoma, by plane. Govern: Exoma keeps plan approval, execution
+  scope and knowledge outside the coding agent's discretion (plan-record, execute gates,
+  fact/evidence stores), but its knowledge is retrieved by relevance rather than distilled
+  from settled outcomes with a fixed policy. Propose: in both, an unmodified coding agent
+  (Claude Code) builds the artifact; Exoma's second agent gathers evidence and does not
+  construct. Judge: EvoTrias keeps the evaluator private and returns a normalized outcome;
+  Exoma's verification runs tests and a delegated review whose sources the main agent can
+  read, and acceptance is the user's. Runtime enforcement: both use host hooks outside the
+  agent (EvoTrias permission/scheduler hooks; Exoma write and commit gates, pre-flight gate).
+
+  Problem difference: EvoTrias optimizes a scalar fitness over many proposal slots with a
+  fixed evaluator; Exoma serves single coding tasks with human acceptance, where a
+  "candidate" is one change and the evaluator is tests plus review. Overlap with LIT-008
+  (EvoOntology): both put a validation gate outside the proposer and attribute outcomes to
+  trajectories.
+limitations:
+  - "Domain is program evolution against a fixed scalar evaluator (Math, ADRS, Frontier-CS, one OR-Tools case); no task resembles interactive coding work with human acceptance."
+  - "Ablations use two tasks and three runs each; Frontier-CS has one run per problem; seeds are not reported in the main text."
+  - "The ownership ablation varies who owns the search, not whether the decisions are enforced by hooks; the hook layer is not ablated."
+  - "Construction quality tracks the backbone (Signal Processing 0.7329 with GLM-5.2 vs 0.8313 with Opus-5) and agent trajectories cost more than controller-centric baselines (authors, p.29, A.10)."
+  - "Pages 1–15 and 28–29 of the PDF were read; Appendix C (statistics, Notes taxonomy, exposure code cases) was not read in full here."
+  - "Version v2 added the controlled ablation, token-matched comparison and OR-Tools baseline; v1 figures may differ."
+notes: |
+  Interpretation by agent-workflow, not the paper's claim. Candidate hypotheses drawn
+  from it are drafts H-038 (governance separated from the coding agent), H-039
+  (outcome-grounded knowledge), H-040 (relevance-selected context), H-041 (failure
+  experience and strategy recovery) and H-042 (independent judgment). Research gaps for
+  this repository: whether separated governance changes outcomes on interactive coding
+  tasks, not only cost; whether outcome-distilled notes beat Exoma's relevance-retrieved
+  facts; whether a protected judge reduces unsupported completion claims when acceptance is
+  human. The paper's project page (evotrias.github.io, p.1) was not inspected.
+disposition:
+  implementation_status: not_applicable
+  validation_status: not_validated

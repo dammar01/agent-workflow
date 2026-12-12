@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-038
 title: An export checks project names at any length, and keys under a per-project map must be project labels
 date: 2026-10-04

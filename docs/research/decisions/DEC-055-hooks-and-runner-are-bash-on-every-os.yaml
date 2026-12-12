@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-055
 title: Hooks and the workspace runner are bash on every OS, one Python source each, and the gate reads Bash and PowerShell with one tokeniser
 date: 2026-10-18

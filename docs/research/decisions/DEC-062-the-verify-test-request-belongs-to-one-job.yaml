@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-062
 title: The verify test request belongs to the job created for it
 date: 2026-10-19

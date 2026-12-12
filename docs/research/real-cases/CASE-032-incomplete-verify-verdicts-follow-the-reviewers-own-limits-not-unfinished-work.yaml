@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: CASE-032
 title: Delegated verify ends incomplete whenever the reviewer lists anything it could not prove, even when it judged the work done and the runtime tests passed
 recorded_on: 2026-10-27
@@ -97,3 +97,28 @@ disposition:
   implementation_status: implemented
   validation_status: observed
 questions: [RQ-11]
+claims:
+  - text: Of 86 verifies with a verdict in this repository since 2026-10-01, 7 passed, 49 were incomplete and 30 failed, and the reviewer said DONE in all 49 incomplete rows with non-empty not_verified.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: ".workflow/data/usage.jsonl joined by prompt_id to logs/*_verify_*/output.raw.md (local, git-ignored)", note: "2026-11-11 recheck reproduced 86 = 7 + 49 + 30 only"}
+      - {kind: record, ref: DEC-020}
+  - text: In six other projects 295 rows were incomplete and the reviewer said DONE in 269 of the 270 with output found, a count made by the second agent and not recounted by the main agent.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "per-project .workflow/data of six anonymized projects (local)", note: "not reconstructed in the 2026-11-11 recheck"}
+  - text: The reviewer runs before the runtime tests by design and so lists their results as not verified.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: record, ref: DEC-025}
+      - {kind: record, ref: DEC-033}
+  - text: The maintainer, after interview, judged that the incomplete verdict appears too often and that only a check the reviewer can only estimate should keep a task open.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "maintainer interview 2026-10-27"}
+  - text: Whether re-verify rounds (360 rounds in 96 chains, 9 ending in pass) were worth their cost is open, and which Exoma code derives incomplete from a non-empty not_verified was not read.
+    class: unknown

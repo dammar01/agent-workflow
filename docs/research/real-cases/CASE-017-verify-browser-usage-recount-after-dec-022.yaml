@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: CASE-017
 title: Verify-browser usage is one row per provider invocation after DEC-022; no miscount found, and no real run yet to confirm it
 recorded_on: 2026-10-04
@@ -70,3 +70,23 @@ disposition:
   implementation_status: implemented
   validation_status: observed
 questions: [RQ-07a, RQ-11]
+claims:
+  - text: A synthetic run of five provider invocations after 8d2d42b produced five usage rows whose tokens equal the adapter's figures, with report.provider_calls 5 and report.calls 2.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "tests/checks/e2e_routing.py _check_browser_usage_is_one_row_per_invocation"}
+      - {kind: commit, ref: 8d2d42b7260139278a57924c319155a5767ddde2}
+      - {kind: record, ref: DEC-022}
+  - text: A recount of 14 projects found 0 duplicate rows and all 174 reviewed e2e_run quality rows joined to usage rows, with no tokens lost.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "usage.jsonl and quality.jsonl of fourteen projects", note: "2026-11-11 recheck reproduced the joins on a 2029-row prefix; per-token equality not rechecked"}
+  - text: No real verify-browser run existed after the fix, so the fix is confirmed only by the synthetic run.
+    class: unknown
+  - text: The status line does not drop the old provider-less rows as report does, and quality provider_calls counts stages rather than invocations.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: record, ref: CASE-014}

@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: CASE-025
 title: 'Codex "Selected model is at capacity" reaches the runtime as a silent `codex exited 1` with `error_type: unknown`'
 recorded_on: 2026-10-22
@@ -73,3 +73,29 @@ questions: [RQ-07a]
 # a provider_message field; classify "at capacity" (and similar) as error_type=provider_capacity
 # with next_action "switch model via /.provider or retry later"; consider a per-route fallback
 # model in second_agent.json.
+claims:
+  - text: Two consecutive codex verify jobs failed with exit 1 after about 6.2 s, empty stderr_tail and a 14-character response, classified error_type unknown.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "logs/<job>_verify_*/call.meta.json of both failed jobs (codex-cli 0.163.0)"}
+  - text: The next_action pointed to a log folder that held no JSONL events or provider message, so it did not reveal the cause.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "session log folder and runner JSON of both jobs"}
+  - text: The cause was a provider capacity message seen by the user in a direct codex run (Selected model is at capacity), not captured in any runtime artifact.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "user report from a direct codex run 2026-10-22"}
+  - text: The main agent's hypothesis of a full or corrupted resumed thread was wrong.
+    class: contradicted
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "user report from a direct codex run 2026-10-22"}
+  - text: Whether other codex errors such as auth, quota or rate limit share the same silent path was not tested.
+    class: unknown
+    refs:
+      - {kind: record, ref: CASE-016}
+      - {kind: record, ref: CASE-021}

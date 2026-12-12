@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-084
 title: Exoma 1071c2f is staged for post-1.0.0 analysis; it drops Python 3.10 with the version string unchanged
 date: 2026-11-09

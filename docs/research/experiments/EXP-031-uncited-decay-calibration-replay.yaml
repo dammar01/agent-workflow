@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: EXP-031
 title: Counterfactual replay calibration of Exoma 1.4.0 tiered uncited decay
 date: 2026-12-09
@@ -74,3 +74,41 @@ disposition:
   implementation_status: not_applicable
   validation_status: observed
 questions: [RQ-06]
+claims:
+  - text: "Across 2871 replayed calls from 22 projects, every tiered-decay table raised citation precision over anchor_only (0.1160) to between 0.1255 and 0.1364."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/decay-calibration-2026-12-09/results.json}
+      - {kind: record, ref: H-030}
+  - text: "Only the [5,10,15] / [0.9,0.8,0.6] table kept false evictions within 5% (0.0343, precision 0.1255) under the selection rule fixed before the sweep, and it was set as the 1.4.0 default."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/decay-calibration-2026-12-09/results.json}
+  - text: "The gain is an estimate from a counterfactual replay and is uneven across projects: the chosen table cited more in 11 projects, fewer in 4 and the same in 7, and two projects carry 52 of 81 net citations gained."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/decay-calibration-2026-12-09/results.json}
+  - text: "Higher citation precision means better answer correctness."
+    class: unknown
+unanswered_questions:
+  - "Does higher citation precision translate into better answers, which a replay cannot show?"
+  - "Would the table change if recalibrated on live calls that use decayed ranking, or after a later load_relevant change?"
+  - "Do other developers' projects show the same gain, given that one developer's projects on one machine were used?"
+audit:
+  reviewed_on: 2026-12-12
+  baseline: |
+    The anchor_only arm (undecayed ranking) is the reference for the 12 tiered_decay arms.
+  agent_configuration: |
+    No live agent. This is an offline replay with tools/maintain/audit_knowledge_lifecycle.py (0 tokens, no provider calls). Each arm reimplements fact_store.load_relevant ranking. The Exoma build is a 1.4.0 candidate, 05b9d25e.
+  task_dataset: |
+    The maintainer's archived exploration and reasoning calls across 22 masked projects (PA to PV), 2871 calls and 8534 served facts. Not chosen by a stated sampling rule.
+  evaluation_criteria: |
+    The selection rule (select_decay_default) was fixed in code before the sweep: highest precision among arms with a false-eviction rate of at most 5% that beat anchor_only. If none qualify, decay ships off.
+  raw_data: derived_only
+  raw_data_location: |
+    docs/evaluation/decay-calibration-2026-12-09/results.json is in the repo. The archived calls are private and stay on the maintainer's machine. The closure audit confirmed the 2,871-call figure against the data file.
+  variable_isolation: |
+    The decay table is the only difference between arms over the same replayed calls. Answers were written under the live ranking, so a never-served fact counts as cited only when its anchor was cited anyway, and the harness's tool_commit is null.

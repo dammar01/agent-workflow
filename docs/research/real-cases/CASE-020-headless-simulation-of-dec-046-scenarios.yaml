@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: CASE-020
 title: Headless simulation of DEC-046 scenarios A, C and D — routing holds, delegated calls cannot finish
 recorded_on: 2026-10-06
@@ -63,3 +63,24 @@ disposition:
   implementation_status: implemented
   validation_status: observed
 questions: [RQ-10]
+claims:
+  - text: In seven headless turns, scenarios A and C resolved to /.plan rather than execute and no file changed in any turn.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "stream-json transcripts and git status per turn, 2026-10-06"}
+      - {kind: record, ref: DEC-046}
+  - text: After "oke, setuju, lanjut" the agent made no edit and said it does not count as approval and that /.execute -y is needed.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "scenario A round 2 second turn"}
+  - text: Headless claude -p cannot complete any delegated command because the runner runs as a background task and the process exits first.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "stream-json transcripts 2026-10-06"}
+  - text: Whether DEC-046 holds in real use for scenarios B, D and E is not established, since no plan completed and D's trigger was never reached.
+    class: unknown
+    refs:
+      - {kind: record, ref: CASE-018}

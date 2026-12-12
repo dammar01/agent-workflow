@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: CASE-022
 title: Native subagent hand-backs armed the intent gate during /.execute and blocked the main agent and its subagents
 recorded_on: 2026-10-18
@@ -58,3 +58,25 @@ disposition:
   implementation_status: implemented
   validation_status: observed
 questions: [RQ-10]
+claims:
+  - text: Native subagent hand-backs and background-task completions matched the NL map and changed the marker intent three times without a user prompt, blocking the main agent's post-edit checks with exit 2.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: commit, ref: 3a4ba3e}
+      - {kind: log, ref: "gate refusal message intent=DELEGATED (analyze) and two subagent reports"}
+  - text: The only provenance check in intent-gate-set at 3a4ba3e was a prompt starting with <task-notification>.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: commit, ref: 3a4ba3e}
+      - {kind: record, ref: DEC-045}
+  - text: Work resumed only after the user deleted the marker by hand.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "maintainer session report 2026-10-18"}
+  - text: The exact payload fields (source, agent_id) of the triggering turns were not captured, so the common cause across host-written turns is inferred.
+    class: unknown
+    refs:
+      - {kind: record, ref: DEC-059}

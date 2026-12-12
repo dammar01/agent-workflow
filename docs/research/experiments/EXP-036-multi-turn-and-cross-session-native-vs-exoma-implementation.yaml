@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: EXP-036
 title: Multi-turn and cross-session implementation work, native Claude Code vs Claude Code with Exoma
 date: 2026-12-09
@@ -214,3 +214,49 @@ disposition:
   implementation_status: not_applicable
   validation_status: observed
 questions: [RQ-01]
+claims:
+  - text: "Across two implementation scenarios (S1 over two sessions, S2 in one), Exoma used 1.64x and 1.68x the Opus tokens of native, against H-033's 0.80 threshold, and every Exoma run exceeded every native run."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/research-closure-2026-12-11/recount-exp035-039.json}
+      - {kind: record, ref: H-033}
+  - text: "Hidden acceptance passed in every session of every run in both arms (3/3), and regression suites passed in all cells but one Exoma S1 run."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/research-closure-2026-12-11/recount-exp035-039.json}
+  - text: "Total API-equivalent cost was higher with Exoma (2.03x in S1 and 1.63x in S2), with non-overlapping ranges."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/research-closure-2026-12-11/recount-exp035-039.json}
+  - text: "Exoma finished about three times faster in wall time (S1 14 vs 43 minutes, S2 7 vs 24), though the cause was not isolated."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/research-closure-2026-12-11/recount-exp035-039.json}
+  - text: "Carried-over Exoma memory did not pay off in the new chat of S1."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-035}
+unanswered_questions:
+  - "How does the staged, user-led way Exoma is meant to be used compare? This is the question of EXP-037."
+  - "Is the 3x wall-time difference caused by Exoma's design or by the mechanical reply policy?"
+  - "Would a cheaper second agent on a separate quota (Codex) or a much larger codebase change the balance? Neither was tested."
+audit:
+  reviewed_on: 2026-12-12
+  baseline: |
+    The native arm: `claude -p --safe-mode`, Claude Code without Exoma or any customisation, with built-in subagents allowed.
+  agent_configuration: |
+    Host Claude Code 2.1.340, main model claude-opus-5-5[1m] at effort high in both arms. The Exoma arm uses Exoma 1.4.0 (dbc21fcc), loads the installed ~/.claude after a fresh `exoma --command init`, and uses a Claude Sonnet second agent. A fixed reply policy drives the messages (approval, then verify), with at most 5 messages per session and 60 minutes per turn. Third-party plugins were off.
+  task_dataset: |
+    Two scenarios on Exoma's own repository: S1 (add `exoma config show`, then extend it in a new chat) and S2 (add policies.protected_paths). 3 repetitions per scenario and arm gave 12 runs and 18 sessions, in a randomised order. Hidden checks were verified to fail on the base and pass on a reference implementation.
+  evaluation_criteria: |
+    Opus processed tokens (against H-033's 0.80 threshold), hidden acceptance checks and regression suites. The hidden checks and the metric were fixed before the runs, per the record's setup.
+  raw_data: derived_only
+  raw_data_location: |
+    Data files (results.csv, summary.json, schedule.json) stay on the maintainer's machine with the local research drafts, and transcripts were not copied. The closure recount is stored at docs/evaluation/research-closure-2026-12-11/recount-exp035-039.json (derived, masked), and the README says raw inputs stay on the maintainer's machine.
+  variable_isolation: |
+    Not fully isolated. The native arm drops the maintainer's CLAUDE.md lines through --safe-mode. The S2 prompt uses Exoma's own vocabulary. The reply policy gives Exoma an extra approval turn by design, so message counts differ. Both arms edited a file the S2 expected list omitted.

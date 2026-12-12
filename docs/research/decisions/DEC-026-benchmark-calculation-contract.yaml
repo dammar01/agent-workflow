@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-026
 title: Benchmark figures follow a versioned metric registry and carry a provenance stamp; recounting is maintainer-only
 date: 2026-10-04

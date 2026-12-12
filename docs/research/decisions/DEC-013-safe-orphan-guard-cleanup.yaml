@@ -1,4 +1,4 @@
-schema_version: 2
+schema_version: 4
 id: DEC-013
 title: "Document the one-byte lock guards, and let `clean` remove those of dead sessions"
 date: 2026-09-29

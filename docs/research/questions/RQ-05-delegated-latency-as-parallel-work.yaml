@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: RQ-05
 question: "Can delegated latency become parallel human work instead of blocking time?"
 date: 2026-09-29

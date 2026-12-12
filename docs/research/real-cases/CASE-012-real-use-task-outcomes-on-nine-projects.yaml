@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: CASE-012
 title: Real-use task outcomes on nine projects — what reached main, what needed a fix, and what it cost
 recorded_on: 2026-10-04
@@ -159,3 +159,28 @@ disposition:
   implementation_status: implemented
   validation_status: observed
 questions: [RQ-02, RQ-04]
+claims:
+  - text: Of 97 coding tasks on nine projects, 68 (70%) were solved by the maintainer's rule (80% or more of lines entered main) and 47 (48%) solved clean, which counts maintainer acceptance and not correctness.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "tools/maintain/measure_task_outcomes.py output 2026-10-04 (local transcripts, git history, usage.jsonl)"}
+      - {kind: commit, ref: cf4cfa1}
+      - {kind: commit, ref: 414d073}
+  - text: 3.6.0 had 39 of 61 solved with 19 fixed within 24 h against 29 of 36 with 2 fixed for 3.7.3, a difference the record does not attribute to the version.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "tools/maintain/measure_task_outcomes.py output 2026-10-04"}
+  - text: Delegation kept a median 574k tokens per task out of the main agent, about 2.4 times its final context, while 9k of answers came back.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "usage.jsonl saved_net per task, 2026-10-04"}
+  - text: Since commit cb98768 verify-browser's stages skip digest extraction, so about 14% of the recorded digest saving is under-counted and review rows are logged as verify.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "159 rows with a parseable archived digest, 334,905 against 2,345,449 recorded tokens"}
+  - text: The workflow raises the solved rate is not shown, because there is no arm without agent-workflow and delegated and non-delegated tasks differ in size.
+    class: unknown

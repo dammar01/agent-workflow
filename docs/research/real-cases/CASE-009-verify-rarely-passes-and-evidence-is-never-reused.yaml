@@ -1,4 +1,4 @@
-schema_version: 2
+schema_version: 4
 id: CASE-009
 title: Across fourteen projects, 2% of verify rows pass and no command is served from reused evidence
 recorded_on: 2026-09-30
@@ -101,3 +101,28 @@ questions: [RQ-06, RQ-07a, RQ-11]
 disposition:
   implementation_status: implemented
   validation_status: observed
+claims:
+  - text: Across 14 projects 19 of 820 verify rows (2.3%) were derived pass and 438 (53.4%) were incomplete.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: ".workflow/data/usage.jsonl of fourteen projects (local, git-ignored)", note: "2026-11-11 recheck found 835 rows in the shared window and an unexplained 16-row difference"}
+      - {kind: record, ref: CASE-014}
+  - text: No exploration or reasoning command out of 999 was served from reused evidence although reuse is on by default.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: ".workflow/data/usage.jsonl of fourteen projects (local, git-ignored)", note: "reuse counts were not recounted on 2026-11-11"}
+  - text: A verify whose reply says DONE and whose only gap is tests a read-only sandbox cannot run is derived incomplete, so accepted stays near zero whatever the work's quality.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "job_20260929_132534_553288, job_20260929_135338_943319, job_20260929_141417_619771"}
+      - {kind: record, ref: CASE-032}
+  - text: A blocking entry reading none in every field was counted as a blocking finding and returned fail.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: job_20260929_150634_399054}
+  - text: The cause of incomplete for rows outside the recording session is inferred from the maintainer's report and the verdict rule, not recorded.
+    class: assumption

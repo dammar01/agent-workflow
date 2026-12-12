@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-083
 title: Exoma 1.0.0 stable is staged at 64fad04, closing six unrecorded pin moves since 2888b15
 date: 2026-11-05

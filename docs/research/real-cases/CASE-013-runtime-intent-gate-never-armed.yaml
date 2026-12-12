@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: CASE-013
 title: The runtime half of the pre-flight gate never armed — its hook read a prompt field Claude Code does not send
 recorded_on: 2026-10-04
@@ -70,3 +70,24 @@ disposition:
   implementation_status: implemented
   validation_status: observed
 questions: [RQ-10]
+claims:
+  - text: Both hook flavours of intent-gate-set read payload.user_prompt while Claude Code sends prompt, so the runtime gate never wrote a marker in a real session.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: commit, ref: 8d2d42b7260139278a57924c319155a5767ddde2}
+      - {kind: log, ref: "scratch reproduction with a temporary session registry, 2026-10-04"}
+  - text: After the fix reading prompt then user_prompt and a reinstall, the gate blocked the main agent's next Bash read in the same session.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: commit, ref: 8d2d42b7260139278a57924c319155a5767ddde2}
+  - text: That the Claude Code payload field is prompt rests on observed behavior and the main agent's knowledge, since the documentation was not reachable.
+    class: assumption
+  - text: A prompt that asks to carry out a plan resolves to plan because the NL-map has no tie-break.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "session prompt 'continue until the plan is finished' resolved to plan"}
+  - text: How often the prompt layer alone held the gate before the fix is not measured.
+    class: unknown

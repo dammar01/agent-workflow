@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-066
 title: Facts validate every anchor, rank by weighted overlap, keep what is used, and are measured
 date: 2026-10-20

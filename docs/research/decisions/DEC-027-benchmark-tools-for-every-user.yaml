@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-027
 title: Any user measures their own use with the offline tools; a sanitized export may leave the machine, and a usage row belongs to one transcript
 date: 2026-10-04

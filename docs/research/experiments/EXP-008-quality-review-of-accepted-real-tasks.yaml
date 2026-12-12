@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: EXP-008
 title: Correctness and quality review of a sample of real tasks accepted on main (CASE-012)
 date: 2026-10-04
@@ -96,3 +96,40 @@ disposition:
   validated_by: maintainer
   validated_on: 2026-11-10
 questions: [RQ-02]
+claims:
+  - text: "On the 20 reviewed solved tasks, every task was judged correct (20/20, Wilson 95% [0.84, 1.00]), which clears H-014's 0.80 threshold."
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: record, ref: H-014}
+      - {kind: record, ref: CASE-012, note: "sample drawn from CASE-012 tasks; review files stay on the maintainer's machine"}
+  - text: "Clean solved tasks scored above tasks fixed within 24 hours (1.92 vs 1.75 mean), but the gap rests on 8 fixed tasks and is one or two verdicts wide."
+    class: inconclusive
+    refs:
+      - {kind: record, ref: H-014}
+  - text: "The review is not independent: the accepting maintainer was the reviewer, and 6 of 23 labels came from an agent that knew H-014's direction."
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: record, ref: H-014}
+  - text: "Acceptance on main is a validated general proxy for task success."
+    class: unknown
+unanswered_questions:
+  - "Would an independent reviewer who did not accept the work reach the same share of correct tasks?"
+  - "Does the 20/20 result sit at a ceiling that any reviewer who already accepted the work would produce?"
+  - "How should Q017 be read, given that root cause and overall verdict disagree?"
+audit:
+  reviewed_on: 2026-12-12
+  baseline: |
+    No baseline arm. The comparison is solved_clean against solved_fixed, with partial tasks reviewed for diagnosis only.
+  agent_configuration: |
+    Not recorded. The reviewed tasks came from earlier sessions on versions 3.6.0 and 3.7.3. The review itself was a maintainer interview run by the main agent, plus agent labelling of the last items.
+  task_dataset: |
+    23 reviewed items: 12 solved clean, 8 solved fixed within 24 hours, and 3 partial, drawn from CASE-012 with seed 20261023. The current tool yielded 48 coding tasks, not CASE-012's 97. Stratified by clean/fixed and by project, so projects A and B together hold at most half.
+  evaluation_criteria: |
+    A per-task rubric (root cause, scope, unnecessary files, consistency, regression risk, tests, overall verdict). The rubric was fixed before the first review, and H-014's 0.80 threshold was fixed by the maintainer before the first label.
+  raw_data: maintainer_only
+  raw_data_location: |
+    The blind sample items, labels and key files stay on the maintainer's machine because they carry private prompts and code. Only aggregates are in the record. The closure audit does not recount this experiment.
+  variable_isolation: |
+    There is no treatment variable. The clean vs fixed contrast is observational. The reviewer's own acceptance of the work and agent-assisted labels confound it, per the record's threats.

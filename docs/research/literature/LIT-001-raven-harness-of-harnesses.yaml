@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: LIT-001
 title: "Raven: The Harness of Harnesses for Composable Agentic Intelligence"
 authors: [EverMind AI]
@@ -45,3 +45,19 @@ notes: |
 disposition:
   implementation_status: not_applicable
   validation_status: not_validated
+claims:
+  - text: "Increasing harness complexity makes manual harness design hard to scale, and tighter domain coupling limits the generality of one harness."
+    class: hypothesis
+    refs:
+      - {kind: paper, ref: "arXiv:2609.33439v1"}
+  - text: "Composing model-harness pairs expands reliable task coverage beyond the individual agents under a shared resource budget, given the paper's sufficient conditions."
+    class: hypothesis
+    refs:
+      - {kind: paper, ref: "arXiv:2609.33439v1"}
+  - text: "The paper reports that Raven significantly outperforms state-of-the-art agent systems on complex and long-horizon tasks (abstract only, not checked against the full evaluation)."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: paper, ref: "arXiv:2609.33439v1"}
+  - text: "Its shared-budget sufficient conditions are the nearest point of contact with RQ-16 and could give a testable contrast, but matching Raven's feature set is a charter non-goal."
+    class: hypothesis

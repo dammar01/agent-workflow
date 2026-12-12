@@ -1,4 +1,4 @@
-schema_version: 1
+schema_version: 4
 id: DEC-006
 title: A stage-1 spec that fails validation gets one repair in the same thread
 date: 2026-09-27
@@ -132,3 +132,4 @@ limitations:
 
 revisit_when:
   - A recount after real use still shows few `ready` drafts, or repairs mostly failing; then reconsider the spec format itself rather than the repair.
+questions: [RQ-10]

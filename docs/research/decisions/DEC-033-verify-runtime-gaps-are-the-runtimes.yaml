@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-033
 title: A runtime test gap exits nonzero, a no-test request is not a check, and runtime tests keep the job alive
 date: 2026-10-04

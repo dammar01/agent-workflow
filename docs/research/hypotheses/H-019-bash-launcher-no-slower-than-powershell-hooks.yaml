@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: H-019
 title: On Windows, the bash launcher of a hook (Git Bash + Python) costs no more wall time than its PowerShell 5.1 flavour
 date: 2026-10-17
@@ -45,3 +45,19 @@ disposition:
   validated_by: maintainer
   validated_on: 2026-11-10
 questions: [RQ-07a, RQ-13]
+claims:
+  - text: "Each shipped hook run as bash under Git Bash on Windows takes no more wall time than its PowerShell 5.1 flavour (median .sh at most 1.25x .ps1)."
+    class: contradicted
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-011}
+      - {kind: document, ref: tests/checks/hook_contract.py}
+  - text: "In the fifth pass (n=30 interleaved) graph-refresh had a median ratio of 1.256, over the 1.25 margin, and the other five hooks were 0.99 to 1.18."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-011}
+  - text: "The 1.25 margin was chosen with the fourth pass visible, so only the fifth pass decides the outcome."
+    class: assumption
+  - text: "The result was measured on one Windows machine with a no-op payload, and latency on other machines or heavy payloads is not established."
+    class: unknown

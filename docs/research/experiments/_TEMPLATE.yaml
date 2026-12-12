@@ -1,7 +1,7 @@
 # EXP — copy to EXP-NNN-<kebab-slug>.yaml. The benchmark method lives here (arms, metrics,
 # results). No commit anywhere: pin the version under test instead.
 # Tracked here only once completed or abandoned, with its results.
-schema_version: 3
+schema_version: 4
 id: EXP-NNN
 title: <one line>
 date: YYYY-MM-DD
@@ -32,6 +32,29 @@ metrics:                    # at least one; units explicit (work units vs provid
 threats_to_validity:
   - <sample size, operator influence, provider variance, prompt sensitivity>
 outcome: pending            # pending | supported | partially_supported | rejected | inconclusive
+claims:                     # at least one; each classified (CHARTER.md §9, CONTRACT.md §16)
+  - text: <one claim this record makes>
+    class: hypothesis       # verified | supported | contradicted | hypothesis | assumption | unknown | inconclusive
+    tier: creator_observation   # optional for hypothesis/assumption/unknown/inconclusive; verified needs controlled_experiment or independent_evaluation
+    refs:                   # required for verified | supported | contradicted
+      - {kind: record, ref: EXP-NNN}   # record | paper | run | raw_result | commit (not in H/EXP) | log | document; optional page, run_id, note
+unanswered_questions:       # at least one: what this experiment leaves open
+  - <question>
+audit:                      # the experiment audit (DEC-089); other audit items have their own fields
+  reviewed_on: YYYY-MM-DD
+  baseline: |
+    What the treatment is compared against, or that there is no baseline.
+  agent_configuration: |
+    Host, model and version, provider, second agent, reasoning effort, tool permissions.
+  task_dataset: |
+    Tasks, repositories and starting state; how many, and how they were chosen.
+  evaluation_criteria: |
+    How a run is judged, and whether the criteria were fixed before the run.
+  raw_data: stored          # stored | derived_only | maintainer_only | missing
+  raw_data_location: |
+    Where the data the figures were counted from lives, or why it does not.
+  variable_isolation: |
+    Whether the variable under test was the only difference between arms; known confounders.
 related: []
 
 disposition:

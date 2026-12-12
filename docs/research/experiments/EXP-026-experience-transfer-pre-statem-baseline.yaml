@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: EXP-026
 title: Four-mode pre-StateM experience transfer baseline across reuse, decoy rejection, adaptation, and correction
 date: 2026-12-01
@@ -93,3 +93,42 @@ disposition:
   implementation_status: not_applicable
   validation_status: observed
 questions: [RQ-08]
+claims:
+  - text: "On Exoma v1.3.0 the adaptation and correction scenarios passed 3/3, reuse passed 2/3, and rejection passed only 1/3."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/followup-2026-12-01/results.json}
+      - {kind: raw_result, ref: docs/evaluation/research-closure-2026-12-11/README.md}
+  - text: "Injected decoy facts distracted the model in 2 of 3 repeats, so unranked sidecar facts act as a decoy hazard."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/followup-2026-12-01/results.json}
+      - {kind: record, ref: EXP-030, note: "a later run in isolated workspaces with a revised prompt did not reproduce the 1/3"}
+  - text: "The scenarios were run side by side, not as an A/B ablation of StateM against no StateM, so the figures are a pre-StateM baseline."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-030}
+  - text: "Unranked sidecar facts alone caused the rejection failure."
+    class: hypothesis
+unanswered_questions:
+  - "Was the 1/3 rejection result caused by the harness (workspace sharing and prompt) or by the runtime? EXP-030 suggests the harness."
+  - "Would conflict gating or confidence weighting, the mechanisms RQ-08 anticipates, improve rejection?"
+  - "Do the results transfer beyond a 5-file micro-corpus?"
+audit:
+  reviewed_on: 2026-12-12
+  baseline: |
+    No baseline arm. The four scenarios (reuse, rejection, adaptation, correction) are compared side by side, with no no-memory arm.
+  agent_configuration: |
+    Host: tools/maintain/run_followup_suite.py (experience_transfer). Provider codex, model gpt-6-luna, effort medium, max-workers 1, repeats 3, policies.graph_leads_enabled false, fresh per-scenario session IDs. Exoma v1.3.0.
+  task_dataset: |
+    Four hand-built scenarios on the 5-file micro-corpus (T1-auth-flow, T-reject-decoy, T-adapt-v2, T-correction), 3 repeats each.
+  evaluation_criteria: |
+    A pass needs full target-file coverage and all scenario signal groups, matched by regex. Not stated whether fixed before the run.
+  raw_data: stored
+  raw_data_location: |
+    docs/evaluation/followup-2026-12-01/results.json is in the repo, and the closure audit found the recorded figures match it. The corpus is synthetic, so no private inputs are involved.
+  variable_isolation: |
+    Not isolated. The scenarios differ by task and seeded facts, so scenario modes are compared, not one variable. The later EXP-030 shows the rejection figure depended on the harness (shared scenario workspaces and prompt).

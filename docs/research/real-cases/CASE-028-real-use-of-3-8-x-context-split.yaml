@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: CASE-028
 title: Real use of 3.8.2 — context kept out of the main agent, read back, and task outcomes
 recorded_on: 2026-10-25
@@ -123,3 +123,27 @@ disposition:
   implementation_status: implemented
   validation_status: observed
 questions: [RQ-01, RQ-02]
+claims:
+  - text: For 13 coding tasks on 3.8.2, 9 were solved (0.692) and 6 solved clean, with medians of 15 prompts, 68.8 active minutes and 6 delegated calls.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "docs/research-drafts/_data/real-use-3.8.2-2026-10-09/outcomes.json by_version 3.8.2 (git-ignored)", note: "2026-11-11 recheck found the archived frame has 15 tasks in tasks_detail.json against 13"}
+      - {kind: commit, ref: bb89223}
+      - {kind: record, ref: CASE-012}
+  - text: The second agent's fresh input had a median of 1,030,698 tokens per task and 14,634 returned to the main agent, a context-allocation figure and not a cost figure.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "outcomes.json saved_net, inputs sha256 c031aea7...e339c79"}
+  - text: The delegate's output file was read whole 67 times in 123 delegated runs (0.54 per run, a lower bound), and 766 of 777 gathering calls came after the first delegated run.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "behave_all.json 3.8.2 rows (git-ignored)", note: "recount 2026-11-11 reproduced 25 sessions, 123 runs, 67 reads, 777 and 766"}
+  - text: Whether any run was used from its digest alone is not counted, because digest_only is 0 in every session and never set by behave_all.py.
+    class: unknown
+  - text: Nothing here says the split improved or worsened outcomes, as there is no arm without delegation.
+    class: unknown
+    refs:
+      - {kind: record, ref: CASE-011}

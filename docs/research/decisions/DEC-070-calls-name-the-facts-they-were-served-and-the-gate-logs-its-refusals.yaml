@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-070
 title: Each delegated call archives the facts it was served, and the execution gate logs its refusals
 date: 2026-10-23

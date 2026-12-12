@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: RQ-03
 question: "How much of the perceived benefit comes from the workflow versus the prompt abstraction?"
 date: 2026-09-29

@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: CASE-002
 title: Latency is a recurring complaint
 recorded_on: 2026-09-26
@@ -48,3 +48,15 @@ disposition:
   validation_status: observed
   validated_by: maintainer
   validated_on: 2026-09-27
+claims:
+  - text: Several team members complained that delegated requests were slow compared with asking the coding agent directly.
+    class: supported
+    tier: team_observation
+    refs:
+      - {kind: log, ref: "informal complaints to the maintainer, not counted", note: "no durations or complaint counts recorded"}
+      - {kind: record, ref: CASE-004}
+  - text: No duration was measured in the team's workspaces, so whether the latency was or was not acceptable is not established.
+    class: unknown
+    tier: team_observation
+  - text: The delay is the secondary agent doing its work, not a hang or retry that was observed.
+    class: assumption

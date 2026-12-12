@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-032
 title: The pre-flight gate parses runner calls, covers the PowerShell tool, and refuses writes to the runner scripts
 date: 2026-10-04

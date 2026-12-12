@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: EXP-035
 title: Paired native Claude Code vs Claude Code with Exoma on four tasks in the Exoma repository
 date: 2026-12-09
@@ -242,3 +242,48 @@ disposition:
   implementation_status: not_applicable
   validation_status: observed
 questions: [RQ-01]
+claims:
+  - text: "On four single-turn tasks in the Exoma repository, Exoma did not cut Opus tokens to H-032's 0.60 threshold: the median ratios were 0.896 (T1), 0.650 (T2), 2.407 (T3) and 2.623 (T4)."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/research-closure-2026-12-11/recount-exp035-039.json}
+      - {kind: record, ref: H-032}
+  - text: "Blind quality held: under both graders Exoma stayed within one point of native on every task, though the graders disagreed on direction."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/research-closure-2026-12-11/recount-exp035-039.json}
+  - text: "API-equivalent total cost was higher with Exoma on every task (1.86x, 1.91x, 2.64x and 2.31x of native)."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/research-closure-2026-12-11/recount-exp035-039.json}
+  - text: "A recount over the stored transcripts reproduced every figure, but it re-ran the same collector, so the collector's accounting is not independently verified."
+    class: supported
+    tier: team_observation
+    refs:
+      - {kind: document, ref: docs/evaluation/research-closure-2026-12-11/README.md}
+  - text: "Exoma is not effective on well-scoped single-prompt tasks."
+    class: hypothesis
+    refs:
+      - {kind: record, ref: EXP-039, note: "the maintainer's reading on T3 and T4; a later experiment qualified it"}
+unanswered_questions:
+  - "Does the balance change for implementation and verification turns, accumulated facts or other codebases? This experiment covers only cold-start single turns that end at an answer or a plan."
+  - "How far does one point of blind quality exceed grader disagreement, given kappa of 0.00 to 0.76?"
+  - "Would a native arm that keeps the maintainer's CLAUDE.md lines behave differently, since --safe-mode drops them?"
+audit:
+  reviewed_on: 2026-12-12
+  baseline: |
+    The native arm: `claude -p --safe-mode`, Claude Code without Exoma or any customisation (no CLAUDE.md, hooks, skills, plugins, MCP servers or .workflow), with built-in subagents allowed. An optional exoma-codex arm is described but its results are not reported.
+  agent_configuration: |
+    Host Claude Code 2.1.340, main model claude-opus-5-5[1m] at effort high, permission-mode auto, one headless turn per run. The Exoma arm uses Exoma 1.4.0 (dbc21fcc) with a Claude Sonnet second agent, loading the maintainer's ~/.claude after a fresh `exoma --command init`. Graders: Opus 5.5 at effort high, and a second grader, codex gpt-6-luna at effort high. Third-party plugins were switched off and parent-session variables removed.
+  task_dataset: |
+    Four tasks (T1, T2 analysis; T3, T4 edit plans) on Exoma's own repository at commit dbc21fcc, with the T3 bug planted. 3 repetitions per task and arm gave 24 runs, in a randomised order. The record does not state how the tasks were chosen.
+  evaluation_criteria: |
+    Opus processed tokens (the metric tied to H-032's 0.60 threshold), plus blind checklist quality graded by two graders under random codes, with the key opened after scoring. Not stated whether the checklists were fixed before the run, though the H-032 threshold is referenced.
+  raw_data: derived_only
+  raw_data_location: |
+    The record's data_source files (results.csv, summary.json, schedule.json, blind scores) stay on the maintainer's machine with the local research drafts, and transcripts were not copied. The closure audit recount is stored at docs/evaluation/research-closure-2026-12-11/recount-exp035-039.json (derived, masked figures), and the README says all raw inputs stay on the maintainer's machine.
+  variable_isolation: |
+    Arms differ in configuration only, but the native arm drops the maintainer's CLAUDE.md lines (about 1.2k characters) through --safe-mode, which is a confound. The Exoma arm's installed build, not the pinned commit, ran, and the tooling does not check the two match. Answer style can reveal the arm to graders.

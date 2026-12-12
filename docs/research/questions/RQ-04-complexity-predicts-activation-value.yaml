@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: RQ-04
 question: "Can task complexity predict when workflow activation is worthwhile?"
 date: 2026-09-29

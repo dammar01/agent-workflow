@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: CASE-011
 title: Real-use baseline of 3.7.3 — prompts, corrections, changes, and time per session
 recorded_on: 2026-10-04
@@ -130,3 +130,27 @@ disposition:
   implementation_status: implemented
   validation_status: observed
 questions: [RQ-02]
+claims:
+  - text: In 69 sessions on nine projects with 3.7.3 users sent 590 prompts (median 7 per session), and the first successful edit came after a median of 4 prompts in the 49 changing sessions.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "tools/maintain/measure_real_use.py --version 3.7.3 over Claude Code transcripts (local)"}
+      - {kind: commit, ref: 414d073}
+  - text: A hand count on a fixed sample of 80 follow-ups found 12 corrections (15.0%, Wilson 95% 8.8% to 24.4%), labelled by the main agent and not yet by the maintainer.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "hand-labelled sample of 80 follow-ups, --sample-seed 7"}
+  - text: The pattern-based correction count (4.8%) found 1 of the 12 hand-counted corrections, so it is a trend signal and not an estimate of the rate.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "hand-labelled sample of 80 follow-ups, --sample-seed 7"}
+  - text: No verify verdict was pass in 179 verify and verify-browser rows of these sessions.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: record, ref: CASE-009}
+  - text: Nothing here shows the workflow lowers prompts or corrections, because there is no arm without agent-workflow.
+    class: unknown

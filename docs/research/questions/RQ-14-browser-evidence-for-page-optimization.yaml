@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: RQ-14
 question: "Can request metadata and ordering captured by browser verification, compared across runs, guide page optimization without exposing sensitive data?"
 date: 2026-09-29

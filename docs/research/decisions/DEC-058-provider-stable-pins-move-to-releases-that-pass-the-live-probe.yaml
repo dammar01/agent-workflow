@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-058
 title: Provider stable pins move to opencode 1.19.3 and codex 0.163.0 after both pass the live boundary probe
 date: 2026-10-18

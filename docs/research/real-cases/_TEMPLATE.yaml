@@ -1,6 +1,6 @@
 # CASE — copy to CASE-NNN-<kebab-slug>.yaml. No transcripts, company names, internal URLs,
 # source code, or business metrics. Every figure needs a source that can be re-counted.
-schema_version: 3
+schema_version: 4
 id: CASE-NNN
 title: <one line>
 recorded_on: YYYY-MM-DD
@@ -32,6 +32,12 @@ outcome: inconclusive       # positive | mixed | negative | inconclusive
 unexpected_behavior: []
 limitations:
   - <why this should not be generalized>
+claims:                     # at least one; each classified (CHARTER.md §9, CONTRACT.md §16)
+  - text: <one claim this record makes>
+    class: hypothesis       # verified | supported | contradicted | hypothesis | assumption | unknown | inconclusive
+    tier: creator_observation   # optional for hypothesis/assumption/unknown/inconclusive; verified needs controlled_experiment or independent_evaluation
+    refs:                   # required for verified | supported | contradicted
+      - {kind: record, ref: EXP-NNN}   # record | paper | run | raw_result | commit (not in H/EXP) | log | document; optional page, run_id, note
 related: []
 related_notes: |            # optional — how the related records relate
   ...

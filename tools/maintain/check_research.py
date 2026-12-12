@@ -53,23 +53,15 @@ _ID = re.compile(r"^(?P<prefix>[A-Z]+)-(?P<num>\d{2,3}[a-z]?)$")
 _FILE = re.compile(rf"^(?P<id>{_ID_SHAPE})-(?P<slug>[a-z0-9]+(?:-[a-z0-9]+)*)\.yaml$")
 _NUM = {"RQ": re.compile(r"^\d{2}[a-z]?$")}
 _NUM_DEFAULT = re.compile(r"^\d{3}$")
-# Version 1 is the frozen format of records tracked before DEC-017; RQ never had it.
-LEGACY_VERSION = 1
-# The records tracked at version 1 when version 2 arrived — a closed list. Without it a new
-# record written at version 1 would pass as frozen and skip `questions` (CONTRACT.md §16).
-FROZEN_V1 = frozenset({
-    "CASE-005",
-    "DEC-001", "DEC-004", "DEC-005", "DEC-006", "DEC-007",
-    "DEC-008", "DEC-009", "DEC-010", "DEC-011",
-})
-# The records tracked at version 2 when version 3 arrived (DEC-019) — closed the same way.
-# RQ records are not on it: they moved to version 3 with the binary status.
-FROZEN_V2 = frozenset({
-    "CASE-006", "CASE-007", "CASE-008", "CASE-009", "CASE-010",
-    "DEC-012", "DEC-013", "DEC-014", "DEC-015", "DEC-016", "DEC-017", "DEC-018",
-})
-# Types that must name the research question(s) they serve from version 2 on.
+# Version 4 (DEC-089) retired the frozen lists of versions 1 and 2 (DEC-017, DEC-019): every
+# record, tracked or draft, is the current version, and the records tracked before it were
+# migrated with their outcomes, validation status and figures kept (CONTRACT.md §15).
+# Types that must name the research question(s) they serve.
 QUESTIONED = ("DEC", "H", "EXP", "CASE", "SYN")
+# A claim in one of these classes asserts something about evidence, so it names the tier it
+# rests on and cites a source; `verified` needs a designed evaluation (methodology.md).
+_EVIDENCED_CLASSES = {"verified", "supported", "contradicted"}
+_VERIFYING_TIERS = {"controlled_experiment", "independent_evaluation"}
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _COMMIT = re.compile(r"^[0-9a-f]{7,40}$")
 UNCOMMITTED = "uncommitted"
@@ -226,14 +218,11 @@ def check_record(path: Path, schema: dict, report: Report, *, tracked: bool) -> 
         report.error(rel, f"id '{record.get('id')}' does not match the file name ({match['id']})")
     version = record.get("schema_version")
     current = schema["schema_version"]
-    if tracked and version == LEGACY_VERSION and match["id"] in FROZEN_V1:
-        pass  # frozen before DEC-017 (CONTRACT.md §15); it keeps the format it was tracked in
-    elif tracked and version == 2 and match["id"] in FROZEN_V2:
-        pass  # frozen before DEC-019, the same way
-    elif version != current:
+    if version != current:
         report.error(rel, f"schema_version must be {current}")
-    if prefix in QUESTIONED and isinstance(version, int) and version >= 2 and not record.get("questions"):
+    if prefix in QUESTIONED and not record.get("questions"):
         report.error(rel, "questions: name the research question(s) this record serves (RQ-NN, CONTRACT.md §16)")
+    _check_claims(record, prefix, rel, report, found)
     if prefix == "RQ" and record.get("status") == "answered":
         if not record.get("records"):
             report.error(rel, "an answered question lists at least one tracked record under records")
@@ -282,6 +271,45 @@ def check_record(path: Path, schema: dict, report: Report, *, tracked: bool) -> 
                     "otherwise it belongs in docs/research-drafts/ (CONTRACT.md §15)",
                 )
     return {"id": match["id"], "path": path, "record": record, "found": found, "rel": rel}
+
+
+def _check_claims(record: dict, prefix: str, rel: str, report: Report, found: dict) -> None:
+    """The epistemic rules of version 4 (DEC-089) that field specs cannot express."""
+    claims = record.get("claims")
+    if not isinstance(claims, list):
+        return  # absence or shape is the field spec's to report
+    for index, claim in enumerate(claims):
+        if not isinstance(claim, dict):
+            continue
+        where = f"claims[{index}]"
+        cls = claim.get("class")
+        tier = claim.get("tier")
+        refs = claim.get("refs") if isinstance(claim.get("refs"), list) else []
+        if cls in _EVIDENCED_CLASSES:
+            if not refs:
+                report.error(rel, f"{where}: a {cls} claim cites at least one source (refs)")
+            if not tier:
+                report.error(rel, f"{where}: a {cls} claim names the evidence tier it rests on (tier)")
+        if cls == "verified" and tier and tier not in _VERIFYING_TIERS:
+            report.error(rel, f"{where}: a verified claim rests on controlled_experiment or independent_evaluation, not {tier}")
+        for ref_index, ref in enumerate(refs):
+            if not isinstance(ref, dict):
+                continue
+            ref_where = f"{where}.refs[{ref_index}]"
+            if ref.get("kind") == "record":
+                if not _id_match(ref.get("ref")):
+                    report.error(rel, f"{ref_where}: a record ref is a record ID (PREFIX-NNN, or RQ-NN)")
+                else:
+                    # Resolved like any reference, but kept apart from `ids`: a claim's
+                    # citation is not the evaluation a validated record must reference.
+                    found.setdefault("claim_ids", []).append((ref_where, ref["ref"]))
+            elif ref.get("kind") == "commit":
+                if prefix in ("H", "EXP"):
+                    report.error(rel, f"{ref_where}: {prefix} records carry no commit reference")
+                elif not (isinstance(ref.get("ref"), str) and _COMMIT.match(ref["ref"])):
+                    report.error(rel, f"{ref_where}: a commit ref is a commit hash (7..40 lowercase hex)")
+                else:
+                    found.setdefault("commits", []).append((ref_where, ref["ref"]))
 
 
 def _check_validated_decision(record: dict, clean: bool, rel: str, report: Report) -> None:
@@ -350,9 +378,8 @@ def _check_question_links(records: dict[str, dict], tracked: dict[str, dict], re
     """An RQ and the records serving it name each other.
 
     An RQ's `records` are tracked records only — a draft is git-ignored and absent from a
-    clean clone — so a tracked RQ never depends on a draft. A version-2 record lists its RQs
-    under `questions`; a listed record names the RQ back, and a tracked record's RQ lists it.
-    Version-1 records are frozen without `questions` and are linked from the RQ side only.
+    clean clone — so a tracked RQ never depends on a draft. A record lists its RQs under
+    `questions`; a listed record names the RQ back, and a tracked record's RQ lists it.
     An answered RQ needs one of its records to be validated: a question is not answered by a
     record that has not been shown to work (DEC-019).
     """
@@ -366,7 +393,7 @@ def _check_question_links(records: dict[str, dict], tracked: dict[str, dict], re
                     report.error(entry["rel"], f"records[{index}]: {listed} is not a tracked record; name drafts in notes as plain text")
                     continue
                 named = target["record"].get("questions") or []
-                if target["record"].get("schema_version") != LEGACY_VERSION and record_id not in named:
+                if record_id not in named:
                     report.error(entry["rel"], f"records lists {listed}, whose questions do not name {record_id}")
                 if (target["record"].get("disposition") or {}).get("validation_status") == "validated":
                     validated = True
@@ -454,7 +481,7 @@ def validate(*, strict: bool = False, git: bool = False, drafts: bool = False) -
     _check_reciprocal_links({**draft_records, **records}, report)
     _check_question_links({**draft_records, **records}, records, report)
     for entry in records.values():
-        for where, ref in entry["found"].get("ids", []):
+        for where, ref in entry["found"].get("ids", []) + entry["found"].get("claim_ids", []):
             if ref == entry["id"] or ref in records:
                 continue
             if ref in draft_ids:

@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-082
 title: Exoma 1.0.0 adds OpenCode and Codex as primary-agent hosts and install writes by default
 date: 2026-11-01

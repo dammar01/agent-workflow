@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: LIT-005
 title: "StateM: Reaching 95.3% Raw Accuracy, or a $15 Frontier Run, on Terminal-Bench 2.1 via Harness Scaling"
 authors:
@@ -56,3 +56,24 @@ notes: |
 disposition:
   implementation_status: not_applicable
   validation_status: not_validated
+claims:
+  - text: "Declarative YAML runbooks with phase-local context (in_hook) and blocking validation before a transition (before_transfer) improve harness reliability without weight changes."
+    class: hypothesis
+    refs:
+      - {kind: paper, ref: "arXiv:2608.15089"}
+  - text: "The paper reports Terminal-Bench 2.1 gains from harness scaling: GPT-5.5 xhigh 83.1% to 92.1%, GPT-5.6 Sol xhigh 95.3% (424/445), and DeepSeek-V4 Flash 82.7% to 88.1%."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: paper, ref: "arXiv:2608.15089"}
+  - text: "Case-by-case postmortem repairs cause control drift (more remembered procedure is not better memory), and BusinessBench abstained on 72 of 477 instances."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: paper, ref: "arXiv:2608.15089"}
+  - text: "The baseline comparison uses public numeric references that are not agent-version-matched A/B controls (Footnote 3)."
+    class: assumption
+    refs:
+      - {kind: paper, ref: "arXiv:2608.15089"}
+  - text: "Phase-local context, pre-transition checks and scoped postmortem practices are worth adapting to Exoma without building a standalone state-machine engine."
+    class: hypothesis

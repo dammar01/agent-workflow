@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-086
 title: Exoma a965cf20 has source-specific staging evidence with provider and deployment gaps retained
 date: 2026-11-11

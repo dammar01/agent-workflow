@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-071
 title: The bash hook launchers stay, and their measured cost over PowerShell 5.1 is accepted
 date: 2026-10-23

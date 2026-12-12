@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: SYN-006
 title: Empirical Stage 0-2 findings on Exoma 1.3.3 and architecture blueprint for v1.4.x epistemic governance
 date: 2026-12-06
@@ -104,3 +104,31 @@ questions:
   - RQ-07a
   - RQ-08
   - RQ-16
+claims:
+  - text: "Time-based decay cut false evictions but removed almost no distractors, whereas fail-only quarantine plus clean uncited decay raised citation precision to 0.1252 against 0.1124 for anchor_only in an offline replay of 538 calls."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/stage2-probes/lifecycle_calibration.json}
+      - {kind: record, ref: H-030}
+  - text: "Anchor-only evidence reuse served an incomplete stub 3/3 times at zero tokens and signal 0.0, a semantic blind spot of the evidence store."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/stage2-probes/results.json}
+      - {kind: record, ref: H-031}
+  - text: "Enabling graph leads raised pass rate from 1/3 to 2/3 for +10.8% input tokens on a micro-corpus probe (n=3)."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/stage2-probes/results.json}
+  - text: "Four runtime changes (soft demotion in fact_store, a quality gate in evidence_store, a shared sidecar budget in prompt_builder and executor, and linked telemetry) are the right governance contracts for v1.4.x."
+    class: hypothesis
+    refs:
+      - {kind: record, ref: SYN-005}
+  - text: "Exoma's moat is epistemic and execution governance rather than ungrounded skill accumulation."
+    class: assumption
+    refs:
+      - {kind: document, ref: docs/research/CHARTER.md}
+  - text: "The exact soft_demotes cap and the completeness signal that guards incomplete warmups are not established."
+    class: unknown

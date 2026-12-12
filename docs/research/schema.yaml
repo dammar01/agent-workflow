@@ -25,8 +25,16 @@
 # an answered question a `decision` block, and gave a DEC's `validation` the four predicates a
 # `validated` decision now needs (uses, consistent, maintainer_decision, a measurement).
 # Records tracked at version 2 are frozen like version 1; RQ records and drafts are version 3.
+#
+# Version 4 (DEC-089) retired the frozen lists: every record, tracked or draft, is version 4.
+# H, EXP, CASE, SYN and LIT carry `claims`, each with an epistemic class, the evidence tier it
+# rests on (methodology.md) and traceable `refs`. An EXP also carries `unanswered_questions`
+# and an `audit` block (baseline, agent configuration, task dataset, evaluation criteria, raw
+# data availability, variable isolation). Every DEC, H, EXP, CASE and SYN names its RQs.
+# Records tracked before version 4 were migrated by DEC-089; their earlier outcomes,
+# validation status and figures were kept as they were (CONTRACT.md §15).
 
-schema_version: 3
+schema_version: 4
 
 enums:
   provenance_type: [direct, adapted, synthesized, observed, unknown]
@@ -48,9 +56,38 @@ enums:
   arc_follow_up: [become_decision, become_hypothesis, archival]
   lit_relationship: [direct, adapted, supports, challenges, conceptually_related, future_direction, unknown]
   lit_implementation: [implemented, partially_implemented, not_implemented, future, unknown]
+  # Version 4 (DEC-089): the epistemic class of one claim, and the kind of source it cites.
+  epistemic_class: [verified, supported, contradicted, hypothesis, assumption, unknown, inconclusive]
+  source_kind: [record, paper, run, raw_result, commit, log, document]
+  raw_data: [stored, derived_only, maintainer_only, missing]
 
 # Shared blocks, referenced by name from a type's fields (`$ref: <name>`).
 blocks:
+  # One claim a record makes, classified (CHARTER.md §9, CONTRACT.md §16). `tier` is the
+  # evidence tier the claim rests on (methodology.md); `refs` name where it can be checked.
+  # The validator adds: verified, supported and contradicted cite at least one ref and name a
+  # tier; verified rests on controlled_experiment or independent_evaluation; a `record` ref
+  # is a record ID that resolves; H and EXP cite no commit.
+  claims:
+    type: list
+    min_items: 1
+    items:
+      type: map
+      fields:
+        text: {type: text}
+        class: {type: enum, enum: epistemic_class}
+        tier: {type: enum, enum: evidence_tier, required: false}
+        refs:
+          type: list
+          required: false
+          items:
+            type: map
+            fields:
+              kind: {type: enum, enum: source_kind}
+              ref: {type: str}
+              page: {type: str, required: false}
+              run_id: {type: str, required: false}
+              note: {type: str, required: false}
   provenance:
     type: map
     fields:
@@ -167,6 +204,7 @@ types:
           data_source: {type: str, required: false}
       experiments: {type: list, required: false, items: {type: id, ids: [EXP]}}
       limitations: {type: list, min_items: 1, items: {type: text}}
+      claims: {$ref: claims}
       related_decisions: {type: list, required: false, items: {type: id, ids: [DEC]}}
       questions: {type: list, required: false, items: {type: id, ids: [RQ]}}
       disposition: {$ref: disposition}
@@ -221,6 +259,22 @@ types:
       interpretation: {type: text, required: false}
       threats_to_validity: {type: list, min_items: 1, items: {type: text}}
       outcome: {type: enum, enum: outcome}
+      claims: {$ref: claims}
+      unanswered_questions: {type: list, min_items: 1, items: {type: text}}
+      # The experiment audit (DEC-089). Research question, hypothesis, configuration, metrics,
+      # raw results, limitations and conclusions already have their own fields (questions,
+      # hypothesis, version_under_test/setup, metrics, results, threats_to_validity, claims).
+      audit:
+        type: map
+        fields:
+          reviewed_on: {type: date}
+          baseline: {type: text}
+          agent_configuration: {type: text}
+          task_dataset: {type: text}
+          evaluation_criteria: {type: text}
+          raw_data: {type: enum, enum: raw_data}
+          raw_data_location: {type: text}
+          variable_isolation: {type: text}
       related: {$ref: references}
       questions: {type: list, required: false, items: {type: id, ids: [RQ]}}
       disposition: {$ref: disposition}
@@ -253,6 +307,7 @@ types:
       outcome: {type: enum, enum: case_outcome}
       unexpected_behavior: {type: list, required: false, items: {type: text}}
       limitations: {type: list, min_items: 1, items: {type: text}}
+      claims: {$ref: claims}
       related: {$ref: references}
       related_notes: {type: text, required: false}
       implementation:
@@ -282,6 +337,7 @@ types:
       differences: {type: list, required: false, items: {type: text}}
       synthesis: {type: text}
       implication: {type: text}
+      claims: {$ref: claims}
       hypotheses_generated: {type: list, required: false, items: {type: id, ids: [H]}}
       confidence:
         type: map
@@ -327,6 +383,7 @@ types:
       implementation_relationship: {type: enum, enum: lit_implementation}
       summary: {type: text}
       relevant_claims: {type: list, min_items: 1, items: {type: text}}
+      claims: {$ref: claims}
       relationship_notes: {type: text}
       limitations: {type: list, min_items: 1, items: {type: text}}
       notes: {type: text, required: false}
@@ -373,10 +430,12 @@ types:
 #     docs/research-drafts/.
 #   - every referenced ID resolves to a tracked record, or to a draft when
 #     docs/research-drafts/ exists; otherwise it is reported.
-#   - schema_version is 3; a tracked DEC/H/EXP/CASE/SYN/ARC/LIT may stay at 1 or 2 when it
-#     is on the frozen list of that version.
-#   - a version-2-or-later DEC/H/EXP/CASE/SYN names at least one RQ in `questions`.
+#   - schema_version is 4 for every record, tracked or draft (DEC-089 retired the frozen lists).
+#   - a DEC/H/EXP/CASE/SYN names at least one RQ in `questions`.
+#   - a claim classed verified, supported or contradicted names a tier and cites at least one
+#     ref; a verified claim rests on controlled_experiment or independent_evaluation; a ref of
+#     kind `record` is a record ID and resolves like any reference; H and EXP cite no commit.
 #   - an RQ's `records` are tracked records; an `answered` RQ lists at least one validated
-#     record and carries a `decision`; a listed version-2-or-later record names the RQ back,
-#     and a tracked version-2-or-later record's RQ lists it.
+#     record and carries a `decision`; a listed record names the RQ back, and a tracked
+#     record's RQ lists it.
 #   - docs/research/questions.md is generated from the RQ records (--write-inventory).

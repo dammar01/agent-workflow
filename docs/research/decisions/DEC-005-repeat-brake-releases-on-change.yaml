@@ -1,4 +1,4 @@
-schema_version: 1
+schema_version: 4
 id: DEC-005
 title: The repeat brake releases on a project change and is remembered as knowledge
 date: 2026-09-27
@@ -101,3 +101,4 @@ limitations:
 
 revisit_when:
   - Released runs keep failing the same way right after unrelated changes; then narrow the fingerprint (for example to paths the failing steps' `ref`s point at).
+questions: [RQ-07a]

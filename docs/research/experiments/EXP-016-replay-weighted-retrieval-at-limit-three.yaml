@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: EXP-016
 title: Replay EXP-013 with the weighted arm capped at three facts for every role
 date: 2026-10-23
@@ -60,3 +60,41 @@ disposition:
   validated_by: maintainer
   validated_on: 2026-11-10
 questions: [RQ-06]
+claims:
+  - text: "With the weighted arm capped at three facts, it served slightly fewer facts than the one-token arm (2399 vs 2440), so H-023 is supported."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: H-023}
+      - {kind: record, ref: EXP-013}
+  - text: "At equal limits the share of served facts the answer cites is level (0.212 vs 0.214), so the weighted scoring does not pick facts the answer uses more often."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-013}
+  - text: "The per-role limit, not the scoring, is what made DEC-066 serve more facts."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: DEC-066}
+  - text: "Capped weighted retrieval improves task outcomes or the cap of three is optimal."
+    class: unknown
+unanswered_questions:
+  - "Would a limit of 2 or a changed floor give a different injection rate? Only one limit value was tested."
+  - "Does capped weighted retrieval improve downstream answers, given the citation proxy and counterfactual store?"
+  - "Does EXP-013's result replicate independently?"
+audit:
+  reviewed_on: 2026-12-12
+  baseline: |
+    The one-token arm (the 3.8.4 rule, limit 3), unchanged from EXP-013, is the comparison for the weighted-3 arm (DEC-066 scoring and floor, limit 3 for every role).
+  agent_configuration: |
+    No live agent run. This is an offline replay with tools/maintain/replay_facts.py --weighted-limit 3. Model, provider and reasoning effort are not recorded.
+  task_dataset: |
+    The same 1576 archived calls, 108503 candidate offers and fact stores as EXP-013's run of record, from the maintainer's projects.
+  evaluation_criteria: |
+    Primary: injection rate at the same limit. Secondary: served-fact use rate. H-023's rule was frozen before the run, per the closure note.
+  raw_data: maintainer_only
+  raw_data_location: |
+    The inputs are private and the output stays on the maintainer's machine (data_source). The closure audit does not cover this experiment.
+  variable_isolation: |
+    The per-role limit was the only change from EXP-013's weighted arm, on an identical corpus, so the limit is isolated. The corpus is counterfactual: answers were written under whichever fact set their version served.

@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-036
 title: A shared export passes an allowlist of value shapes, and a commit is taken only by the task that claims it
 date: 2026-10-04

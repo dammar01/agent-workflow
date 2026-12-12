@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: H-033
 title: In multi-turn work that ends in an implementation, Exoma cuts the premium model's token load without lowering acceptance
 date: 2026-12-09
@@ -73,3 +73,22 @@ disposition:
   implementation_status: not_applicable
   validation_status: observed
 questions: [RQ-01]
+claims:
+  - text: "In multi-turn and cross-session work ending in an implementation, Exoma processes at most 80% of native's premium tokens with at least equal hidden-acceptance passes."
+    class: contradicted
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-036}
+  - text: "Exoma used 1.64x (S1) and 1.68x (S2) the Opus tokens of native, every Exoma run exceeded every native run, and hidden acceptance passed 3/3 in both arms."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-036}
+  - text: "Delegated reading and stored facts keep the main context from growing and spare a new session from re-exploring."
+    class: contradicted
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-036}
+      - {kind: record, ref: EXP-035}
+  - text: "Fixed reply policy and Exoma's own vocabulary in the S2 prompt may favour the Exoma arm, and a real user would steer differently per arm."
+    class: assumption

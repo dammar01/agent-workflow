@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: CASE-021
 title: Codex resume fails on Windows only when the sandbox rides `-c sandbox_mode`; `exec --sandbox` before `resume` works on 0.154.0 through 0.160.0
 recorded_on: 2026-10-17
@@ -68,3 +68,26 @@ disposition:
   implementation_status: implemented
   validation_status: observed
 questions: [RQ-07a, RQ-09]
+claims:
+  - text: On Windows the codex resume failure occurs only when the sandbox rides -c sandbox_mode together with the default_permissions profile, since dropping either makes resume work.
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: log, ref: "probe JSON per variant and release, 2026-10-17"}
+      - {kind: record, ref: CASE-016}
+  - text: Resuming through exec --sandbox read-only resume with the boundary succeeded on 0.154.0, 0.155.1 and 0.160.0.
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: log, ref: "probe JSON per variant and release, 2026-10-17"}
+      - {kind: record, ref: DEC-028}
+  - text: With that argv the real write probe passed on 0.154.0 and 0.155.1, with shell write and file-edit both refused on new and resumed calls.
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: log, ref: "tests/checks/codex_write_probe.py with WORKFLOW_CODEX_PROBE=1"}
+      - {kind: record, ref: CASE-015}
+  - text: That exec accepts --sandbox before resume is observed parser behavior and not a documented contract, so a later release may change it.
+    class: assumption
+  - text: Whether codex applies the read-deny profile on the new argv is not observable.
+    class: unknown

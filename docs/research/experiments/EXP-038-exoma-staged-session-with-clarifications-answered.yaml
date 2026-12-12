@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: EXP-038
 title: Exoma arm of the staged session re-run with its clarifying questions answered by another model
 date: 2026-12-10
@@ -154,3 +154,45 @@ disposition:
   implementation_status: not_applicable
   validation_status: observed
 questions: [RQ-01]
+claims:
+  - text: "With its clarifying questions answered by a Codex model acting as the user, the Exoma staged flow ran to the end every time and passed both hidden checkpoints 3/3, the same as native."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/research-closure-2026-12-11/recount-exp035-039.json}
+      - {kind: record, ref: EXP-037}
+  - text: "Median Opus processed tokens were 16.29M, 1.370x EXP-037's native median (11.89M), and total cost was 1.70x, so H-035 is rejected on its token criterion."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/research-closure-2026-12-11/recount-exp035-039.json}
+      - {kind: record, ref: H-035}
+  - text: "Exoma recorded 5 of 6 plans as clarify, native asked none, and the 5 answers cost Codex 121,822 tokens."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/research-closure-2026-12-11/recount-exp035-039.json}
+  - text: "The size of the answer turns' effect on later steps is separable from run-to-run noise."
+    class: contradicted
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-037, note: "EXP-037's r1 built both features at 11.69M without questions; variation is large at n=3"}
+unanswered_questions:
+  - "Would the maintainer's own answers change the outcome or the cost compared with a model's answers?"
+  - "Is the native arm's comparison valid when it was reused from EXP-037 rather than run alongside?"
+  - "Is asking before deciding worth the extra premium tokens and user turns? The experiment does not measure how much consultation the user wants."
+audit:
+  reviewed_on: 2026-12-12
+  baseline: |
+    EXP-037's native arm, reused unchanged and not run alongside. The record states that it asked no question in any run.
+  agent_configuration: |
+    Host Claude Code 2.1.340, main model claude-opus-5-5[1m] at effort high, Exoma 1.4.0 (dbc21fcc) with a Claude Sonnet second agent, as in the Exoma arm of EXP-037. Clarifying questions were answered by `codex exec` (gpt-6-luna, effort medium, read-only sandbox, ephemeral, in an empty folder with no repository access), told to answer as a busy user.
+  task_dataset: |
+    The same staged session as EXP-037, 3 Exoma runs (r1 to r3) on Exoma's own repository.
+  evaluation_criteria: |
+    Opus processed tokens against EXP-037's native median, hidden acceptance at both checkpoints and regression suites, as in EXP-037. Not stated separately whether fixed before the run beyond H-035's criterion.
+  raw_data: derived_only
+  raw_data_location: |
+    Data files and the recorded answers stay on the maintainer's machine, and transcripts were not copied. The closure recount is stored at docs/evaluation/research-closure-2026-12-11/recount-exp035-039.json (derived, masked).
+  variable_isolation: |
+    Not isolated. The native arm was run in an earlier experiment, so the arms ran at different times. The answering model is not the maintainer, and answers can change hidden-check results. Run-to-run variation at n=3 is large, so the answer turns' effect is not separable from noise.

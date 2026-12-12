@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: RQ-06
 question: "Does persistent repository knowledge reduce repeated exploration and change later behavior?"
 date: 2026-09-29

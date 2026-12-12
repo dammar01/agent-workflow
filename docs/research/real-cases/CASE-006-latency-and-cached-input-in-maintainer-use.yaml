@@ -1,4 +1,4 @@
-schema_version: 2
+schema_version: 4
 id: CASE-006
 title: Latency by project and cached input share in maintainer use
 recorded_on: 2026-09-29
@@ -79,3 +79,19 @@ disposition:
   implementation_status: implemented
   validation_status: observed
 questions: [RQ-13]
+claims:
+  - text: 219 usage rows with provider token counts show 2,335,753,298 input tokens of which 2,234,455,040 were cached (95.7%).
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: ".workflow/data/usage.jsonl (local, git-ignored)", note: "counted by main agent, not re-counted by maintainer"}
+  - text: Over four delegated calls on one continued thread, input per call grew about 4.6x (2.77M to 12.66M) and duration rose from 342 s to 851 s, confounded with task size.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "session main_agent-workflow_20260929_142604838_98db usage rows"}
+  - text: Verify latency follows the active project, slower on a large Laravel backend than on a frontend project.
+    class: hypothesis
+    tier: creator_observation
+  - text: How the provider bills or times cached input is outside the runtime and not established here.
+    class: unknown

@@ -1,4 +1,4 @@
-schema_version: 2
+schema_version: 4
 id: CASE-008
 title: On two projects whose source differs sevenfold, the graph-refresh hook scan costs about 2 s on each, and graphify update fails slowly on the large graph
 recorded_on: 2026-09-29
@@ -122,3 +122,25 @@ questions: [RQ-13]
 disposition:
   implementation_status: implemented
   validation_status: observed
+claims:
+  - text: The old graph-refresh hook scan cost about 2 s on both a large Laravel backend and a Next.js frontend although their source files differ sevenfold, while a pruned scan took 193 ms and 37 ms.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "tools/maintain/measure_graph_hook.py output, 2026-09-29"}
+      - {kind: record, ref: CASE-006}
+  - text: On the large Laravel graph the old hook's stale path hit its 45 s wait, so the turn paid 47,028 ms and graph.json was not rewritten.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "measure_graph_hook.py --run-hook --force-stale, second run"}
+  - text: After the DEC-012 change the turn paid 527 ms and 393 ms and graphify ran detached, taking 71,953 ms on the Laravel project (exit 1, graph rewritten).
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: record, ref: DEC-012}
+      - {kind: log, ref: "measure_graph_hook.py --wait-refresh run, quality.jsonl graph_refresh rows"}
+  - text: Whether Claude Code lets the detached worker outlive the hook is not shown, because the third run drove the hook directly.
+    class: unknown
+  - text: The stale path was exercised once per project and hook version on two projects of one machine, so timings may depend on disk cache and antivirus.
+    class: assumption

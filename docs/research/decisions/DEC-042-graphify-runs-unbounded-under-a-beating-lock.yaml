@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-042
 title: graphify runs without a time limit, and the refresh lock is held while its worker beats
 date: 2026-10-04

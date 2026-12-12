@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: EXP-030
 title: Four-mode experience transfer re-run on Exoma 1.3.3 with isolated scenario workspaces
 date: 2026-12-05
@@ -77,3 +77,39 @@ disposition:
   implementation_status: not_applicable
   validation_status: observed
 questions: [RQ-08]
+claims:
+  - text: "With isolated scenario workspaces on Exoma 1.3.3, rejection, adaptation and correction passed 3/3 and reuse passed 2/3, so EXP-026's rejection result (1/3) was not reproduced."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/followup-1.3.3-rebaseline/experience_transfer.json}
+      - {kind: record, ref: EXP-026}
+  - text: "The run does not show that Exoma 1.3.3 rejects decoy facts unaided, because the runtime, workspace isolation and the rejection prompt (now told to ignore unrelated auth token facts) changed together."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/research-closure-2026-12-11/README.md}
+  - text: "The EXP-026 rejection figure depended on the harness."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: record, ref: EXP-026}
+unanswered_questions:
+  - "Does decoy rejection hold with the prompt hint removed and the runtime held fixed?"
+  - "Which of the three simultaneous changes (runtime, workspace isolation, prompt hint) accounts for 1/3 becoming 3/3?"
+  - "Does the micro-corpus result transfer to real repositories (RQ-08)?"
+audit:
+  reviewed_on: 2026-12-12
+  baseline: |
+    EXP-026 (the pre-StateM run on Exoma 1.3.0) is the comparison point, not a baseline arm of this run. There are four scenarios and no no-memory arm.
+  agent_configuration: |
+    Host: tools/maintain/run_followup_suite.py (experience_transfer). Provider codex, model gpt-6-luna, effort medium, max-workers 1, repeats 3, policies.graph_leads_enabled false. Exoma v1.3.3 candidate 3f9c73ad, taken from SYN-006 and the staging receipt because the export records no pin.
+  task_dataset: |
+    The same four scenarios on the 5-file micro-corpus, 3 repeats each, each in its own isolated workspace. The rejection workspace is seeded with exactly the two intended facts.
+  evaluation_criteria: |
+    A pass needs full target-file coverage and all scenario signal groups, matched by regex. Not stated whether fixed before the run.
+  raw_data: stored
+  raw_data_location: |
+    docs/evaluation/followup-1.3.3-rebaseline/experience_transfer.json is in the repo, and the closure audit found the recorded figures match it. The corpus is synthetic.
+  variable_isolation: |
+    Not isolated. Runtime (1.3.0 to 1.3.3), workspace isolation and the rejection prompt changed together relative to EXP-026. The closure audit says this is not a runtime comparison.

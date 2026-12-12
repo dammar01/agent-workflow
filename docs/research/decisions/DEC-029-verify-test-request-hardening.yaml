@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-029
 title: The verify test request cannot forge the verdict, a timed-out test cannot hang the run, and the gate lets the main agent choose tests
 date: 2026-10-04

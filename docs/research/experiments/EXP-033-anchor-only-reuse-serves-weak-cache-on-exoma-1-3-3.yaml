@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: EXP-033
 title: Distractor facts and a weak cached warmup on Exoma 1.3.3 (Stage 2 probe EXP-A2b)
 date: 2026-12-05
@@ -70,3 +70,41 @@ disposition:
   implementation_status: not_applicable
   validation_status: observed
 questions: [RQ-06]
+claims:
+  - text: "On Exoma 1.3.3, the weak cached warmup (a stub with a valid anchor) was served on all 3 trials (reuse hit, 0 tokens) and passed 0/3."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/stage2-probes/results.json}
+      - {kind: record, ref: H-031}
+  - text: "Eight distractor claims did not lower the pass rate on this task (distractor-heavy 3/3, clean-facts 3/3)."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/stage2-probes/results.json}
+  - text: "Reuse on 1.3.3 accepted the stub because its cited line was unchanged."
+    class: supported
+    tier: controlled_experiment
+    refs:
+      - {kind: raw_result, ref: docs/evaluation/research-closure-2026-12-11/README.md, note: "one handcrafted stub"}
+  - text: "A weak answer produced by a real provider would be served the same way as the hand-written stub."
+    class: hypothesis
+unanswered_questions:
+  - "Would a weak cached answer that a provider actually produced be served too, given the stub was injected by editing an evidence row?"
+  - "How common are anchor-valid but incomplete cached answers in real use?"
+  - "Does a zero-token hit on a weak answer recur on other tasks and corpora?"
+audit:
+  reviewed_on: 2026-12-12
+  baseline: |
+    The clean-facts arm is the reference (two true seeded facts). The distractor-heavy arm and the bad-cache-warmup arm are compared against it.
+  agent_configuration: |
+    Host: tools/maintain/run_stage2_suite.py (exp_a2b_distractor_cache). Provider codex, model gpt-6-luna, effort medium, max-workers 1, repeats 3, graph_leads_enabled false, knowledge_relevant_limit 0, fact_min_relevance 2.0. Exoma 1.3.3 candidate 3f9c73ad, inferred from the run time because the export records no pin.
+  task_dataset: |
+    One task (T2-billing-impact) on the 5-file micro-corpus, 3 repeats per arm, with a fresh workspace per arm and repeat. The stub is one hand-written artifact.
+  evaluation_criteria: |
+    A trial passes when every expected file is cited with an in-range line and every signal group matches. Not stated whether fixed before the run. The exact command line is not recorded.
+  raw_data: stored
+  raw_data_location: |
+    docs/evaluation/stage2-probes/results.json is in the repo, and the closure audit found the recorded figures match it. The corpus is synthetic.
+  variable_isolation: |
+    The arms add one thing each (distractors, then a stub cache row), with the same task and settings. The stub was injected by editing an evidence row, not produced by a provider.

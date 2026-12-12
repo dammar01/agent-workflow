@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-041
 title: install --check asks only for the project boundary of the provider the project runs
 date: 2026-10-04

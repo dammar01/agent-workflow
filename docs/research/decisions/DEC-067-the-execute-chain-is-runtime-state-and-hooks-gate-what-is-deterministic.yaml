@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-067
 title: The plan-execute-verify chain is runtime state, and hooks gate what is deterministic
 date: 2026-10-20

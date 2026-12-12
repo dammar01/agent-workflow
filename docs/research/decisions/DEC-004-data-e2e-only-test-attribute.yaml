@@ -1,4 +1,4 @@
-schema_version: 1
+schema_version: 4
 id: DEC-004
 title: "`data-e2e` is the only test attribute"
 date: 2026-09-27
@@ -99,3 +99,4 @@ limitations:
 
 revisit_when:
   - Real runs show drafts falling back to weak `css`/`text` selectors because `data-e2e` is absent and cannot be added; then reconsider reading an existing `data-testid` read-only.
+questions: [RQ-10]

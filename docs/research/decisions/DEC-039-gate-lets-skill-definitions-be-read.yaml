@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-039
 title: The pre-flight gate lets a skill definition under ~/.claude/skills be read while a delegation is pending
 date: 2026-10-04

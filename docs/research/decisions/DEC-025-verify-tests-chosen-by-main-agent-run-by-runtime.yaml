@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-025
 title: Verify tests are chosen by the main agent and run by the runtime; the second agent only reads and traces
 date: 2026-10-04

@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-043
 title: The pre-flight gate lets two small project reads through per delegation
 date: 2026-10-04

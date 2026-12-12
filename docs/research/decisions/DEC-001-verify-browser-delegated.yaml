@@ -1,4 +1,4 @@
-schema_version: 1
+schema_version: 4
 id: DEC-001
 title: "`/.verify-browser` is a delegated command"
 date: 2026-09-27
@@ -102,3 +102,4 @@ limitations:
 
 revisit_when:
   - The draft call regularly fails for lack of configuration that main_agent could have read first; then reconsider letting a named config read through the gate.
+questions: [RQ-10, RQ-11]

@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-040
 title: A proven selector's route folds identifier segments to :id
 date: 2026-10-04

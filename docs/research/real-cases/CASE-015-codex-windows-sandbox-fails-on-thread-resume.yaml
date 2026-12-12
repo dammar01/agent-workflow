@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: CASE-015
 title: Codex on Windows failed a resumed verify at its elevated sandbox, and the runtime called it `unknown`
 recorded_on: 2026-10-04
@@ -59,3 +59,17 @@ disposition:
   implementation_status: implemented
   validation_status: observed
 questions: [RQ-07a]
+claims:
+  - text: A first codex verify on a new thread completed in 471 s while the second, resuming that thread, failed before any work with an elevated Windows sandbox error requiring effective :root read access.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "logs/20261004_054622_049477_verify_53059772 and logs/20261004_055901_221134_verify_f2a2a14f"}
+      - {kind: commit, ref: 8d2d42b7260139278a57924c319155a5767ddde2}
+  - text: The runtime returned ok false with error_type unknown and a next action that does not name the sandbox or a fix.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "runner JSON meta.error_type and meta.stderr of the failed verify"}
+  - text: The failure is more frequent on newer codex releases, as the maintainer reported, but this is not counted and the release is unknown.
+    class: hypothesis

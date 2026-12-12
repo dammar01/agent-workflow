@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: CASE-024
 title: An explore reported every anchor certified while citing files that do not exist
 recorded_on: 2026-10-20
@@ -47,3 +47,23 @@ disposition:
   implementation_status: implemented
   validation_status: observed
 questions: [RQ-01]
+claims:
+  - text: An explore digest read anchors certified 40 of 40 while citing three files that do not exist, and all six explores reported a total of exactly 40.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "delegated result JSON digest.anchors for six explores and two analyzes"}
+      - {kind: record, ref: DEC-064}
+  - text: The anchor scan stopped at its 40-anchor storage limit and returned complete false, and the executor computed the ratio from the stored prefix without reading that flag.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: document, ref: core/evidence/evidence_store.py, note: Exoma repository path at the version the record names}
+      - {kind: document, ref: core/provider/executor.py, note: Exoma repository path at the version the record names}
+  - text: The scope_not_covered confidence cap to medium fired on all six digests because the field was non-empty, so it carried no information.
+    class: supported
+    tier: creator_observation
+    refs:
+      - {kind: log, ref: "digest.confidence_capped_by of the six explores"}
+  - text: How often citations exceed 40 elsewhere is not counted, and only the three bad citations that were checked by hand are known.
+    class: unknown

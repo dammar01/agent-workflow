@@ -1,4 +1,4 @@
-schema_version: 3
+schema_version: 4
 id: DEC-059
 title: The intent gate ignores every turn the user did not write, and a real marker still binds subagents
 date: 2026-10-18
