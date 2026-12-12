@@ -5,7 +5,7 @@ recorded_on: 2026-12-10
 visibility: sanitized
 environment: maintainer_development
 repository_identity: agent-workflow
-evidence_tier: controlled_experiment
+evidence_tier: creator_observation
 
 context: |
   Real-project runs of `tools/maintain/run_knowledge_exp.py` with codex as the second agent
@@ -59,6 +59,9 @@ related: [CASE-016, CASE-021, EXP-029, EXP-040]
 related_notes: |
   Same codex Windows sandbox as CASE-016 and CASE-021, a different failure: those concern
   resumed threads; this one the launch of individual commands in fresh sessions.
+  Evidence tier changed from controlled_experiment to creator_observation by the maintainer
+  on 2026-12-12 (DEC-089 re-reading): the rates come from one day of pattern-matched session
+  logs and the cause is not established.
 
 implementation:
   version: 1.4.0
@@ -71,24 +74,24 @@ questions: [RQ-06]
 claims:
   - text: The codex sandbox launch fails with CreateProcessWithLogonW failed 267, about 19% of commands with a workdir against about 3% without in the 2026-12-09 sessions, and the first sidecar read failed in all 66 sessions in an outside-%TEMP% root.
     class: supported
-    tier: controlled_experiment
+    tier: creator_observation
     refs:
       - {kind: log, ref: "codex session logs ~/.codex/sessions of the experiment workspaces, 2026-12-06 to 2026-12-10"}
       - {kind: record, ref: EXP-040}
   - text: Calls that recovered still returned grounded evidence and ended ok, so a memory or full-knowledge call could run without its knowledge while counted as that arm.
     class: supported
-    tier: controlled_experiment
+    tier: creator_observation
     refs:
       - {kind: record, ref: EXP-040}
       - {kind: log, ref: "harness checkpoints with sandbox tier and sidecar state per call"}
   - text: Calls with no grounded evidence were refused by Exoma and surfaced as ok false with 0 tokens and no error text, the EXP-029 pattern (9 of 77 calls), far more often under %TEMP% (about 22% of sessions) than on E drive project roots (about 3%).
     class: supported
-    tier: controlled_experiment
+    tier: creator_observation
     refs:
       - {kind: record, ref: EXP-029}
   - text: With detection and repeats in EXP-040, 12 and 13 required calls per build first returned unread, and launch_failed or shell_fallback appeared in 52 of 70 and 54 of 72 calls.
     class: supported
-    tier: controlled_experiment
+    tier: creator_observation
     refs:
       - {kind: record, ref: EXP-040}
   - text: The cause inside codex's Windows sandbox is not established, and the rates come from one day's sessions, one codex release (0.173.0) and one model.

@@ -103,6 +103,7 @@ limitations:
   - Verify duration mixes providers, models, and task sizes; the spread is an upper bound on noise, not a per-model figure.
   - The test-command search counts mentions in the reply, not test runs, and cannot tell a full suite from a targeted one.
   - These figures motivate the draft hypotheses that cite this record; they set none of their thresholds, which are fixed from general benchmarks before any run.
+  - "Maintainer correction 2026-12-12 (DEC-089 re-reading): the command counts may include the 197 provider-less browser rows CASE-014 found in the verify rows; the figures stay as counted."
 related: [CASE-006, CASE-008, CASE-009, DEC-012]
 related_notes: |
   CASE-006 and CASE-008 gave the first latency and graph-refresh figures on two projects;

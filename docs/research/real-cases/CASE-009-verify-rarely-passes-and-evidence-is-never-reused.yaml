@@ -86,6 +86,7 @@ limitations:
   - "The projects differ in provider, sandbox and size; the shares are pooled across them."
   - "Verify rows include continuation duplicates, which weigh long verifies more."
   - "Why reuse never matches (exact query and context hashes, anchor freshness) is not measured here."
+  - "Maintainer correction 2026-12-12 (DEC-089 re-reading): CASE-014 later found 197 of 836 recounted verify rows were provider-less browser runs, so the incomplete share here is inflated; the figures stay as counted."
 related: [CASE-006]
 related_notes: |
   CASE-006 counted the same usage stream for latency and cached input. Drafts, named as plain

@@ -87,12 +87,14 @@ implication: |
   bumps past `3f9c73ad`.
 hypotheses_generated: []
 confidence:
-  level: high
+  level: medium
   reason: |
     Grounded directly in Stage 0/2 offline audits (`538` real calls), Stage 1 `1.3.3` baselines,
     Stage 2 (`r=3`) subscription measurements (`results.json`), and direct inspection of pinned
     Exoma `1.3.3` sources and callers (`executor.py`, `fact_store.py`, `evidence_store.py`,
     `prompt_builder.py`, `task_telemetry.py`).
+    Lowered from high to medium by the maintainer on 2026-12-12 (DEC-089 re-reading): most of
+    the blueprint is untested design; only two pillars were tested later (H-030, H-031).
 open_questions:
   - "At what exact `soft_demotes` cap should uncited facts rank below new candidates without dropping sparse valid facts below `fact_min_relevance`?"
   - "Which lightweight completeness signal best guards `evidence_store.record` against incomplete warmups without rejecting valid concise answers?"

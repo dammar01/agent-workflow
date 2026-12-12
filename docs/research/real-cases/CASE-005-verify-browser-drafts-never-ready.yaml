@@ -72,6 +72,7 @@ limitations:
   - One project, one operator who is also the tool's author, one week, builds still changing.
   - Only the first error of each draft is tabulated; a draft usually carried several.
   - The job files do not record which provider or model drafted each spec.
+  - "Maintainer correction 2026-12-12 (DEC-089 re-reading): the 2026-11-11 recheck could not reproduce the 199/39/16 census from the sources still available; `observed` rests on the original count only."
 
 related: [DEC-006]
 related_notes: DEC-006 is the response. Draft CASE-004 (kept locally, not tracked) is the same maintainer's usage telemetry.

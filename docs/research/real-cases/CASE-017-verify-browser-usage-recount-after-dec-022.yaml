@@ -53,7 +53,7 @@ evidence:
     Per-token equality was not rechecked, and later runs do not replace the historical
     no-real-run-yet observation. Synthetic and field proof remain separate.
     Method and sanitized results: the private historical-cohort recount report (2026-11-11; local inputs and report are not shipped in the public checkout).
-outcome: positive
+outcome: inconclusive
 unexpected_behavior:
   - The status line does not drop the old provider-less rows the way `report` does; for a session that still holds them it shows one extra call per row.
   - The quality rows' `provider_calls` counts stages, not invocations, under a name that suggests invocations.
@@ -62,6 +62,8 @@ limitations:
 related: [CASE-014, DEC-022]
 related_notes: |
   CASE-014 found the provider-less rows; DEC-022 removed them. This case checks the fix.
+  Outcome changed from positive to inconclusive by the maintainer on 2026-12-12 (DEC-089
+  re-reading): the fix is shown only by the synthetic run; no real run confirms it.
 implementation:
   version: 3.8.0
   commits: [8d2d42b7260139278a57924c319155a5767ddde2]
