@@ -47,7 +47,7 @@ evidence_notes: |
   taken as the source.
 implementation:
   version: agent-workflow staging against Exoma 2ec2b48 (1.4.1)
-  commits: [uncommitted]
+  commits: [5fbc484c7ebbf00f8a619208fddac685d2ac991f]
   components:
     - docs/research/CHARTER.md (title, amendment note, mapping rows T1–T5, §1, §5, §7, §9, §13)
     - docs/research/questions/RQ-15-research-traceability.yaml (lists DEC-088)

@@ -50,7 +50,7 @@ evidence_notes: |
   and block scalars were kept.
 implementation:
   version: agent-workflow staging against Exoma 2ec2b48 (1.4.1)
-  commits: [uncommitted]
+  commits: [5fbc484c7ebbf00f8a619208fddac685d2ac991f]
   components:
     - docs/research/schema.yaml (version 4, claims block, epistemic_class, source_kind, raw_data, EXP audit)
     - tools/maintain/check_research.py (frozen lists retired, claim rules)
